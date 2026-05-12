@@ -206,6 +206,11 @@ fn caml_recommended_domain_count(&eq) -> &eq {
 }
 
 #[export]
+fn caml_max_domain_count(&eq) -> &eq {
+    1 as &i31;
+}
+
+#[export]
 let caml_domain_id = 0;
 #[export]
 let caml_domain_latest_id = 1;
