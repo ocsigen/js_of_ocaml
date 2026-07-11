@@ -40,6 +40,10 @@
   names, source maps): the typing environments attached to debug events are
   dropped as soon as they have been read, and only the parts of the events
   that are used are kept (#2680, #2681)
+* Compiler: standalone executables now dispatch `jsoocaml:loaded` and
+  `jsoocaml:error` `CustomEvent`s on `globalThis`, mirroring the Wasm
+  lifecycle events, so that surrounding JavaScript can wait for the
+  program to run the same way with either backend (#2232)
 
 ### Effects
 * Compiler/Wasm: support `--effects=double-translation` (#2443)
