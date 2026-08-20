@@ -119,6 +119,15 @@ fn caml_continuation_update_handler_noexc(
     continuation;
 }
 
+const update_tick_handler_not_implemented =
+    "caml_continuation_update_tick_handler_noexc not implemented";
+
+#[export]
+fn caml_continuation_update_tick_handler_noexc(continuation: &eq, htick: &eq) -> &eq {
+    caml_failwith(update_tick_handler_not_implemented);
+    0 as &i31;
+}
+
 #[export]
 fn caml_get_continuation_callstack(&eq, &eq) -> &eq {
     [block|0 as &i31];
