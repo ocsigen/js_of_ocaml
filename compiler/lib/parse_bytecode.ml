@@ -294,7 +294,8 @@ end = struct
           match ev.ev_kind, ev.ev_repr with
           | Event_pseudo, Event_none -> `Tail
           | Event_pseudo, (Event_parent _ | Event_child _)
-          | (Event_before | Event_after _), _ -> `Non_tail
+          | (Event_before | Event_after _), _
+          | ((Event_after_untyped, _) [@if oxcaml]) -> `Non_tail
         in
         Some (call, nargs)
     | Event_function | Event_return _ | Event_other -> None
@@ -419,7 +420,7 @@ end = struct
           ; kind =
               (match ev.ev_kind with
               | Event_before -> Kind_before
-              | Event_after _ -> Kind_after
+              | Event_after _ | (Event_after_untyped [@if oxcaml]) -> Kind_after
               | Event_pseudo -> Kind_pseudo)
           ; info =
               (match ev.ev_info with
