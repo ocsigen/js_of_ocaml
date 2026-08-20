@@ -301,33 +301,37 @@ type state =
   ; mutable new_blocks : (Addr.t * block) list
   }
 
-let rewrite_call plan st x f args exact =
+let rewrite_call plan st x f args exact yielding =
   match Var.Hashtbl.find_opt plan.calls x with
   | Some (g, context) -> (
       match context, Var.Hashtbl.find_opt plan.bodies g with
       | `Throw, Some _ ->
           (* The wrapper throws the exception *)
-          [ Let (x, Apply { f; args; exact }) ]
+          [ Let (x, Apply { f; args; exact; yielding }) ]
       | `Throw, None when Var.Hashtbl.mem plan.throw_wrappers f ->
-          [ Let (x, Apply { f = Var.Hashtbl.find plan.throw_wrappers f; args; exact }) ]
+          [ Let
+              ( x
+              , Apply
+                  { f = Var.Hashtbl.find plan.throw_wrappers f; args; exact; yielding } )
+          ]
       | (`Throw | `Return | `Handler | `Tail), None ->
           (* A sentinel value returned by a tail call is returned as is *)
           if not (Poly.equal context `Tail)
           then st.raising_calls <- Var.Set.add x st.raising_calls;
-          [ Let (x, Apply { f; args; exact }) ]
+          [ Let (x, Apply { f; args; exact; yielding }) ]
       | (`Return | `Handler | `Tail), Some body ->
           if not (Poly.equal context `Tail)
           then st.raising_calls <- Var.Set.add x st.raising_calls;
           if Var.equal f g
-          then [ Let (x, Apply { f = body; args; exact }) ]
+          then [ Let (x, Apply { f = body; args; exact; yielding }) ]
           else
             (* The body is only in scope where the function is: get
                it from the wrapper *)
             let f' = Var.fork f in
             [ Let (f', Prim (Extern ("%caml_raising_body", None), [ Pv f ]))
-            ; Let (x, Apply { f = f'; args; exact })
+            ; Let (x, Apply { f = f'; args; exact; yielding })
             ])
-  | None -> [ Let (x, Apply { f; args; exact }) ]
+  | None -> [ Let (x, Apply { f; args; exact; yielding }) ]
 
 (* A wrapper which calls [callee] *)
 let wrapper st params cloc callee =
@@ -338,7 +342,10 @@ let wrapper st params cloc callee =
   st.new_blocks <-
     ( pc
     , { params = []
-      ; body = [ Let (res, Apply { f = callee; args = params'; exact = true }) ]
+      ; body =
+          [ Let
+              (res, Apply { f = callee; args = params'; exact = true; yielding = Unknown })
+          ]
       ; branch = Return res
       } )
     :: st.new_blocks;
@@ -387,14 +394,14 @@ let rec rewrite_body plan st l closures setters acc =
       | None, None -> rewrite_body plan st rem (i :: closures) setters acc)
   | (Event _ as i) :: (Let (_, Closure _) :: _ as rem) ->
       rewrite_body plan st rem (i :: closures) setters acc
-  | Let (x, Apply { f; args; exact }) :: rem ->
+  | Let (x, Apply { f; args; exact; yielding }) :: rem ->
       rewrite_body
         plan
         st
         rem
         []
         []
-        (List.rev_append (rewrite_call plan st x f args exact) (flush acc))
+        (List.rev_append (rewrite_call plan st x f args exact yielding) (flush acc))
   | i :: rem -> rewrite_body plan st rem [] [] (i :: flush acc)
   | [] -> List.rev (flush acc)
 
