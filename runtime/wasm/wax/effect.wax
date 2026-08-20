@@ -403,6 +403,27 @@ fn caml_is_continuation(v: &eq) -> i32 {
         become capture_continuation(do_resume, { head: stack, tail: stack, dat: { f, v } });
     }
 
+    #[export = "%with_stack_preemptible"]
+    fn f_4(value: &eq, exn: &eq, effect: &eq, tick: &eq, f: &eq, v: &eq) -> &eq {
+        let stack = { value, exn, effect, continuation: initial_cont_closure, next: null };
+        become capture_continuation(do_resume, { head: stack, tail: stack, dat: { f, v } });
+    }
+
+    #[export = "%with_stack_bind_preemptible"]
+    fn f_5(
+        value: &eq,
+        exn: &eq,
+        effect: &eq,
+        tick: &eq,
+        dyn: &eq,
+        bind: &eq,
+        f: &eq,
+        v: &eq,
+    ) -> &eq {
+        let stack = { value, exn, effect, continuation: initial_cont_closure, next: null };
+        become capture_continuation(do_resume, { head: stack, tail: stack, dat: { f, v } });
+    }
+
     #[export]
     fn caml_assume_no_perform(f: &eq) -> &eq {
         // Run [f] on a fresh root fiber: an effect performed directly in

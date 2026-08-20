@@ -245,4 +245,15 @@
             v,
         );
     }
+
+    // There is no tick source, so the fiber is never preempted: the tick
+    // handler is dropped and this behaves like [%with_stack].
+    #[export = "%with_stack_preemptible"]
+    fn f_6(value: &eq, exn: &eq, effect: &eq, tick: &eq, f: &eq, v: &eq) -> &eq {
+        become resume_fiber(
+            { value, exn, effect, continuation: continuation::new(initial_cont) },
+            f,
+            v,
+        );
+    }
 }
