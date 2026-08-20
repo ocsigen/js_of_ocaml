@@ -266,6 +266,36 @@ fn caml_is_continuation(v: &eq) -> i32 {
         become capture_continuation(do_resume, { head, tail, dat: { f, v } });
     }
 
+    fn resume_identity(x: &eq, &eq) -> &eq {
+        x;
+    }
+
+    const resume_identity_closure = { func: resume_identity };
+
+    fn resume_raise(exn: &eq, &eq) -> &eq {
+        throw ocaml_exception(exn);
+    }
+
+    const resume_raise_closure = { func: resume_raise };
+
+    // Resume the continuation, returning [$v] to the perform site.
+    #[export = "%continue"]
+    fn f(head: &eq, v: &eq, tail: &eq) -> &eq {
+        become resume_prim(head, resume_identity_closure, v, tail);
+    }
+
+    // Resume the continuation, raising [$exn] at the perform site.
+    #[export = "%discontinue"]
+    fn f_2(head: &eq, exn: &eq, tail: &eq) -> &eq {
+        become resume_prim(head, resume_raise_closure, exn, tail);
+    }
+
+    // As %discontinue; backtraces are not supported, so [$bt] is ignored.
+    #[export = "%discontinue_with_backtrace"]
+    fn f_3(head: &eq, exn: &eq, bt: &eq, tail: &eq) -> &eq {
+        become resume_prim(head, resume_raise_closure, exn, tail);
+    }
+
     // Perform
 
     type call_handler_env: closure = { .., handler: &eq, eff: &eq, continuation: &eq };
@@ -308,7 +338,7 @@ fn caml_is_continuation(v: &eq) -> i32 {
     }
 
     #[export = "%perform"]
-    fn f(eff: &eq) -> &eq {
+    fn f_4(eff: &eq) -> &eq {
         if !stack.next {
             become raise_unhandled(eff, 0 as &i31);
         }
@@ -403,13 +433,13 @@ fn caml_is_continuation(v: &eq) -> i32 {
     }
 
     #[export = "%with_stack"]
-    fn f_2(value: &eq, exn: &eq, effect: &eq, f: &eq, v: &eq) -> &eq {
+    fn f_5(value: &eq, exn: &eq, effect: &eq, f: &eq, v: &eq) -> &eq {
         let stack = { value, exn, effect, continuation: initial_cont_closure, next: null };
         become capture_continuation(do_resume, { head: stack, tail: stack, dat: { f, v } });
     }
 
     #[export = "%with_stack_preemptible"]
-    fn f_3(value: &eq, exn: &eq, effect: &eq, tick: &eq, f: &eq, v: &eq) -> &eq {
+    fn f_6(value: &eq, exn: &eq, effect: &eq, tick: &eq, f: &eq, v: &eq) -> &eq {
         let stack = { value, exn, effect, continuation: initial_cont_closure, next: null };
         become capture_continuation(do_resume, { head: stack, tail: stack, dat: { f, v } });
     }
@@ -889,7 +919,8 @@ fn caml_is_continuation(v: &eq) -> i32 {
         }
 
         #[export]
-        fn caml_resume(f: &eq, arg: &eq, stack: &eq, last: &eq) -> &eq {
+        #[export = "caml_resume"]
+        fn caml_run_stack(f: &eq, arg: &eq, stack: &eq, last: &eq) -> &eq {
             // Run [f arg] on the given stack
             let saved = cps_fiber_stack;
             cps_fiber_stack = dt_fresh_fiber();
@@ -907,6 +938,44 @@ fn caml_is_continuation(v: &eq) -> i32 {
                         caml_wrap_exception(_);
                     }
                 };
+            become dt_handle_exception(saved, exn);
+        }
+
+        #[export]
+        fn caml_continue(stack: &eq, value: &eq, last: &eq) -> &eq {
+            // Return [value] to the perform site on the resumed stack
+            let saved = cps_fiber_stack;
+            cps_fiber_stack = dt_fresh_fiber();
+            let k = caml_resume_stack(stack, last, identity_closure);
+            let exn =
+                try_legacy {
+                    let res = call_continuation(k, value);
+                    cps_fiber_stack = saved;
+                    return res;
+                } catch {
+                    ocaml_exception => {}
+                    javascript_exception => {
+                        caml_wrap_exception(_);
+                    }
+                };
+            become dt_handle_exception(saved, exn);
+        }
+
+        #[export]
+        fn caml_discontinue(stack: &eq, exn: &eq, last: &eq) -> &eq {
+            // Raise [exn] at the perform site on the resumed stack
+            let saved = cps_fiber_stack;
+            cps_fiber_stack = dt_fresh_fiber();
+            _ = caml_resume_stack(stack, last, identity_closure);
+            become dt_handle_exception(saved, exn);
+        }
+
+        #[export]
+        fn caml_discontinue_with_backtrace(stack: &eq, exn: &eq, bt: &eq, last: &eq) -> &eq {
+            // Restoring a raw backtrace is a no-op in wasm_of_ocaml
+            let saved = cps_fiber_stack;
+            cps_fiber_stack = dt_fresh_fiber();
+            _ = caml_resume_stack(stack, last, identity_closure);
             become dt_handle_exception(saved, exn);
         }
 

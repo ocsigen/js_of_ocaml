@@ -111,6 +111,9 @@ let block_deps ~info ~vars ~tail_deps ~deps ~blocks ~fun_name pc =
                   ( ( "%perform"
                     | "%reperform"
                     | "%resume"
+                    | "%continue"
+                    | "%discontinue"
+                    | "%discontinue_with_backtrace"
                     | "%with_stack"
                     | "%with_stack_preemptible" )
                   , _ )
@@ -225,6 +228,9 @@ let cps_needed ~info ~in_mutual_recursion ~rev_deps ~below st x =
              ( ( "%perform"
                | "%reperform"
                | "%resume"
+               | "%continue"
+               | "%discontinue"
+               | "%discontinue_with_backtrace"
                | "%with_stack"
                | "%with_stack_preemptible" )
              , _ )

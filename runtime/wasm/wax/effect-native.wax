@@ -190,10 +190,40 @@
         become resume_fiber(vfiber, f, v);
     }
 
+    fn resume_identity(x: &eq, &eq) -> &eq {
+        x;
+    }
+
+    const resume_identity_closure = { func: resume_identity };
+
+    fn resume_raise(exn: &eq, &eq) -> &eq {
+        throw ocaml_exception(exn);
+    }
+
+    const resume_raise_closure = { func: resume_raise };
+
+    // Resume the continuation, returning [$v] to the perform site.
+    #[export = "%continue"]
+    fn f_2(vfiber: &eq, v: &eq, _tail: &eq) -> &eq {
+        become resume_fiber(vfiber, resume_identity_closure, v);
+    }
+
+    // Resume the continuation, raising [$exn] at the perform site.
+    #[export = "%discontinue"]
+    fn f_3(vfiber: &eq, exn: &eq, _tail: &eq) -> &eq {
+        become resume_fiber(vfiber, resume_raise_closure, exn);
+    }
+
+    // As %discontinue; backtraces are not supported, so [$bt] is ignored.
+    #[export = "%discontinue_with_backtrace"]
+    fn f_4(vfiber: &eq, exn: &eq, bt: &eq, _tail: &eq) -> &eq {
+        become resume_fiber(vfiber, resume_raise_closure, exn);
+    }
+
     // Perform
 
     #[export = "%reperform"]
-    fn f_2(eff: &eq, continuation: &eq, _tail: &eq) -> &eq {
+    fn f_5(eff: &eq, continuation: &eq, _tail: &eq) -> &eq {
         if !effect_allowed {
             // No enclosing handler: raise Effect.Unhandled inside the
             // inner fiber, at the point where the effect was performed
@@ -209,7 +239,7 @@
     }
 
     #[export = "%perform"]
-    fn f_3(eff: &eq) -> &eq {
+    fn f_6(eff: &eq) -> &eq {
         if !effect_allowed {
             become raise_unhandled(eff, 0 as &i31);
         }
@@ -229,7 +259,7 @@
     }
 
     #[export = "%with_stack"]
-    fn f_4(value: &eq, exn: &eq, effect: &eq, f: &eq, v: &eq) -> &eq {
+    fn f_7(value: &eq, exn: &eq, effect: &eq, f: &eq, v: &eq) -> &eq {
         become resume_fiber(
             { value, exn, effect, continuation: continuation::new(initial_cont) },
             f,
@@ -240,7 +270,7 @@
     // There is no tick source, so the fiber is never preempted: the tick
     // handler is dropped and this behaves like [%with_stack].
     #[export = "%with_stack_preemptible"]
-    fn f_5(value: &eq, exn: &eq, effect: &eq, tick: &eq, f: &eq, v: &eq) -> &eq {
+    fn f_8(value: &eq, exn: &eq, effect: &eq, tick: &eq, f: &eq, v: &eq) -> &eq {
         become resume_fiber(
             { value, exn, effect, continuation: continuation::new(initial_cont) },
             f,
