@@ -16,6 +16,9 @@
 // Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
 import "fail" fn caml_invalid_argument(&eq);
+import "obj"
+#[import = "null"]
+const null_value: &eq;
 
 type block = [mut &eq];
 type string = [mut i8];
@@ -96,6 +99,39 @@ fn caml_set_idx_bytecode(base: &eq, idx: &eq, v: &eq) -> &eq {
             0 as &i31;
         }
     }
+}
+
+// In bytecode, a pointer is an unboxed pair of a base value and a block
+// index. Unboxed products are represented as blocks in bytecode, so a
+// pointer arrives as a single tag-0 block [0; base; idx], and
+// reading/writing through it is exactly reading/writing at the block
+// index. External pointers carry no base: they are represented as the
+// block index alone, and behave like pointers whose base is [Null].
+
+// caml_get_ptr_bytecode : ptr -> result
+#[export]
+fn caml_get_ptr_bytecode(ptr: &eq) -> &eq {
+    let b = ptr as &block;
+    become caml_get_idx_bytecode(b[1], b[2]);
+}
+
+// caml_set_ptr_bytecode : ptr -> value -> unit
+#[export]
+fn caml_set_ptr_bytecode(ptr: &eq, v: &eq) -> &eq {
+    let b = ptr as &block;
+    become caml_set_idx_bytecode(b[1], b[2], v);
+}
+
+// caml_get_ext_ptr_bytecode : idx -> result
+#[export]
+fn caml_get_ext_ptr_bytecode(idx: &eq) -> &eq {
+    become caml_get_idx_bytecode(null_value, idx);
+}
+
+// caml_set_ext_ptr_bytecode : idx -> value -> unit
+#[export]
+fn caml_set_ext_ptr_bytecode(idx: &eq, v: &eq) -> &eq {
+    become caml_set_idx_bytecode(null_value, idx, v);
 }
 
 // caml_deepen_idx_bytecode : idx_prefix -> idx_suffix -> idx
