@@ -25,6 +25,8 @@
         fn caml_fresh_oo_id(&eq) -> &eq;
         const cont_tag: i32;
         const object_tag: i32;
+        #[import = "null"]
+        const null_value: &eq;
     }
     import "stdlib" fn caml_named_value(&eq) -> &?eq;
     import "fail" {
@@ -68,7 +70,16 @@
 
     type continuation = cont cont_function;
 
-    type generic_fiber = open { value: mut &eq, exn: mut &eq, effect: mut &eq };
+    // Must remain identical to the type in effect.wat. The dynamic binding
+    // fields are unused with this backend, which does not track the current
+    // fiber (see effect.wat).
+    type generic_fiber = open {
+        value: mut &eq,
+        exn: mut &eq,
+        effect: mut &eq,
+        dynamic: mut &eq,
+        is_task: mut i32
+    };
 
     type fiber: generic_fiber = { .., continuation: mut &continuation };
 
@@ -77,8 +88,8 @@
     const effect_unhandled = "Effect.Unhandled";
 
     fn raise_unhandled(eff: &eq, &eq) -> &eq {
-        'null: do {
-            caml_raise_with_arg(br_on_null 'null caml_named_value(effect_unhandled), eff);
+        'null_value: do {
+            caml_raise_with_arg(br_on_null 'null_value caml_named_value(effect_unhandled), eff);
         }
         caml_raise_constant(
             [block|object_tag as &i31, effect_unhandled, caml_fresh_oo_id(0 as &i31)],
@@ -255,13 +266,27 @@
 
     #[export]
     fn caml_alloc_stack(value: &eq, exn: &eq, effect: &eq) -> &eq {
-        { value, exn, effect, continuation: continuation::new(initial_cont) };
+        {
+            value,
+            exn,
+            effect,
+            dynamic: null_value,
+            is_task: 0,
+            continuation: continuation::new(initial_cont),
+        };
     }
 
     #[export = "%with_stack"]
     fn f_7(value: &eq, exn: &eq, effect: &eq, f: &eq, v: &eq) -> &eq {
         become resume_fiber(
-            { value, exn, effect, continuation: continuation::new(initial_cont) },
+            {
+                value,
+                exn,
+                effect,
+                dynamic: null_value,
+                is_task: 0,
+                continuation: continuation::new(initial_cont),
+            },
             f,
             v,
         );
@@ -272,7 +297,14 @@
     #[export = "%with_stack_preemptible"]
     fn f_8(value: &eq, exn: &eq, effect: &eq, tick: &eq, f: &eq, v: &eq) -> &eq {
         become resume_fiber(
-            { value, exn, effect, continuation: continuation::new(initial_cont) },
+            {
+                value,
+                exn,
+                effect,
+                dynamic: null_value,
+                is_task: 0,
+                continuation: continuation::new(initial_cont),
+            },
             f,
             v,
         );

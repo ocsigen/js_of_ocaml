@@ -16,11 +16,10 @@
 // Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
 import "obj" fn caml_callback_1(&eq, &eq) -> &eq;
-import "fail" fn caml_failwith(&eq);
-import "obj"
-#[import = "null"]
-const null_value: &eq;
-import "fail" tag ocaml_exception(&eq);
+import "fail" {
+    fn caml_failwith(&eq);
+    tag ocaml_exception(&eq);
+}
 import "sync" fn caml_ml_mutex_unlock(&eq) -> &eq;
 
 type block = [mut &eq];
@@ -191,40 +190,6 @@ fn caml_domain_tls_set(a: &eq) -> &eq {
 #[export]
 fn caml_domain_tls_get(&eq) -> &eq {
     caml_domain_tls;
-}
-
-#[export]
-fn caml_dynamic_make(&eq) -> &eq {
-    // [header, empty]
-    [block|0 as &i31, 0 as &i31];
-}
-
-#[export]
-fn caml_dynamic_get(dynamic: &eq) -> &eq {
-    let stack = (dynamic as &block)[1];
-    if stack == 0 as &i31 {
-        null_value;
-    } else {
-        (stack as &block)[1];
-    }
-}
-
-#[export]
-fn caml_dynamic_push(dynamic: &eq, value: &eq) -> &eq {
-    let d = dynamic as &block;
-    let stack = d[1];
-    // stack <- [header, head, tail]
-    d[1] = [block|0 as &i31, value, stack];
-    0 as &i31;
-}
-
-#[export]
-fn caml_dynamic_pop(dynamic: &eq) -> &eq {
-    let d = dynamic as &block;
-    let stack = d[1] as &block;
-    // stack <- tail
-    d[1] = stack[2];
-    0 as &i31;
 }
 
 const domain_unique_token: &eq = [block|0 as &i31];
