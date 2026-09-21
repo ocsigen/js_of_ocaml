@@ -101,12 +101,14 @@ fn caml_continuation_use_and_update_handler_noexc(
     stack;
 }
 
+// The tick handler is ignored: preemption is not implemented.
 #[export]
 fn caml_continuation_update_handler_noexc(
     continuation: &eq,
     value: &eq,
     exn: &eq,
     effect: &eq,
+    tick: &eq,
 ) -> &eq {
     // Peek at the stack without consuming the continuation. If it is null
     // the continuation has already been taken, so we leave it untouched.
