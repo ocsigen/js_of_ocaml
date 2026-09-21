@@ -47,6 +47,8 @@
 
 ### Effects
 * Compiler/Wasm: support `--effects=double-translation` (#2443)
+* Compiler: with `--effects=double-translation` and OxCaml, calls proven
+  unyielding no longer propagate the need for a CPS version (#2440)
 
 ### Wasm
 * Compiler/Wasm: link with our own linker, which also removes dead code,

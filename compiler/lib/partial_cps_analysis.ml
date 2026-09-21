@@ -196,8 +196,11 @@ let is_unyielding_call ~info x =
    below an effect handler if it escapes (fiber bodies and effect
    handlers are passed to the [%with_stack] and [%resume] primitives,
    so they escape), or if it is called from a call point that may
-   itself run below an effect handler, that is, a call point in a
-   function that may. Toplevel code never runs below an effect handler.
+   itself run below an effect handler. A call point may run below an
+   effect handler if the function containing it may, except when the
+   OCaml compiler has proven the call unyielding: the callee then runs
+   in direct style whatever the context (see [is_unyielding_call]).
+   Toplevel code never runs below an effect handler.
 
    A function that never runs below an effect handler does not need a
    CPS version. This is only used with double translation, where a
@@ -214,8 +217,8 @@ let below_handler ~info ~deps st x =
   in
   match info.Global_flow.info_defs.(Var.idx x) with
   | Expr (Closure _) -> Var.ISet.mem info.Global_flow.info_may_escape x || from_callers ()
-  | Expr (Apply _ | Prim _ | Block _ | Constant _ | Field _ | Special _) | Phi _ ->
-      from_callers ()
+  | Expr (Apply _) -> (not (is_unyielding_call ~info x)) && from_callers ()
+  | Expr (Prim _ | Block _ | Constant _ | Field _ | Special _) | Phi _ -> from_callers ()
 
 let cps_needed ~info ~in_mutual_recursion ~rev_deps ~below st x =
   (match below with
