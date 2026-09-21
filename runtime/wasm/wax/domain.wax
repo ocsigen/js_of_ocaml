@@ -298,6 +298,12 @@ fn caml_domain_set_tick_interval_usec_bytecode(interval: &eq) -> &eq {
     0 as &i31;
 }
 
+// Preemption is not implemented: there is no tick
+#[export]
+fn caml_effective_tick_interval_usec_bytecode(unit: &eq) -> &eq {
+    0 as &i31;
+}
+
 #[export]
 fn caml_atomic_add_field(ref: &eq, field: &eq, i: &eq) -> &eq {
     let b = ref as &block;
