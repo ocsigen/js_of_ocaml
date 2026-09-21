@@ -49,6 +49,9 @@
 * Compiler/Wasm: support `--effects=double-translation` (#2443)
 * Compiler: with `--effects=double-translation` and OxCaml, calls proven
   unyielding no longer propagate the need for a CPS version (#2440)
+* Compiler: with `--effects=cps`, use OxCaml's unyielding-call information to
+  keep functions in direct style, running their CPS callees to completion
+  (#2440)
 
 ### Wasm
 * Compiler/Wasm: link with our own linker, which also removes dead code,
