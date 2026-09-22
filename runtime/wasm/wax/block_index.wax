@@ -31,7 +31,7 @@ data invalid_set_idx = "caml_set_idx_bytecode: attempted to write to an invalid 
 // Special case: if base is a float array (all-float record), box the result.
 // Raises if [idx] has a non-zero tag (an "invalid" index).
 #[export]
-fn caml_unsafe_get_idx_bytecode(base: &eq, idx: &eq) -> &eq {
+fn caml_get_idx_bytecode(base: &eq, idx: &eq) -> &eq {
     let idx_block = idx as &block;
     let depth = idx_block.length() - 1;
     // Invalid (non-zero-tag) index: raise.
@@ -65,7 +65,7 @@ fn caml_unsafe_get_idx_bytecode(base: &eq, idx: &eq) -> &eq {
 // Special case: if base is a float array (all-float record), unbox the value.
 // Raises if [idx] has a non-zero tag (an "invalid" index).
 #[export]
-fn caml_unsafe_set_idx_bytecode(base: &eq, idx: &eq, v: &eq) -> &eq {
+fn caml_set_idx_bytecode(base: &eq, idx: &eq, v: &eq) -> &eq {
     let idx_block = idx as &block;
     let depth = idx_block.length() - 1;
     // Invalid (non-zero-tag) index: raise.
