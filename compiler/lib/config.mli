@@ -38,6 +38,8 @@ module Flag : sig
 
   val lcm : unit -> bool
 
+  val lcm_hoist : unit -> bool
+
   val clone_higher_order : unit -> bool
 
   val int_range : unit -> bool
