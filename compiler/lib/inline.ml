@@ -196,6 +196,28 @@ type info =
   ; interesting_params : (Var.t * int) list cache
   }
 
+type known_value =
+  | Unknown
+  | Int of Targetint.t
+  | Block of Var.t array option  (** Fields, when the block is immutable *)
+
+(* Variables assigned by [Assign] are block parameters (see
+   [Code.invariant]), so they never have a known value here, and the
+   facts recorded about blocks containing them remain valid where these
+   blocks are read. *)
+let known_values p =
+  let known = Array.make (Var.count ()) Unknown in
+  Addr.Map.iter
+    (fun _ block ->
+      List.iter block.body ~f:(fun i ->
+          match i with
+          | Let (x, Block (_, a, _, Immutable, _)) -> known.(Var.idx x) <- Block (Some a)
+          | Let (x, Block (_, _, _, Maybe_mutable, _)) -> known.(Var.idx x) <- Block None
+          | Let (x, Constant (Int n)) -> known.(Var.idx x) <- Int n
+          | _ -> ()))
+    p.blocks;
+  known
+
 type context =
   { profile : Profile.t  (** Aggressive inlining? *)
   ; p : program
@@ -207,6 +229,8 @@ type context =
   ; current_function : Var.t option  (** Name of the current function *)
   ; enclosing_function : Var.t option
         (** Name of the function enclosing the current function *)
+  ; known : known_value array  (** Known definitions of variables *)
+  ; being_inlined : Var.Set.t  (** Functions whose body is being inlined *)
   }
 (** Current context into which we consider inlining some functions. *)
 
@@ -641,7 +665,7 @@ let rewrite_closure blocks cont_pc clos_pc =
     blocks
     blocks
 
-let rewrite_inlined_function p rem branch x params cont args ~inlined =
+let rewrite_inlined_function p rem branch x params cont args =
   let blocks, cont_pc, free_pc =
     match rem, branch with
     | [], Return y when Var.equal x y ->
@@ -664,72 +688,216 @@ let rewrite_inlined_function p rem branch x params cont args ~inlined =
   let blocks =
     Addr.Map.add fresh_addr { params; body = []; branch = Branch cont } blocks
   in
-  let body, args =
-    if Var.Set.is_empty inlined
-    then [], args
-    else
-      (* The only use of these parameters was a call which has been
-         inlined. We do not pass the actual argument anymore, so that
-         its occurrence count remains accurate. *)
-      let dummy = Var.fresh () in
-      ( [ Let (dummy, Constant (Int Targetint.zero)) ]
-      , List.map2 params args ~f:(fun param arg ->
-            if Var.Set.mem param inlined then dummy else arg) )
+  [], (Branch (fresh_addr, args), { p with blocks; free_pc })
+
+(* The substitution applied to the body of an inlined function, mapping
+   parameters and other variables to the values they are known to be
+   equal to. *)
+type substitution =
+  { context : context
+  ; subst : Var.t Var.Hashtbl.t
+  }
+
+let rec repr sub x =
+  match Var.Hashtbl.find_opt sub.subst x with
+  | Some y -> repr sub y
+  | None -> x
+
+let is_old_var sub x = Var.idx x < Array.length sub.context.live_vars
+
+let known_idx sub i =
+  if i < Array.length sub.context.known then sub.context.known.(i) else Unknown
+
+let known sub x = known_idx sub (Var.idx (repr sub x))
+
+let useful sub y =
+  Var.Map.mem y sub.context.env
+  ||
+  match known_idx sub (Var.idx y) with
+  | Unknown -> false
+  | Int _ | Block _ -> true
+
+(* Record that [x] can be replaced by [y], if this is useful. Returns
+   whether the substitution has been extended. *)
+let add_substitution sub x y =
+  let y = repr sub y in
+  if
+    (not (Var.equal x y))
+    && is_old_var sub y
+    && (not (Var.Hashtbl.mem sub.subst x))
+    && useful sub y
+  then (
+    Var.Hashtbl.replace sub.subst x y;
+    true)
+  else false
+
+(* The continuation taken by a conditional on a known value *)
+let resolved_branch sub branch =
+  match branch with
+  | Cond (x, cont1, cont2) -> (
+      match known sub x with
+      | Int n -> Some (if Targetint.is_zero n then cont2 else cont1)
+      | Block _ -> Some cont1
+      | Unknown -> None)
+  | Switch _ | Branch _ | Poptrap _ | Pushtrap _ | Return _ | Raise _ | Stop -> None
+
+let successors sub branch =
+  match resolved_branch sub branch with
+  | Some cont -> [ cont ]
+  | None -> (
+      match branch with
+      | Cond (_, cont1, cont2) -> [ cont1; cont2 ]
+      | Branch cont | Poptrap cont -> [ cont ]
+      | Switch (_, a) -> Array.to_list a
+      | Pushtrap (cont, _, cont_h) -> [ cont; cont_h ]
+      | Return _ | Raise _ | Stop -> [])
+
+(* Traverse the blocks of the function body that are reachable given
+   the known values, starting from the continuation [cont]. Fields of
+   known immutable blocks are added to the substitution. Returns the
+   blocks visited, the arguments passed to each block, the values
+   assigned to block parameters, and whether the substitution was
+   extended. *)
+let scan_function_body sub p cont =
+  let visited = Addr.Hashtbl.create 16 in
+  let incoming = Addr.Hashtbl.create 16 in
+  let add_incoming (pc, args) =
+    Addr.Hashtbl.replace
+      incoming
+      pc
+      (args :: Option.value ~default:[] (Addr.Hashtbl.find_opt incoming pc))
   in
-  body, (Branch (fresh_addr, args), { p with blocks; free_pc })
+  (* [Assign (x, y)] passes [y] as an argument to the block parameter
+     [x] (see [Code.invariant]) *)
+  let assigned = Var.Hashtbl.create 16 in
+  let changed = ref false in
+  let rec visit pc =
+    if not (Addr.Hashtbl.mem visited pc)
+    then (
+      Addr.Hashtbl.add visited pc ();
+      let block = Addr.Map.find pc p.blocks in
+      List.iter block.body ~f:(fun i ->
+          match i with
+          | Let (x, Field (y, n, _)) -> (
+              match known sub y with
+              | Block (Some a) when n < Array.length a ->
+                  if add_substitution sub x a.(n) then changed := true
+              | _ -> ())
+          | Assign (x, y) -> Var.Hashtbl.add assigned x y
+          | _ -> ());
+      List.iter (successors sub block.branch) ~f:(fun ((pc', _) as cont) ->
+          add_incoming cont;
+          visit pc'))
+  in
+  add_incoming cont;
+  visit (fst cont);
+  visited, incoming, assigned, !changed
 
-let rec inline_recursively ~context ~info p params (pc, _) args =
-  let relevant_args = relevant_arguments ~context info args in
-  if Var.Map.is_empty relevant_args
-  then p, Var.Set.empty
-  else
-    let subst =
-      List.fold_left2
-        params
-        info.params
-        ~f:(fun m param param' ->
-          if Var.Map.mem param' relevant_args
-          then Var.Map.add param (Var.Map.find param' relevant_args) m
-          else m)
-        ~init:Var.Map.empty
-    in
-    let inlined = ref Var.Set.empty in
-    let p =
-      Code.traverse
-        { fold = Code.fold_children }
-        (fun pc p ->
-          let block = Addr.Map.find pc p.blocks in
-          let body, (branch, p) =
-            List.fold_right
-              ~f:(fun i (rem, state) ->
-                match i with
-                | Let (x, Apply { f = param; args; _ }) when Var.Map.mem param subst -> (
-                    (* The [exact] field might not be accurate since it
-                       considers all possible values of [f], before the
-                       current function is inlined, not just the one
-                       called after inlining. We have checked in
-                       [relevant_arguments] that the call was exact.
-                       We have also checked that it made sense to inline
-                       this call. In particular, this function is
-                       applied only once. *)
-                    let f = Var.Map.find param subst in
-                    match inline_function ~context x f args rem state with
-                    | Some res ->
-                        inlined := Var.Set.add param !inlined;
-                        res
-                    | None -> i :: rem, state)
-                | _ -> i :: rem, state)
-              ~init:([], (block.branch, p))
-              block.body
-          in
-          { p with blocks = Addr.Map.add pc { block with body; branch } p.blocks })
-        pc
-        p.blocks
-        p
-    in
-    p, !inlined
+(* Add to the substitution the block parameters that receive a single
+   value, other than themselves. Returns whether the substitution was
+   extended. *)
+let substitute_block_parameters sub p ~incoming ~assigned =
+  let changed = ref false in
+  Addr.Hashtbl.iter
+    (fun pc l ->
+      let block = Addr.Map.find pc p.blocks in
+      List.iteri block.params ~f:(fun i x ->
+          if not (Var.Hashtbl.mem sub.subst x)
+          then
+            let add_val s y =
+              let y = repr sub y in
+              if Var.equal y x then s else Var.Set.add y s
+            in
+            let vals =
+              List.fold_left l ~init:Var.Set.empty ~f:(fun s args ->
+                  add_val s (List.nth args i))
+            in
+            let vals =
+              List.fold_left (Var.Hashtbl.find_all assigned x) ~init:vals ~f:add_val
+            in
+            match Var.Set.elements vals with
+            | [ y ] -> if add_substitution sub x y then changed := true
+            | _ -> ()))
+    incoming;
+  !changed
 
-and inline_function ~context x f args rem state =
+(* Extend the substitution until a fixpoint is reached. Returns the
+   blocks of the function body that are reachable given the known
+   values. *)
+let rec propagate_known_values sub p cont =
+  let visited, incoming, assigned, changed = scan_function_body sub p cont in
+  let changed' = substitute_block_parameters sub p ~incoming ~assigned in
+  if changed || changed' then propagate_known_values sub p cont else visited
+
+let substitute_var sub x =
+  let y = repr sub x in
+  if not (Var.equal x y)
+  then sub.context.live_vars.(Var.idx y) <- sub.context.live_vars.(Var.idx y) + 1;
+  y
+
+(* Apply the substitution to a block and replace a resolved
+   conditional by a branch *)
+let apply_substitution sub block =
+  let branch =
+    match resolved_branch sub block.branch with
+    | Some cont -> Branch cont
+    | None -> block.branch
+  in
+  Subst.Excluding_Binders.block (substitute_var sub) { block with branch }
+
+(* Simplify the body of an inlined function using what is known about
+   the actual arguments: parameters are replaced by the arguments,
+   conditionals on known values are resolved, fields of known immutable
+   blocks are replaced by their contents, and block parameters that
+   receive a single value are replaced by this value. Calls to known
+   closures that appear this way are then inlined in turn. This
+   typically resolves optional arguments ([if opt then opt[0] else
+   default]) in the same round. *)
+let rec inline_recursively ~context p params cont args =
+  let sub = { context; subst = Var.Hashtbl.create 16 } in
+  List.iter2 params args ~f:(fun x y -> ignore (add_substitution sub x y));
+  let visited = propagate_known_values sub p cont in
+  if Var.Hashtbl.length sub.subst = 0
+  then p
+  else inline_substituted_calls ~context sub p (fst cont) visited
+
+(* Apply the substitution to the blocks [visited] of the body of an
+   inlined function starting at [pc], and inline the calls whose
+   function has been substituted by a known closure *)
+and inline_substituted_calls ~context sub p pc visited =
+  (* The calls inlined here end up in a loop if the call being inlined
+     is in a loop or if they are in a loop of the inlined function *)
+  let in_loop = lazy (blocks_in_loop p pc) in
+  Addr.Hashtbl.fold
+    (fun pc () p ->
+      let context =
+        { context with
+          in_loop =
+            lazy (Lazy.force context.in_loop || Addr.Set.mem pc (Lazy.force in_loop))
+        }
+      in
+      let original_body = (Addr.Map.find pc p.blocks).body in
+      let block = apply_substitution sub (Addr.Map.find pc p.blocks) in
+      let body, (branch, p) =
+        List.fold_right2
+          ~f:(fun i i' (rem, state) ->
+            match i, i' with
+            | Let (_, Apply { f = f0; _ }), Let (x, Apply { f; args; _ })
+              when (not (Var.equal f f0))
+                   && (not (Var.Set.mem f context.being_inlined))
+                   && Var.Map.mem f context.env
+                   && List.compare_lengths args (Var.Map.find f context.env).params = 0 ->
+                inline_function ~context i' x f args rem state
+            | _ -> i' :: rem, state)
+          original_body
+          block.body
+          ~init:([], (block.branch, p))
+      in
+      { p with blocks = Addr.Map.add pc { block with body; branch } p.blocks })
+    visited
+    p
+
+and inline_function ~context i x f args rem state =
   let info = Var.Map.find f context.env in
   let { params; cont; _ } = info in
   trace_inlining ~context info x args;
@@ -753,19 +921,30 @@ and inline_function ~context x f args rem state =
         p, params, cont
       else p, params, cont
     in
-    let p, inlined = inline_recursively ~context ~info p params cont args in
-    Some (rewrite_inlined_function p rem branch x params cont args ~inlined))
-  else None
+    let p =
+      inline_recursively
+        ~context:{ context with being_inlined = Var.Set.add f context.being_inlined }
+        p
+        params
+        cont
+        args
+    in
+    rewrite_inlined_function p rem branch x params cont args)
+  else i :: rem, state
 
 let inline_in_block ~context pc block p =
   let body, (branch, p) =
     List.fold_right
       ~f:(fun i (rem, state) ->
         match i with
-        | Let (x, Apply { f; args; exact = true; _ }) when Var.Map.mem f context.env -> (
-            match inline_function ~context x f args rem state with
-            | Some res -> res
-            | None -> i :: rem, state)
+        | Let (x, Apply { f; args; exact }) when Var.Map.mem f context.env ->
+            (* [f] is bound to a known closure, so the call is exact if the
+               number of arguments matches, even when the flow analysis did
+               not mark it as such (for instance, when [f] was substituted
+               after the analysis was run). *)
+            if exact || List.compare_lengths args (Var.Map.find f context.env).params = 0
+            then inline_function ~context i x f args rem state
+            else i :: rem, state
         | _ -> i :: rem, state)
       ~init:([], (block.branch, p))
       block.body
@@ -850,6 +1029,8 @@ let inline ~profile ~inline_count p ~live_vars =
      ; has_closures = ref (lazy false)
      ; current_function = None
      ; enclosing_function = None
+     ; known = known_values p
+     ; being_inlined = Var.Set.empty
      })
     .p
 
