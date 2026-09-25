@@ -97,6 +97,8 @@
   integers and remove bound checks when it is safe (#2478)
 * Compiler/Wasm: place number conversions (boxing, tagging) with a Lazy Code
   Motion pass (`--disable lcm`), hoisting them out of loops (#2479, #2623)
+* Compiler/Wasm: pass untagged or unboxed the parameters which a function
+  always converts, when all its call sites are known (#2624)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:
