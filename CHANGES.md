@@ -42,6 +42,8 @@
   that are used are kept (#2680, #2681)
 * Compiler: simplify inlined function bodies using the known arguments,
   so that more inlining happens in the first optimization rounds (#2569)
+* Compiler: statically evaluate calls to known pure functions whose result
+  only depends on constant arguments (#2153)
 
 ### Effects
 * Compiler/Wasm: support `--effects=double-translation` (#2443)
