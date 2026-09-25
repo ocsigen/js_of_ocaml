@@ -40,6 +40,8 @@
   names, source maps): the typing environments attached to debug events are
   dropped as soon as they have been read, and only the parts of the events
   that are used are kept (#2680, #2681)
+* Compiler: simplify inlined function bodies using the known arguments,
+  so that more inlining happens in the first optimization rounds (#2569)
 
 ### Effects
 * Compiler/Wasm: support `--effects=double-translation` (#2443)
