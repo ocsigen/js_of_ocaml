@@ -11,6 +11,12 @@
  (modes js wasm))
 
 (tests
+ (names lcm_regression)
+ (modes js wasm)
+ (wasm_of_ocaml
+  (flags :standard --opt 2)))
+
+(tests
  (names sys_const)
  (modes js wasm)
  (js_of_ocaml
