@@ -68,6 +68,8 @@
 * Runtime/Wasm: faster decimal formatting of integers (#2631)
 * Runtime/Wasm: format integers in base 8 and 16 with shifts rather than
   divisions (#2640)
+* Compiler/Wasm: place number conversions (boxing, tagging) with a Lazy Code
+  Motion pass (`--disable lcm`) (#2479)
 
 ### Runtime
 * Runtime: fast path for immediates in polymorphic comparisons (#2567)
