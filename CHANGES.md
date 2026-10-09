@@ -86,6 +86,8 @@
   `nodejs`, the loader does not detect the environment (#2684)
 * Compiler: the target environment is part of the build configuration, so
   that dune passes it on when building the runtime (#2684)
+* Compiler/wasm: integer range analysis (from `--opt 2`), to skip normalizing
+  integers and remove bound checks when it is safe (#2478)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:
