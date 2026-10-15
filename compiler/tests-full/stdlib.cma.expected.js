@@ -24479,8 +24479,8 @@
     var
      nsize =  /*<<hashtbl.ml:118:2>>*/ ndata.length - 1,
      ndata_tail =  /*<<hashtbl.ml:119:19>>*/ caml_array_make(nsize, 0),
-     _h_ =  /*<<hashtbl.ml:135:2>>*/ odata.length - 2 | 0;
-    if(_h_ >= 0){
+     _i_ =  /*<<hashtbl.ml:135:2>>*/ odata.length - 2 | 0;
+    if(_i_ >= 0){
      var i$0 = 0;
      a:
      for(;;){
@@ -24490,7 +24490,7 @@
        cell =  /*<<hashtbl.ml:136:4>>*/ cell$1;
       for(;;){
         /*<<hashtbl.ml:120:26>>*/ if(! cell){
-         /*<<hashtbl.ml:136:27>>*/ if(_h_ === i$0) break a;
+         /*<<hashtbl.ml:136:27>>*/ if(_i_ === i$0) break a;
         i$0 = i$0 + 1 | 0;
         break;
        }
@@ -24500,11 +24500,11 @@
         next = cell[3],
         cell$0 =  /*<<hashtbl.ml:123:8>>*/ inplace ? cell : [0, key, data, 0],
         nidx =  /*<<hashtbl.ml:127:19>>*/ caml_call1(indexfun, key),
-        _i_ =
+        _h_ =
            /*<<hashtbl.ml:128:20>>*/ caml_check_bound(ndata_tail, nidx)
            [nidx + 1];
-        /*<<hashtbl.ml:128:37>>*/ if(_i_)
-         /*<<hashtbl.ml:130:23>>*/ _i_[3] = cell$0;
+        /*<<hashtbl.ml:128:37>>*/ if(_h_)
+         /*<<hashtbl.ml:130:23>>*/ _h_[3] = cell$0;
        else
          /*<<hashtbl.ml:129:19>>*/ caml_check_bound(ndata, nidx)[nidx + 1] = cell$0;
         /*<<hashtbl.ml:132:8>>*/ caml_check_bound(ndata_tail, nidx)[nidx + 1]
@@ -24514,22 +24514,19 @@
      }
     }
      /*<<hashtbl.ml:138:2>>*/ if(inplace){
-      /*<<hashtbl.ml:139:4>>*/ _h_ = nsize - 1 | 0;
-     if(_h_ >= 0){
+      /*<<hashtbl.ml:139:4>>*/ _i_ = nsize - 1 | 0;
+     if(_i_ >= 0){
       var i = 0;
       for(;;){
-        /*<<hashtbl.ml:140:12>>*/ _i_ = caml_check_bound(ndata_tail, i)[i + 1];
-        /*<<hashtbl.ml:140:26>>*/ if(_i_)
-         /*<<hashtbl.ml:142:21>>*/ _i_[3] = 0;
-        /*<<hashtbl.ml:140:26>>*/ if(_h_ === i) break;
+        /*<<hashtbl.ml:140:12>>*/ _h_ = caml_check_bound(ndata_tail, i)[i + 1];
+        /*<<hashtbl.ml:140:26>>*/ if(_h_)
+         /*<<hashtbl.ml:142:21>>*/ _h_[3] = 0;
+        /*<<hashtbl.ml:140:26>>*/ if(_i_ === i) break;
        i = i + 1 | 0;
       }
      }
-      /*<<hashtbl.ml:139:4>>*/ _h_ = 0;
     }
-    else
-      /*<<hashtbl.ml:138:2>>*/ _h_ = 0;
-    return _h_;
+     /*<<hashtbl.ml:138:2>>*/ return 0;
     /*<<hashtbl.ml:143:8>>*/ }
    function resize(indexfun, h){
     var
