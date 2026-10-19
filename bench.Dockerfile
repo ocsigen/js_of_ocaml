@@ -3,7 +3,7 @@ WORKDIR /bench-dir
 
 RUN sudo apt-get update \
  && sudo apt-get install -qq -yy --no-install-recommends \
-      pkg-config libgmp-dev jq time
+      pkg-config libgmp-dev zlib1g-dev jq time
 
 RUN sudo ln -sf /usr/bin/opam-2.3 /usr/bin/opam
 
@@ -40,6 +40,12 @@ WORKDIR /bench-dir/js_of_ocaml
 COPY --chown=opam:opam js_of_ocaml-compiler.opam .
 RUN opam install -y --deps-only ./js_of_ocaml-compiler.opam \
  && opam install opam-format stringext uucp cstruct \
+ && opam clean
+
+# Real-world programs: query-json, herd (herdtools7) and Alt-Ergo. Installed
+# first since Alt-Ergo (through dolmen) requires an older menhir, which
+# js_of_ocaml and the Jane Street packages below then use as well.
+RUN opam install -y --deps-only query-json.0.6.1 herdtools7.7.58 alt-ergo.2.6.4 \
  && opam clean
 
 # Enable the js_of_ocaml and wasm_of_ocaml backends in the
