@@ -19,10 +19,10 @@ import "fail" fn caml_invalid_argument(&eq);
 import "obj"
 #[import = "null"]
 const null_value: &eq;
-import "bigarray" {
-    fn caml_ba_get_1(&eq, &eq) -> &eq;
-    fn caml_ba_set_1(&eq, &eq, &eq) -> &eq;
-}
+import "bigarray" fn caml_ba_uint8_geti8(&eq, i32) -> i32;
+import "string" fn caml_bytes_geti8(&eq, i32) -> i32;
+import "bigarray" fn caml_ba_uint8_set8(&eq, i32, i32) -> &eq;
+import "string" fn caml_bytes_set8(&eq, i32, i32) -> &eq;
 
 type block = [mut &eq];
 type string = [mut i8];
@@ -46,22 +46,17 @@ data invalid_set_idx = "caml_set_idx_bytecode: attempted to write to an invalid 
 // Reads through a string-like (tag-2, tag-3, or tag-4) index
 // [tag; offset].
 fn string_like_get(kind: i32, base: &eq, idx_block: &block) -> &eq {
-    let offset = idx_block[1];
-    if kind == 4 {
-        become caml_ba_get_1(base, offset);
-    }
-    // Strings and bytes have the same representation. Unlike in the JS
-    // runtime, we cannot dispatch to [caml_string_unsafe_get] or
-    // [caml_bytes_unsafe_get] here: on WASM those primitives are inlined
-    // by the compiler (see [generate.ml]) rather than defined as runtime
-    // functions, so we inline the same [array.get_u] they compile to. (The
-    // runtime's [caml_bytes_geti8] is not suitable: it sign-extends and
-    // bounds-checks.)
-    (base as &string)
-        [
+    let i =
         // Offset field of a runtime-built string-like index; always an
         // [i31].
-        offset as i32_s] as i32_u as &i31;
+        idx_block[1] as i32_s;
+    if kind == 4 {
+        return caml_ba_uint8_geti8(base, i) as &i31;
+    }
+    // Strings and bytes have the same representation, so
+    // [caml_bytes_geti8] (also exported as [caml_string_geti8]) handles
+    // both. Like [caml_ba_uint8_geti8], it bounds-checks.
+    caml_bytes_geti8(base, i) as &i31;
 }
 
 // caml_get_idx_bytecode : base -> idx -> result
@@ -109,18 +104,17 @@ fn caml_get_idx_bytecode(base: &eq, idx: &eq) -> &eq {
 // string_like_set : tag -> base -> idx -> value -> unit
 // Writes through a string-like (tag-3 or tag-4) index [tag; offset].
 fn string_like_set(kind: i32, base: &eq, idx_block: &block, v: &eq) -> &eq {
-    let offset = idx_block[1];
+    // The offset field of a runtime-built string-like index is always an
+    // [i31], and [$v] is a [bits8] value, so it is an [i31] too.
+    let i = idx_block[1] as i32_s;
+    let b = v as i32_s;
     if kind == 4 {
-        become caml_ba_set_1(base, offset, v);
+        become caml_ba_uint8_set8(base, i, b);
     }
-    // [caml_bytes_unsafe_set] is compiler-inlined on WASM (see the note in
-    // [string_like_get] above), so we inline the same [array.set].
-    (base as &string)
-        [
-        // The offset field of a runtime-built string-like index is always an
-        // [i31], and [$v] is a byte, so it always fits in an [i31].
-        offset as i32_s] = v as i32_s;
-    0 as &i31;
+    // Strings and bytes have the same representation. Like
+    // [caml_ba_uint8_set8], [caml_bytes_set8] bounds-checks and keeps only
+    // the low byte.
+    become caml_bytes_set8(base, i, b);
 }
 
 // caml_set_idx_bytecode : base -> idx -> value -> unit
