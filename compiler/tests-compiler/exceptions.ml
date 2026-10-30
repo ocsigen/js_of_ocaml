@@ -37,8 +37,10 @@ let prevent_inline = some_name
     {|
     function some_name(param){
      try{
-      try{caml_raise_exn(Stdlib[8]);}
-      catch(x$0){var x = caml_wrap_exception(x$0), i = x;}
+      a:
+      try{var x = caml_maybe_attach_backtrace(Stdlib[8], 1); break a;}
+      catch(x$0){x = caml_wrap_exception(x$0);}
+      var i = x;
      }
      catch(i$0){i = caml_wrap_exception(i$0);}
      caml_raise_exn(i);
@@ -50,8 +52,9 @@ let prevent_inline = some_name
     {|
     function _a_(_a_){
      try{
-      try{caml_raise_exn(Stdlib[8]);}
-      catch(_c_){var _b_ = caml_wrap_exception(_c_);}
+      a:
+      try{var _b_ = caml_maybe_attach_backtrace(Stdlib[8], 1); break a;}
+      catch(_c_){_b_ = caml_wrap_exception(_c_);}
      }
      catch(_b_){_a_ = caml_wrap_exception(_b_); caml_raise_exn(_a_);}
      caml_raise_exn(_b_);

@@ -2965,15 +2965,14 @@
             function(_d_){ /*<<seq.ml:718:11>>*/ return ints(_c_, _d_);}] /*<<seq.ml:718:23>>*/ ;
     /*<<seq.ml:718:24>>*/ }
    function ints_in_range(first, last, param){
-     /*<<seq.ml:721:2>>*/ if(first >= last)
-      /*<<seq.ml:723:7>>*/ return first === last ? [0, first, empty] : 0 /*<<seq.ml:726:7>>*/ ;
+     /*<<seq.ml:721:2>>*/ if(first > last)  /*<<seq.ml:724:4>>*/ return 0;
     var _b_ =  /*<<seq.ml:722:17>>*/ first + 1 | 0;
      /*<<seq.ml:722:55>>*/ return [0,
             first,
             function(_c_){
               /*<<seq.ml:722:17>>*/ return ints_in_range(_b_, last, _c_);
             }] /*<<seq.ml:722:55>>*/ ;
-    /*<<seq.ml:726:7>>*/ }
+    /*<<seq.ml:724:7>>*/ }
     /*<<?>>*/ runtime.caml_register_global
     ([0,
       is_empty,
@@ -5740,9 +5739,13 @@
     caml_array_make = runtime.caml_array_make,
     caml_array_sub = runtime.caml_array_sub,
     caml_check_bound = runtime.caml_check_bound,
+    caml_exn_sentinel = runtime.caml_exn_sentinel,
     caml_get_global = runtime.caml_get_global,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_raise_sentinel = runtime.caml_raise_sentinel,
     caml_reraise_exn = runtime.caml_reraise_exn,
+    caml_take_exn = runtime.caml_take_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -6361,9 +6364,11 @@
            _f_))
         /*<<array.ml:386:11>>*/ return i31 + 1 | 0;
      }
-      /*<<array.ml:387:11>>*/ if(i31 < l)  /*<<array.ml:387:27>>*/ return i31;
-      /*<<array.ml:387:36>>*/ caml_raise_exn_with_arg(Bottom, i);
-     /*<<array.ml:387:52>>*/ }
+      /*<<array.ml:387:11>>*/ return i31 < l
+             ? i31
+             :  /*<<array.ml:387:36>>*/ caml_raise_sentinel
+               (caml_maybe_attach_backtrace([0, Bottom, i], 1)) /*<<array.ml:387:52>>*/ ;
+    }
     var
      l =  /*<<array.ml:415:2>>*/ a.length - 1,
      _f_ =  /*<<array.ml:416:2>>*/ ((l + 1 | 0) / 3 | 0) - 1 | 0;
@@ -6371,26 +6376,32 @@
      var i$5 = _f_;
      for(;;){
       var e$1 =  /*<<array.ml:416:50>>*/ caml_check_bound(a, i$5)[i$5 + 1];
-       /*<<array.ml:398:22>>*/ try{
-       var i = i$5;
-       for(;;){
-        var j =  /*<<array.ml:390:12>>*/ maxson(l, i);
-         /*<<array.ml:391:11>>*/ if
-         (0
-          >=
-            /*<<array.ml:391:7>>*/ caml_call2
-            (cmp,  /*<<array.ml:391:11>>*/ caml_check_bound(a, j)[j + 1], e$1)){
-          /*<<array.ml:394:13>>*/ caml_check_bound(a, i)[i + 1] = e$1;
-         break;
+      a:
+      {
+       b:
+        /*<<array.ml:398:22>>*/ try{
+        var i = i$5;
+        for(;;){
+         var j =  /*<<array.ml:390:12>>*/ maxson(l, i);
+         if(j === caml_exn_sentinel){var exn = caml_take_exn(); break b;}
+          /*<<array.ml:391:11>>*/ if
+          (0
+           >=
+             /*<<array.ml:391:7>>*/ caml_call2
+             (cmp,
+               /*<<array.ml:391:11>>*/ caml_check_bound(a, j)[j + 1],
+              e$1)){
+           /*<<array.ml:394:13>>*/ caml_check_bound(a, i)[i + 1] = e$1;
+          break;
+         }
+          /*<<array.ml:392:14>>*/ _f_ = caml_check_bound(a, j)[j + 1];
+          /*<<array.ml:392:6>>*/ caml_check_bound(a, i)[i + 1] = _f_;
+          /*<<array.ml:392:23>>*/ i = j;
         }
-         /*<<array.ml:392:14>>*/ _f_ = caml_check_bound(a, j)[j + 1];
-         /*<<array.ml:392:6>>*/ caml_check_bound(a, i)[i + 1] = _f_;
-         /*<<array.ml:392:23>>*/ i = j;
+        break a;
        }
-      }
-      catch(exn$0){
-       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-       if(exn[1] !== Bottom) caml_reraise_exn(exn);
+       catch(exn$0){exn = caml_wrap_exception(exn$0);}
+        /*<<?>>*/ if(exn[1] !== Bottom) caml_reraise_exn(exn);
        var i$0 = exn[2];
         /*<<array.ml:398:61>>*/ caml_check_bound(a, i$0)[i$0 + 1] = e$1;
       }
@@ -6405,19 +6416,22 @@
      for(;;){
       var e$0 =  /*<<array.ml:418:12>>*/ caml_check_bound(a, i$4)[i$4 + 1];
        /*<<array.ml:419:12>>*/ a[i$4 + 1] = caml_check_bound(a, 0)[1];
-       /*<<array.ml:404:19>>*/ try{
-       var i$1 = 0;
-       for(;;){
-        var
-         j$0 =  /*<<array.ml:400:12>>*/ maxson(i$4, i$1),
-         _f_ =  /*<<array.ml:401:12>>*/ caml_check_bound(a, j$0)[j$0 + 1];
-         /*<<array.ml:401:4>>*/ caml_check_bound(a, i$1)[i$1 + 1] = _f_;
-         /*<<array.ml:401:21>>*/ i$1 = j$0;
+      b:
+      {
+       c:
+        /*<<array.ml:404:19>>*/ try{
+        var i$1 = 0;
+        for(;;){
+         var j$0 =  /*<<array.ml:400:12>>*/ maxson(i$4, i$1);
+         if(j$0 === caml_exn_sentinel){var exn$0 = caml_take_exn(); break c;}
+          /*<<array.ml:401:12>>*/ _f_ = caml_check_bound(a, j$0)[j$0 + 1];
+          /*<<array.ml:401:4>>*/ caml_check_bound(a, i$1)[i$1 + 1] = _f_;
+          /*<<array.ml:401:21>>*/ i$1 = j$0;
+        }
+        break b;
        }
-      }
-      catch(exn){
-       var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-       if(exn$0[1] !== Bottom) caml_reraise_exn(exn$0);
+       catch(exn){exn$0 = caml_wrap_exception(exn);}
+        /*<<?>>*/ if(exn$0[1] !== Bottom) caml_reraise_exn(exn$0);
        var i$2 = exn$0[2], i$3 =  /*<<array.ml:420:4>>*/ i$2;
        for(;;){
         var father =  /*<<array.ml:406:4>>*/ (i$3 - 1 | 0) / 3 | 0;
@@ -7257,15 +7271,19 @@
     caml_bytes_unsafe_get = runtime.caml_bytes_unsafe_get,
     caml_bytes_unsafe_set = runtime.caml_bytes_unsafe_set,
     caml_create_bytes = runtime.caml_create_bytes,
+    caml_exn_sentinel = runtime.caml_exn_sentinel,
     caml_fill_bytes = runtime.caml_fill_bytes,
     caml_get_global = runtime.caml_get_global,
     caml_int32_bswap = runtime.caml_int32_bswap,
     caml_int64_bswap = runtime.caml_int64_bswap,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_bytes_length = runtime.caml_ml_bytes_length,
-    caml_raise_exn = runtime.caml_raise_exn,
     caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_raise_pending_exn = runtime.caml_raise_pending_exn,
+    caml_raise_sentinel = runtime.caml_raise_sentinel,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_of_bytes = runtime.caml_string_of_bytes,
+    caml_take_exn = runtime.caml_take_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -7803,18 +7821,22 @@
     /*<<bytes.ml:308:23>>*/ }
    function index_rec(s, lim, i$1, c){
     var i =  /*<<bytes.ml:312:2>>*/ i$1;
-    for(;;){
-     if(lim <= i)  /*<<bytes.ml:312:19>>*/ caml_raise_exn(Stdlib[8]);
+    while(lim > i){
       /*<<bytes.ml:313:2>>*/ if(caml_bytes_unsafe_get(s, i) === c)
        /*<<bytes.ml:313:29>>*/ return i;
      var i$0 =  /*<<bytes.ml:313:36>>*/ i + 1 | 0;
      i = i$0;
     }
+     /*<<bytes.ml:312:19>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace(Stdlib[8], 1));
     /*<<bytes.ml:313:61>>*/ }
    function index(s, c){
-     /*<<bytes.ml:316:16>>*/ return index_rec
-            (s, caml_ml_bytes_length(s), 0, c) /*<<bytes.ml:316:42>>*/ ;
-   }
+    var
+     _q_ =
+        /*<<bytes.ml:316:16>>*/ index_rec(s, caml_ml_bytes_length(s), 0, c);
+    if(_q_ === caml_exn_sentinel) throw caml_take_exn();
+    return _q_;
+    /*<<bytes.ml:316:42>>*/ }
    function index_rec_opt(s, lim, i$1, c){
     var i =  /*<<bytes.ml:320:2>>*/ i$1;
     while(lim > i){
@@ -7831,11 +7853,13 @@
    }
    function index_from(s, i, c){
     var l =  /*<<bytes.ml:328:2>>*/ caml_ml_bytes_length(s);
-     /*<<bytes.ml:329:2>>*/ return 0 <= i && l >= i
-            ?  /*<<bytes.ml:330:2>>*/ index_rec(s, l, i, c)
-            :  /*<<bytes.ml:329:25>>*/ Stdlib
-               [1]
-              ("String.index_from / Bytes.index_from") /*<<bytes.ml:330:19>>*/ ;
+     /*<<bytes.ml:329:2>>*/ if(0 <= i && l >= i){
+     var _q_ =  /*<<bytes.ml:330:2>>*/ index_rec(s, l, i, c);
+     if(_q_ === caml_exn_sentinel) caml_raise_pending_exn();
+     return _q_;
+    }
+     /*<<bytes.ml:329:25>>*/ return Stdlib[1]
+            ("String.index_from / Bytes.index_from") /*<<bytes.ml:330:19>>*/ ;
    }
    function index_from_opt(s, i, c){
     var l =  /*<<bytes.ml:334:2>>*/ caml_ml_bytes_length(s);
@@ -7847,24 +7871,31 @@
    }
    function rindex_rec(s, i$1, c){
     var i =  /*<<bytes.ml:342:2>>*/ i$1;
-    for(;;){
-     if(0 > i)  /*<<bytes.ml:342:16>>*/ caml_raise_exn(Stdlib[8]);
+    while(0 <= i){
       /*<<bytes.ml:343:2>>*/ if(caml_bytes_unsafe_get(s, i) === c)
        /*<<bytes.ml:343:29>>*/ return i;
      var i$0 =  /*<<bytes.ml:343:36>>*/ i - 1 | 0;
      i = i$0;
     }
+     /*<<bytes.ml:342:16>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace(Stdlib[8], 1));
     /*<<bytes.ml:343:58>>*/ }
    function rindex(s, c){
-     /*<<bytes.ml:346:17>>*/ return rindex_rec
-            (s, caml_ml_bytes_length(s) - 1 | 0, c) /*<<bytes.ml:346:46>>*/ ;
-   }
+    var
+     _q_ =
+        /*<<bytes.ml:346:17>>*/ rindex_rec
+        (s, caml_ml_bytes_length(s) - 1 | 0, c);
+    if(_q_ === caml_exn_sentinel) throw caml_take_exn();
+    return _q_;
+    /*<<bytes.ml:346:46>>*/ }
    function rindex_from(s, i, c){
-     /*<<bytes.ml:350:2>>*/ return -1 <= i && caml_ml_bytes_length(s) > i
-            ?  /*<<bytes.ml:353:4>>*/ rindex_rec(s, i, c)
-            :  /*<<bytes.ml:351:4>>*/ Stdlib
-               [1]
-              ("String.rindex_from / Bytes.rindex_from") /*<<bytes.ml:353:20>>*/ ;
+     /*<<bytes.ml:350:2>>*/ if(-1 <= i && caml_ml_bytes_length(s) > i){
+     var _q_ =  /*<<bytes.ml:353:4>>*/ rindex_rec(s, i, c);
+     if(_q_ === caml_exn_sentinel) caml_raise_pending_exn();
+     return _q_;
+    }
+     /*<<bytes.ml:351:4>>*/ return Stdlib[1]
+            ("String.rindex_from / Bytes.rindex_from") /*<<bytes.ml:353:20>>*/ ;
    }
    function rindex_rec_opt(s, i$1, c){
     var i =  /*<<bytes.ml:357:2>>*/ i$1;
@@ -7889,13 +7920,17 @@
    }
    function contains_from(s, i, c){
     var l =  /*<<bytes.ml:373:2>>*/ caml_ml_bytes_length(s);
-     /*<<bytes.ml:374:2>>*/ if(0 <= i && l >= i)
-     try{ /*<<bytes.ml:377:15>>*/ index_rec(s, l, i, c); return 1;}
-     catch(exn$0){
-      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn === Stdlib[8])  /*<<bytes.ml:377:59>>*/ return 0;
-       /*<<?>>*/ caml_reraise_exn(exn);
+     /*<<bytes.ml:374:2>>*/ if(0 <= i && l >= i){
+     a:
+     try{
+      var _q_ =  /*<<bytes.ml:377:15>>*/ index_rec(s, l, i, c);
+      if(_q_ === caml_exn_sentinel){var exn = caml_take_exn(); break a;}
+      return 1;
      }
+     catch(exn$0){exn = caml_wrap_exception(exn$0);}
+      /*<<?>>*/ if(exn === Stdlib[8])  /*<<bytes.ml:377:59>>*/ return 0;
+      /*<<?>>*/ caml_reraise_exn(exn);
+    }
      /*<<bytes.ml:375:4>>*/ return Stdlib[1]
             ("String.contains_from / Bytes.contains_from") /*<<bytes.ml:377:64>>*/ ;
    }
@@ -7903,13 +7938,17 @@
      /*<<bytes.ml:381:19>>*/ return contains_from(s, 0, c) /*<<bytes.ml:381:38>>*/ ;
    }
    function rcontains_from(s, i, c){
-     /*<<bytes.ml:385:2>>*/ if(0 <= i && caml_ml_bytes_length(s) > i)
-     try{ /*<<bytes.ml:388:15>>*/ rindex_rec(s, i, c); return 1;}
-     catch(exn$0){
-      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn === Stdlib[8])  /*<<bytes.ml:388:58>>*/ return 0;
-       /*<<?>>*/ caml_reraise_exn(exn);
+     /*<<bytes.ml:385:2>>*/ if(0 <= i && caml_ml_bytes_length(s) > i){
+     a:
+     try{
+      var _q_ =  /*<<bytes.ml:388:15>>*/ rindex_rec(s, i, c);
+      if(_q_ === caml_exn_sentinel){var exn = caml_take_exn(); break a;}
+      return 1;
      }
+     catch(exn$0){exn = caml_wrap_exception(exn$0);}
+      /*<<?>>*/ if(exn === Stdlib[8])  /*<<bytes.ml:388:58>>*/ return 0;
+      /*<<?>>*/ caml_reraise_exn(exn);
+    }
      /*<<bytes.ml:386:4>>*/ return Stdlib[1]
             ("String.rcontains_from / Bytes.rcontains_from") /*<<bytes.ml:388:63>>*/ ;
    }
@@ -8758,15 +8797,18 @@
     caml_array_make = runtime.caml_array_make,
     caml_blit_string = runtime.caml_blit_string,
     caml_check_bound = runtime.caml_check_bound,
+    caml_exn_sentinel = runtime.caml_exn_sentinel,
     caml_get_global = runtime.caml_get_global,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_string_length = runtime.caml_ml_string_length,
-    caml_raise_exn = runtime.caml_raise_exn,
-    caml_raise_exn_notrace = runtime.caml_raise_exn_notrace,
+    caml_raise_pending_exn = runtime.caml_raise_pending_exn,
+    caml_raise_sentinel = runtime.caml_raise_sentinel,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_equal = runtime.caml_string_equal,
     caml_string_get = runtime.caml_string_get,
     caml_string_hash = runtime.caml_string_hash,
     caml_string_unsafe_get = runtime.caml_string_unsafe_get,
+    caml_take_exn = runtime.caml_take_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -9003,18 +9045,22 @@
    }
    function index_rec(s, lim, i$1, c){
     var i =  /*<<string.ml:143:2>>*/ i$1;
-    for(;;){
-     if(lim <= i)  /*<<string.ml:143:19>>*/ caml_raise_exn(Stdlib[8]);
+    while(lim > i){
       /*<<string.ml:144:2>>*/ if(caml_string_unsafe_get(s, i) === c)
        /*<<string.ml:144:29>>*/ return i;
      var i$0 =  /*<<string.ml:144:36>>*/ i + 1 | 0;
      i = i$0;
     }
+     /*<<string.ml:143:19>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace(Stdlib[8], 1));
     /*<<string.ml:144:61>>*/ }
    function index(s, c){
-     /*<<string.ml:147:16>>*/ return index_rec
-            (s, caml_ml_string_length(s), 0, c) /*<<string.ml:147:42>>*/ ;
-   }
+    var
+     _m_ =
+        /*<<string.ml:147:16>>*/ index_rec(s, caml_ml_string_length(s), 0, c);
+    if(_m_ === caml_exn_sentinel) throw caml_take_exn();
+    return _m_;
+    /*<<string.ml:147:42>>*/ }
    function index_rec_opt(s, lim, i$1, c){
     var i =  /*<<string.ml:151:2>>*/ i$1;
     while(lim > i){
@@ -9031,11 +9077,13 @@
    }
    function index_from(s, i, c){
     var l =  /*<<string.ml:159:2>>*/ caml_ml_string_length(s);
-     /*<<string.ml:160:2>>*/ return 0 <= i && l >= i
-            ?  /*<<string.ml:161:4>>*/ index_rec(s, l, i, c)
-            :  /*<<string.ml:160:25>>*/ Stdlib
-               [1]
-              ("String.index_from / Bytes.index_from") /*<<string.ml:161:21>>*/ ;
+     /*<<string.ml:160:2>>*/ if(0 <= i && l >= i){
+     var _m_ =  /*<<string.ml:161:4>>*/ index_rec(s, l, i, c);
+     if(_m_ === caml_exn_sentinel) caml_raise_pending_exn();
+     return _m_;
+    }
+     /*<<string.ml:160:25>>*/ return Stdlib[1]
+            ("String.index_from / Bytes.index_from") /*<<string.ml:161:21>>*/ ;
    }
    function index_from_opt(s, i, c){
     var l =  /*<<string.ml:165:2>>*/ caml_ml_string_length(s);
@@ -9047,24 +9095,31 @@
    }
    function rindex_rec(s, i$1, c){
     var i =  /*<<string.ml:173:2>>*/ i$1;
-    for(;;){
-     if(0 > i)  /*<<string.ml:173:16>>*/ caml_raise_exn(Stdlib[8]);
+    while(0 <= i){
       /*<<string.ml:174:2>>*/ if(caml_string_unsafe_get(s, i) === c)
        /*<<string.ml:174:29>>*/ return i;
      var i$0 =  /*<<string.ml:174:36>>*/ i - 1 | 0;
      i = i$0;
     }
+     /*<<string.ml:173:16>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace(Stdlib[8], 1));
     /*<<string.ml:174:58>>*/ }
    function rindex(s, c){
-     /*<<string.ml:177:17>>*/ return rindex_rec
-            (s, caml_ml_string_length(s) - 1 | 0, c) /*<<string.ml:177:46>>*/ ;
-   }
+    var
+     _m_ =
+        /*<<string.ml:177:17>>*/ rindex_rec
+        (s, caml_ml_string_length(s) - 1 | 0, c);
+    if(_m_ === caml_exn_sentinel) throw caml_take_exn();
+    return _m_;
+    /*<<string.ml:177:46>>*/ }
    function rindex_from(s, i, c){
-     /*<<string.ml:181:2>>*/ return -1 <= i && caml_ml_string_length(s) > i
-            ?  /*<<string.ml:184:4>>*/ rindex_rec(s, i, c)
-            :  /*<<string.ml:182:4>>*/ Stdlib
-               [1]
-              ("String.rindex_from / Bytes.rindex_from") /*<<string.ml:184:20>>*/ ;
+     /*<<string.ml:181:2>>*/ if(-1 <= i && caml_ml_string_length(s) > i){
+     var _m_ =  /*<<string.ml:184:4>>*/ rindex_rec(s, i, c);
+     if(_m_ === caml_exn_sentinel) caml_raise_pending_exn();
+     return _m_;
+    }
+     /*<<string.ml:182:4>>*/ return Stdlib[1]
+            ("String.rindex_from / Bytes.rindex_from") /*<<string.ml:184:20>>*/ ;
    }
    function rindex_rec_opt(s, i$1, c){
     var i =  /*<<string.ml:188:2>>*/ i$1;
@@ -9089,13 +9144,17 @@
    }
    function contains_from(s, i, c){
     var l =  /*<<string.ml:203:2>>*/ caml_ml_string_length(s);
-     /*<<string.ml:204:2>>*/ if(0 <= i && l >= i)
-     try{ /*<<string.ml:207:15>>*/ index_rec(s, l, i, c); return 1;}
-     catch(exn$0){
-      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn === Stdlib[8])  /*<<string.ml:207:59>>*/ return 0;
-       /*<<?>>*/ caml_reraise_exn(exn);
+     /*<<string.ml:204:2>>*/ if(0 <= i && l >= i){
+     a:
+     try{
+      var _m_ =  /*<<string.ml:207:15>>*/ index_rec(s, l, i, c);
+      if(_m_ === caml_exn_sentinel){var exn = caml_take_exn(); break a;}
+      return 1;
      }
+     catch(exn$0){exn = caml_wrap_exception(exn$0);}
+      /*<<?>>*/ if(exn === Stdlib[8])  /*<<string.ml:207:59>>*/ return 0;
+      /*<<?>>*/ caml_reraise_exn(exn);
+    }
      /*<<string.ml:205:4>>*/ return Stdlib[1]
             ("String.contains_from / Bytes.contains_from") /*<<string.ml:207:64>>*/ ;
    }
@@ -9103,13 +9162,17 @@
      /*<<string.ml:210:19>>*/ return contains_from(s, 0, c) /*<<string.ml:210:38>>*/ ;
    }
    function rcontains_from(s, i, c){
-     /*<<string.ml:214:2>>*/ if(0 <= i && caml_ml_string_length(s) > i)
-     try{ /*<<string.ml:217:15>>*/ rindex_rec(s, i, c); return 1;}
-     catch(exn$0){
-      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn === Stdlib[8])  /*<<string.ml:217:58>>*/ return 0;
-       /*<<?>>*/ caml_reraise_exn(exn);
+     /*<<string.ml:214:2>>*/ if(0 <= i && caml_ml_string_length(s) > i){
+     a:
+     try{
+      var _m_ =  /*<<string.ml:217:15>>*/ rindex_rec(s, i, c);
+      if(_m_ === caml_exn_sentinel){var exn = caml_take_exn(); break a;}
+      return 1;
      }
+     catch(exn$0){exn = caml_wrap_exception(exn$0);}
+      /*<<?>>*/ if(exn === Stdlib[8])  /*<<string.ml:217:58>>*/ return 0;
+      /*<<?>>*/ caml_reraise_exn(exn);
+    }
      /*<<string.ml:215:4>>*/ return Stdlib[1]
             ("String.rcontains_from / Bytes.rcontains_from") /*<<string.ml:217:63>>*/ ;
    }
@@ -9202,6 +9265,7 @@
      var
       smax =  /*<<string.ml:254:4>>*/ slen - sublen | 0,
       j =  /*<<string.ml:255:4>>*/ [0, start];
+     a:
       /*<<string.ml:256:4>>*/ try{
       if(sub_periodic){
        var memory =  /*<<string.ml:259:8>>*/ -1;
@@ -9235,8 +9299,10 @@
             continue;
            }
           }
-           /*<<string.ml:268:12>>*/ if(i$1 <= memory)
-            /*<<string.ml:268:34>>*/ caml_raise_exn_notrace(Stdlib[3]);
+           /*<<string.ml:268:12>>*/ if(i$1 <= memory){
+           var exn =  /*<<string.ml:268:34>>*/ Stdlib[3];
+           break a;
+          }
            /*<<string.ml:269:12>>*/ j[1] = j[1] + p | 0;
            /*<<string.ml:269:26>>*/ memory = (sublen - p | 0) - 1 | 0;
           break;
@@ -9274,21 +9340,21 @@
             continue;
            }
           }
-           /*<<string.ml:284:12>>*/ if(0 > i$5)
-            /*<<string.ml:284:27>>*/ caml_raise_exn_notrace(Stdlib[3]);
-           /*<<string.ml:284:51>>*/ j[1] = j[1] + q | 0;
-          break;
+           /*<<string.ml:284:12>>*/ if(0 <= i$5){
+            /*<<string.ml:284:51>>*/ j[1] = j[1] + q | 0;
+           break;
+          }
+           /*<<string.ml:284:27>>*/ exn = Stdlib[3];
+          break a;
          }
         }
        }
       }
       return _j_;
      }
-     catch(exn$0){
-      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn === Stdlib[3])  /*<<string.ml:289:17>>*/ return j[1];
-       /*<<?>>*/ caml_reraise_exn(exn);
-     }
+     catch(exn$0){exn = caml_wrap_exception(exn$0);}
+      /*<<?>>*/ if(exn === Stdlib[3])  /*<<string.ml:289:17>>*/ return j[1];
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
      /*<<string.ml:253:46>>*/ return invalid_start(start, slen) /*<<string.ml:289:19>>*/ ;
    }
@@ -9400,6 +9466,7 @@
          (0, (slen - 1 | 0) - (start + (sublen - 1 | 0) | 0) | 0),
       smax =  /*<<string.ml:336:4>>*/ slen - sublen | 0,
       j =  /*<<string.ml:337:4>>*/ [0, start$0];
+     a:
       /*<<string.ml:338:4>>*/ try{
       if(rsub_periodic){
        var memory =  /*<<string.ml:341:8>>*/ -1;
@@ -9445,8 +9512,10 @@
             continue;
            }
           }
-           /*<<string.ml:350:12>>*/ if(i$5 <= memory)
-            /*<<string.ml:350:34>>*/ caml_raise_exn_notrace(Stdlib[3]);
+           /*<<string.ml:350:12>>*/ if(i$5 <= memory){
+           var exn =  /*<<string.ml:350:34>>*/ Stdlib[3];
+           break a;
+          }
            /*<<string.ml:351:12>>*/ j[1] = j[1] + p | 0;
            /*<<string.ml:351:26>>*/ memory = (sublen - p | 0) - 1 | 0;
           break;
@@ -9496,24 +9565,24 @@
             continue;
            }
           }
-           /*<<string.ml:366:12>>*/ if(0 > i$9)
-            /*<<string.ml:366:27>>*/ caml_raise_exn_notrace(Stdlib[3]);
-           /*<<string.ml:366:51>>*/ j[1] = j[1] + q | 0;
-          break;
+           /*<<string.ml:366:12>>*/ if(0 <= i$9){
+            /*<<string.ml:366:51>>*/ j[1] = j[1] + q | 0;
+           break;
+          }
+           /*<<string.ml:366:27>>*/ exn = Stdlib[3];
+          break a;
          }
         }
        }
       }
       return _g_;
      }
-     catch(exn$0){
-      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn === Stdlib[3])
-        /*<<string.ml:374:6>>*/ return (slen - 1 | 0)
-              - (j[1] + (sublen - 1 | 0) | 0)
-              | 0;
-       /*<<?>>*/ caml_reraise_exn(exn);
-     }
+     catch(exn$0){exn = caml_wrap_exception(exn$0);}
+      /*<<?>>*/ if(exn === Stdlib[3])
+       /*<<string.ml:374:6>>*/ return (slen - 1 | 0)
+             - (j[1] + (sublen - 1 | 0) | 0)
+             | 0;
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
      /*<<string.ml:327:46>>*/ return invalid_start(start, slen) /*<<string.ml:374:36>>*/ ;
    }
@@ -10531,6 +10600,7 @@
     runtime = globalThis.jsoo_runtime,
     caml_array_make = runtime.caml_array_make,
     caml_check_bound = runtime.caml_check_bound,
+    caml_exn_sentinel = runtime.caml_exn_sentinel,
     caml_float_compare = runtime.caml_float_compare,
     caml_floatarray_concat = runtime.caml_floatarray_concat,
     caml_floatarray_create = runtime.caml_floatarray_create,
@@ -10538,10 +10608,13 @@
     caml_floatarray_sub = runtime.caml_floatarray_sub,
     caml_get_global = runtime.caml_get_global,
     caml_hash = runtime.caml_hash,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_nextafter_float = runtime.caml_nextafter_float,
     caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_raise_sentinel = runtime.caml_raise_sentinel,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_signbit_float = runtime.caml_signbit_float,
+    caml_take_exn = runtime.caml_take_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -11098,9 +11171,11 @@
            _k_))
         /*<<float.ml:461:13>>*/ return i31 + 1 | 0;
      }
-      /*<<float.ml:462:13>>*/ if(i31 < l)  /*<<float.ml:462:29>>*/ return i31;
-      /*<<float.ml:462:38>>*/ caml_raise_exn_with_arg(Bottom, i);
-     /*<<float.ml:462:54>>*/ }
+      /*<<float.ml:462:13>>*/ return i31 < l
+             ? i31
+             :  /*<<float.ml:462:38>>*/ caml_raise_sentinel
+               (caml_maybe_attach_backtrace([0, Bottom, i], 1)) /*<<float.ml:462:54>>*/ ;
+    }
     var
      l =  /*<<float.ml:490:4>>*/ a.length - 1,
      _k_ =  /*<<float.ml:491:4>>*/ ((l + 1 | 0) / 3 | 0) - 1 | 0;
@@ -11108,26 +11183,32 @@
      var i$5 = _k_;
      for(;;){
       var e$1 =  /*<<float.ml:491:52>>*/ caml_check_bound(a, i$5)[i$5 + 1];
-       /*<<float.ml:473:24>>*/ try{
-       var i = i$5;
-       for(;;){
-        var j =  /*<<float.ml:465:14>>*/ maxson(l, i);
-         /*<<float.ml:466:13>>*/ if
-         (0
-          >=
-            /*<<float.ml:466:9>>*/ caml_call2
-            (cmp,  /*<<float.ml:466:13>>*/ caml_check_bound(a, j)[j + 1], e$1)){
-          /*<<float.ml:469:15>>*/ caml_check_bound(a, i)[i + 1] = e$1;
-         break;
+      a:
+      {
+       b:
+        /*<<float.ml:473:24>>*/ try{
+        var i = i$5;
+        for(;;){
+         var j =  /*<<float.ml:465:14>>*/ maxson(l, i);
+         if(j === caml_exn_sentinel){var exn = caml_take_exn(); break b;}
+          /*<<float.ml:466:13>>*/ if
+          (0
+           >=
+             /*<<float.ml:466:9>>*/ caml_call2
+             (cmp,
+               /*<<float.ml:466:13>>*/ caml_check_bound(a, j)[j + 1],
+              e$1)){
+           /*<<float.ml:469:15>>*/ caml_check_bound(a, i)[i + 1] = e$1;
+          break;
+         }
+          /*<<float.ml:467:16>>*/ _k_ = caml_check_bound(a, j)[j + 1];
+          /*<<float.ml:467:8>>*/ caml_check_bound(a, i)[i + 1] = _k_;
+          /*<<float.ml:467:25>>*/ i = j;
         }
-         /*<<float.ml:467:16>>*/ _k_ = caml_check_bound(a, j)[j + 1];
-         /*<<float.ml:467:8>>*/ caml_check_bound(a, i)[i + 1] = _k_;
-         /*<<float.ml:467:25>>*/ i = j;
+        break a;
        }
-      }
-      catch(exn$0){
-       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-       if(exn[1] !== Bottom) caml_reraise_exn(exn);
+       catch(exn$0){exn = caml_wrap_exception(exn$0);}
+        /*<<?>>*/ if(exn[1] !== Bottom) caml_reraise_exn(exn);
        var i$0 = exn[2];
         /*<<float.ml:473:63>>*/ caml_check_bound(a, i$0)[i$0 + 1] = e$1;
       }
@@ -11142,19 +11223,22 @@
      for(;;){
       var e$0 =  /*<<float.ml:493:14>>*/ caml_check_bound(a, i$4)[i$4 + 1];
        /*<<float.ml:494:14>>*/ a[i$4 + 1] = caml_check_bound(a, 0)[1];
-       /*<<float.ml:479:21>>*/ try{
-       var i$1 = 0;
-       for(;;){
-        var
-         j$0 =  /*<<float.ml:475:14>>*/ maxson(i$4, i$1),
-         _k_ =  /*<<float.ml:476:14>>*/ caml_check_bound(a, j$0)[j$0 + 1];
-         /*<<float.ml:476:6>>*/ caml_check_bound(a, i$1)[i$1 + 1] = _k_;
-         /*<<float.ml:476:23>>*/ i$1 = j$0;
+      b:
+      {
+       c:
+        /*<<float.ml:479:21>>*/ try{
+        var i$1 = 0;
+        for(;;){
+         var j$0 =  /*<<float.ml:475:14>>*/ maxson(i$4, i$1);
+         if(j$0 === caml_exn_sentinel){var exn$0 = caml_take_exn(); break c;}
+          /*<<float.ml:476:14>>*/ _k_ = caml_check_bound(a, j$0)[j$0 + 1];
+          /*<<float.ml:476:6>>*/ caml_check_bound(a, i$1)[i$1 + 1] = _k_;
+          /*<<float.ml:476:23>>*/ i$1 = j$0;
+        }
+        break b;
        }
-      }
-      catch(exn){
-       var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-       if(exn$0[1] !== Bottom) caml_reraise_exn(exn$0);
+       catch(exn){exn$0 = caml_wrap_exception(exn);}
+        /*<<?>>*/ if(exn$0[1] !== Bottom) caml_reraise_exn(exn$0);
        var i$2 = exn$0[2], i$3 =  /*<<float.ml:495:6>>*/ i$2;
        for(;;){
         var father =  /*<<float.ml:481:6>>*/ (i$3 - 1 | 0) / 3 | 0;
@@ -12539,7 +12623,7 @@
     caml_check_bound = runtime.caml_check_bound,
     caml_fresh_oo_id = runtime.caml_fresh_oo_id,
     caml_get_global = runtime.caml_get_global,
-    caml_raise_exn = runtime.caml_raise_exn,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
@@ -12616,55 +12700,64 @@
      /*<<parsing.ml:161:2>>*/ env[6] = env[14] + 1 | 0;
      /*<<parsing.ml:162:2>>*/ env[7] = start;
      /*<<parsing.ml:163:2>>*/ env[10] = lexbuf[12];
-     /*<<parsing.ml:164:2>>*/ try{
-     var cmd =  /*<<parsing.ml:165:4>>*/ 0, arg = 0;
-     for(;;)
-       /*<<parsing.ml:132:10>>*/ switch
-       (runtime.caml_parse_engine(tables, env, cmd, arg)){
-        case 0:
-         var arg$0 =  /*<<parsing.ml:134:24>>*/ caml_call1(lexer, lexbuf);
-          /*<<parsing.ml:135:8>>*/ env[9] = lexbuf[11];
-          /*<<parsing.ml:136:8>>*/ env[10] = lexbuf[12];
-          /*<<parsing.ml:137:8>>*/ cmd = 1;
-         arg = arg$0;
-         break;
-        case 1:
-          /*<<parsing.ml:139:8>>*/ caml_raise_exn(Parse_error);
-        case 2:
-          /*<<parsing.ml:148:8>>*/ grow_stacks(0);
-          /*<<parsing.ml:148:21>>*/ cmd = 2;
-         arg = 0;
-         break;
-        case 3:
-          /*<<parsing.ml:150:8>>*/ grow_stacks(0);
-          /*<<parsing.ml:150:21>>*/ cmd = 3;
-         arg = 0;
-         break;
-        case 4:
-          /*<<parsing.ml:132:41>>*/ try{
-          var _a_ = env[13];
-          cmd = 4;
-          arg =
-            /*<<parsing.ml:143:39>>*/ caml_call1
-            (caml_check_bound(tables[1], _a_)[_a_ + 1], env);
-         }
-         catch(exn$0){
-          var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-          if(exn !== Parse_error) caml_reraise_exn(exn);
-           /*<<parsing.ml:145:12>>*/ cmd = 5;
+    a:
+    {
+     b:
+      /*<<parsing.ml:164:2>>*/ try{
+      var cmd =  /*<<parsing.ml:165:4>>*/ 0, arg = 0;
+      for(;;)
+        /*<<parsing.ml:132:10>>*/ switch
+        (runtime.caml_parse_engine(tables, env, cmd, arg)){
+         case 0:
+          var arg$0 =  /*<<parsing.ml:134:24>>*/ caml_call1(lexer, lexbuf);
+           /*<<parsing.ml:135:8>>*/ env[9] = lexbuf[11];
+           /*<<parsing.ml:136:8>>*/ env[10] = lexbuf[12];
+           /*<<parsing.ml:137:8>>*/ cmd = 1;
+          arg = arg$0;
+          break;
+         case 1:
+          var
+           exn$0 =
+              /*<<parsing.ml:139:8>>*/ caml_maybe_attach_backtrace
+              (Parse_error, 1);
+          break b;
+         case 2:
+           /*<<parsing.ml:148:8>>*/ grow_stacks(0);
+           /*<<parsing.ml:148:21>>*/ cmd = 2;
           arg = 0;
-         }
-         break;
-        default:
-          /*<<parsing.ml:152:8>>*/ caml_call1(tables[14], "syntax error");
-          /*<<parsing.ml:152:44>>*/ cmd = 5;
-         arg = 0;
-      }
-    }
-    catch(exn){
-     var
-      exn$0 =  /*<<?>>*/ caml_wrap_exception(exn),
-      curr_char =  /*<<parsing.ml:167:4>>*/ env[7];
+          break;
+         case 3:
+           /*<<parsing.ml:150:8>>*/ grow_stacks(0);
+           /*<<parsing.ml:150:21>>*/ cmd = 3;
+          arg = 0;
+          break;
+         case 4:
+           /*<<parsing.ml:132:41>>*/ try{
+           var _a_ = env[13];
+           cmd = 4;
+           arg =
+             /*<<parsing.ml:143:39>>*/ caml_call1
+             (caml_check_bound(tables[1], _a_)[_a_ + 1], env);
+          }
+          catch(exn$1){
+           var exn =  /*<<?>>*/ caml_wrap_exception(exn$1);
+           if(exn !== Parse_error){
+            exn$0 = caml_maybe_attach_backtrace(exn, 0);
+            break b;
+           }
+            /*<<parsing.ml:145:12>>*/ cmd = 5;
+           arg = 0;
+          }
+          break;
+         default:
+           /*<<parsing.ml:152:8>>*/ caml_call1(tables[14], "syntax error");
+           /*<<parsing.ml:152:44>>*/ cmd = 5;
+          arg = 0;
+       }
+      break a;
+     }
+     catch(exn){exn$0 = caml_wrap_exception(exn);}
+     var curr_char =  /*<<parsing.ml:167:4>>*/ env[7];
       /*<<parsing.ml:168:4>>*/ env[11] = init_asp;
       /*<<parsing.ml:169:4>>*/ env[14] = init_sp;
       /*<<parsing.ml:170:4>>*/ env[6] = init_stackbase;
@@ -15143,10 +15236,10 @@
     caml_get_global = runtime.caml_get_global,
     caml_int32_bswap = runtime.caml_int32_bswap,
     caml_int64_bswap = runtime.caml_int64_bswap,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_bytes_length = runtime.caml_ml_bytes_length,
     caml_ml_string_length = runtime.caml_ml_string_length,
     caml_raise_exn = runtime.caml_raise_exn,
-    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_get = runtime.caml_string_get,
     caml_wrap_exception = runtime.caml_wrap_exception;
@@ -15410,91 +15503,107 @@
       }
       else{
        var start =  /*<<buffer.ml:271:9>>*/ i$4 + 1 | 0;
-        /*<<buffer.ml:272:9>>*/ try{
-         /*<<buffer.ml:247:2>>*/ if(lim$1 <= start)
-          /*<<buffer.ml:247:23>>*/ caml_raise_exn(Stdlib[8]);
-        var opening =  /*<<buffer.ml:248:8>>*/ caml_string_get(s, start);
-        a:
-        {
-          /*<<buffer.ml:248:17>>*/ if(40 !== opening && 123 !== opening){
+       a:
+       {
+        b:
+         /*<<buffer.ml:272:9>>*/ try{
+          /*<<buffer.ml:247:2>>*/ if(lim$1 <= start){
           var
-           lim$0 =  /*<<buffer.ml:243:2>>*/ caml_ml_string_length(s),
-           i$2 = start;
-          for(;;){
-           b:
-           {
-             /*<<buffer.ml:239:4>>*/ if(lim$0 > i$2){
-             var match =  /*<<buffer.ml:240:10>>*/ caml_string_get(s, i$2);
-              /*<<buffer.ml:240:15>>*/ if(91 <= match){
-              if(97 <= match){
-               if(123 <= match){var stop$0 = i$2; break b;}
-              }
-              else if(95 !== match){stop$0 = i$2; break b;}
-             }
-             else
-              if(58 <= match){
-               if(65 > match){stop$0 = i$2; break b;}
-              }
-              else if(48 > match){stop$0 = i$2; break b;}
-             var i$3 =  /*<<buffer.ml:241:52>>*/ i$2 + 1 | 0;
-             i$2 = i$3;
-             continue;
-            }
-             /*<<buffer.ml:239:4>>*/ stop$0 = lim$0;
-           }
-            /*<<buffer.ml:257:5>>*/ if(stop$0 === start)
-             /*<<buffer.ml:257:26>>*/ caml_raise_exn(Stdlib[8]);
+           exn =
+              /*<<buffer.ml:247:23>>*/ caml_maybe_attach_backtrace
+              (Stdlib[8], 1);
+          break b;
+         }
+         var opening =  /*<<buffer.ml:248:8>>*/ caml_string_get(s, start);
+         c:
+         {
+           /*<<buffer.ml:248:17>>*/ if(40 !== opening && 123 !== opening){
            var
-            val =
-               /*<<buffer.ml:258:38>>*/ [0,
-                /*<<buffer.ml:258:5>>*/ Stdlib_String[21]
-                (s, start, stop$0 - start | 0),
-               stop$0];
-           break a;
-          }
-         }
-         var new_start =  /*<<buffer.ml:251:5>>*/ start + 1 | 0;
-          /*<<buffer.ml:219:14>>*/ if(40 === opening)
-          var closing =  /*<<buffer.ml:220:11>>*/ 41;
-         else{
-           /*<<buffer.ml:219:14>>*/ if(123 !== opening)
-            /*<<buffer.ml:222:9>>*/ caml_raise_exn_with_arg
-            (Assert_failure, _a_);
-           /*<<buffer.ml:221:11>>*/ closing = 125;
-         }
-         var
-          lim =  /*<<buffer.ml:235:2>>*/ caml_ml_string_length(s),
-          k = 0,
-          stop = new_start;
-         for(;;){
-           /*<<buffer.ml:230:4>>*/ if(lim <= stop)
-            /*<<buffer.ml:230:21>>*/ caml_raise_exn(Stdlib[8]);
-           /*<<buffer.ml:231:7>>*/ if(caml_string_get(s, stop) === opening){
-           var i =  /*<<buffer.ml:231:28>>*/ stop + 1 | 0, k$0 = k + 1 | 0;
-           k = k$0;
-           stop = i;
-          }
-          else if
-           ( /*<<buffer.ml:232:7>>*/ caml_string_get(s, stop) === closing){
-            /*<<buffer.ml:233:6>>*/ if(0 === k){
-             /*<<buffer.ml:253:46>>*/ val =
-             [0,
-               /*<<buffer.ml:253:5>>*/ Stdlib_String[21]
-               (s, new_start, (stop - start | 0) - 1 | 0),
-              stop + 1 | 0];
-            break;
+            lim$0 =  /*<<buffer.ml:243:2>>*/ caml_ml_string_length(s),
+            i$2 = start;
+           for(;;){
+            d:
+            {
+              /*<<buffer.ml:239:4>>*/ if(lim$0 > i$2){
+              var match =  /*<<buffer.ml:240:10>>*/ caml_string_get(s, i$2);
+               /*<<buffer.ml:240:15>>*/ if(91 <= match){
+               if(97 <= match){
+                if(123 <= match){var stop$0 = i$2; break d;}
+               }
+               else if(95 !== match){stop$0 = i$2; break d;}
+              }
+              else
+               if(58 <= match){
+                if(65 > match){stop$0 = i$2; break d;}
+               }
+               else if(48 > match){stop$0 = i$2; break d;}
+              var i$3 =  /*<<buffer.ml:241:52>>*/ i$2 + 1 | 0;
+              i$2 = i$3;
+              continue;
+             }
+              /*<<buffer.ml:239:4>>*/ stop$0 = lim$0;
+            }
+             /*<<buffer.ml:257:5>>*/ if(stop$0 === start){
+              /*<<buffer.ml:257:26>>*/ exn =
+              caml_maybe_attach_backtrace(Stdlib[8], 1);
+             break b;
+            }
+            var
+             val =
+                /*<<buffer.ml:258:38>>*/ [0,
+                 /*<<buffer.ml:258:5>>*/ Stdlib_String[21]
+                 (s, start, stop$0 - start | 0),
+                stop$0];
+            break c;
            }
-           var i$0 =  /*<<buffer.ml:233:27>>*/ stop + 1 | 0, k$1 = k - 1 | 0;
-           k = k$1;
-           stop = i$0;
           }
-          else{var i$1 =  /*<<buffer.ml:234:9>>*/ stop + 1 | 0; stop = i$1;}
+          var new_start =  /*<<buffer.ml:251:5>>*/ start + 1 | 0;
+           /*<<buffer.ml:219:14>>*/ if(40 === opening)
+           var closing =  /*<<buffer.ml:220:11>>*/ 41;
+          else{
+            /*<<buffer.ml:219:14>>*/ if(123 !== opening){
+             /*<<buffer.ml:222:9>>*/ exn =
+             caml_maybe_attach_backtrace([0, Assert_failure, _a_], 1);
+            break b;
+           }
+            /*<<buffer.ml:221:11>>*/ closing = 125;
+          }
+          var
+           lim =  /*<<buffer.ml:235:2>>*/ caml_ml_string_length(s),
+           k = 0,
+           stop = new_start;
+          for(;;){
+            /*<<buffer.ml:230:4>>*/ if(lim <= stop){
+             /*<<buffer.ml:230:21>>*/ exn =
+             caml_maybe_attach_backtrace(Stdlib[8], 1);
+            break b;
+           }
+            /*<<buffer.ml:231:7>>*/ if(caml_string_get(s, stop) === opening){
+            var i =  /*<<buffer.ml:231:28>>*/ stop + 1 | 0, k$0 = k + 1 | 0;
+            k = k$0;
+            stop = i;
+           }
+           else if
+            ( /*<<buffer.ml:232:7>>*/ caml_string_get(s, stop) === closing){
+             /*<<buffer.ml:233:6>>*/ if(0 === k){
+              /*<<buffer.ml:253:46>>*/ val =
+              [0,
+                /*<<buffer.ml:253:5>>*/ Stdlib_String[21]
+                (s, new_start, (stop - start | 0) - 1 | 0),
+               stop + 1 | 0];
+             break;
+            }
+            var i$0 =  /*<<buffer.ml:233:27>>*/ stop + 1 | 0, k$1 = k - 1 | 0;
+            k = k$1;
+            stop = i$0;
+           }
+           else{var i$1 =  /*<<buffer.ml:234:9>>*/ stop + 1 | 0; stop = i$1;}
+          }
          }
+         break a;
         }
-       }
-       catch(exn$0){
-        var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-        if(exn !== Stdlib[8]) caml_reraise_exn(exn);
+        catch(exn$0){exn = caml_wrap_exception(exn$0);}
+         /*<<?>>*/ if(exn !== Stdlib[8]) caml_reraise_exn(exn);
          /*<<buffer.ml:277:11>>*/ add_char(b, 36);
          /*<<buffer.ml:277:25>>*/ previous = 32;
         i$4 = start;
@@ -15878,16 +15987,20 @@
     caml_blit_string = runtime.caml_blit_string,
     caml_bytes_set = runtime.caml_bytes_set,
     caml_create_bytes = runtime.caml_create_bytes,
+    caml_exn_sentinel = runtime.caml_exn_sentinel,
     caml_format_float = runtime.caml_format_float,
     caml_format_int = runtime.caml_format_int,
     caml_get_global = runtime.caml_get_global,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_string_length = runtime.caml_ml_string_length,
     caml_notequal = runtime.caml_notequal,
-    caml_raise_exn = runtime.caml_raise_exn,
     caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_raise_pending_exn = runtime.caml_raise_pending_exn,
+    caml_raise_sentinel = runtime.caml_raise_sentinel,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_get = runtime.caml_string_get,
     caml_string_unsafe_get = runtime.caml_string_unsafe_get,
+    caml_take_exn = runtime.caml_take_exn,
     caml_trampoline = runtime.caml_trampoline,
     caml_trampoline_return = runtime.caml_trampoline_return,
     caml_wrap_exception = runtime.caml_wrap_exception;
@@ -15934,14 +16047,14 @@
     var
      str_ind =  /*<<camlinternalFormat.ml:29:2>>*/ c >>> 3,
      mask = 1 << (c & 7),
-     _aa_ =
+     _ae_ =
         /*<<camlinternalFormat.ml:31:30>>*/ runtime.caml_bytes_get
         (char_set, str_ind)
        | mask;
      /*<<camlinternalFormat.ml:31:4>>*/ return  /*<<camlinternalFormat.ml:30:2>>*/ caml_bytes_set
             (char_set,
              str_ind,
-              /*<<camlinternalFormat.ml:31:4>>*/ Stdlib[29](_aa_)) /*<<camlinternalFormat.ml:31:69>>*/ ;
+              /*<<camlinternalFormat.ml:31:4>>*/ Stdlib[29](_ae_)) /*<<camlinternalFormat.ml:31:69>>*/ ;
    }
    function freeze_char_set(char_set){
      /*<<camlinternalFormat.ml:34:2>>*/ return Stdlib_Bytes[6](char_set) /*<<camlinternalFormat.ml:34:26>>*/ ;
@@ -15952,11 +16065,11 @@
      i =  /*<<camlinternalFormat.ml:39:2>>*/ 0;
     for(;;){
      var
-      _aa_ =
+      _ae_ =
          /*<<camlinternalFormat.ml:41:32>>*/ caml_string_get(char_set, i)
         ^ 255;
       /*<<camlinternalFormat.ml:41:6>>*/  /*<<camlinternalFormat.ml:40:4>>*/ caml_bytes_set
-      (char_set$0, i,  /*<<camlinternalFormat.ml:41:6>>*/ Stdlib[29](_aa_));
+      (char_set$0, i,  /*<<camlinternalFormat.ml:41:6>>*/ Stdlib[29](_ae_));
       /*<<camlinternalFormat.ml:41:67>>*/ if(31 === i)
        /*<<camlinternalFormat.ml:43:2>>*/ return Stdlib_Bytes[44](char_set$0) /*<<camlinternalFormat.ml:43:34>>*/ ;
       /*<<camlinternalFormat.ml:41:67>>*/ i = i + 1 | 0;
@@ -16029,11 +16142,11 @@
         /*<<camlinternalFormat.ml:67:32>>*/ if(prec_opt)
         var
          ndec = prec_opt[1],
-         _aa_ =  /*<<camlinternalFormat.ml:69:17>>*/ [0, ndec];
+         _ae_ =  /*<<camlinternalFormat.ml:69:17>>*/ [0, ndec];
        else
-         /*<<camlinternalFormat.ml:68:12>>*/ _aa_ = 0;
+         /*<<camlinternalFormat.ml:68:12>>*/ _ae_ = 0;
         /*<<camlinternalFormat.ml:99:14>>*/ return [0,
-               [8, _e_, pad_of_pad_opt(pad_opt$5), _aa_, fmt]] /*<<camlinternalFormat.ml:99:36>>*/ ;
+               [8, _e_, pad_of_pad_opt(pad_opt$5), _ae_, fmt]] /*<<camlinternalFormat.ml:99:36>>*/ ;
       case 7:
        var pad_opt$6 =  /*<<camlinternalFormat.ml:76:15>>*/ ign[1];
         /*<<camlinternalFormat.ml:101:28>>*/ return [0,
@@ -16177,14 +16290,14 @@
       before =  /*<<camlinternalFormat.ml:316:32>>*/ Stdlib_Char[1](c - 1 | 0);
       /*<<camlinternalFormat.ml:317:6>>*/ if(is_in_char_set(set, c))
       var
-       _aa_ =
+       _ae_ =
           /*<<camlinternalFormat.ml:318:14>>*/ is_in_char_set(set, before)
           ?  /*<<camlinternalFormat.ml:318:43>>*/ is_in_char_set(set, after)
           : 0,
-       _aa_ =  /*<<camlinternalFormat.ml:318:39>>*/ 1 - _aa_;
+       _ae_ =  /*<<camlinternalFormat.ml:318:39>>*/ 1 - _ae_;
      else
-       /*<<camlinternalFormat.ml:317:26>>*/ _aa_ = 0;
-     return _aa_;
+       /*<<camlinternalFormat.ml:317:26>>*/ _ae_ = 0;
+     return _ae_;
      /*<<camlinternalFormat.ml:318:68>>*/ }
      /*<<camlinternalFormat.ml:319:7>>*/ if(is_alone(93))
       /*<<camlinternalFormat.ml:319:25>>*/ buffer_add_char(buf, 93);
@@ -16201,14 +16314,14 @@
        i = i$0;
        continue;
       }
-      var _aa_ =  /*<<camlinternalFormat.ml:327:10>>*/ Stdlib[29](i) - 45 | 0;
-       /*<<camlinternalFormat.ml:327:23>>*/ if(48 < _aa_ >>> 0){
-       if(210 <= _aa_){
+      var _ae_ =  /*<<camlinternalFormat.ml:327:10>>*/ Stdlib[29](i) - 45 | 0;
+       /*<<camlinternalFormat.ml:327:23>>*/ if(48 < _ae_ >>> 0){
+       if(210 <= _ae_){
          /*<<camlinternalFormat.ml:328:16>>*/ print_char(buf, 255);
         break b;
        }
       }
-      else if(46 < _aa_ - 1 >>> 0){
+      else if(46 < _ae_ - 1 >>> 0){
        var i$2 =  /*<<camlinternalFormat.ml:329:19>>*/ i + 1 | 0;
        i = i$2;
        continue;
@@ -16223,16 +16336,16 @@
        i = i$6;
        continue;
       }
-       /*<<camlinternalFormat.ml:333:12>>*/ _aa_ = Stdlib[29](i$1) - 45 | 0;
-       /*<<camlinternalFormat.ml:333:25>>*/ if(48 < _aa_ >>> 0){
-       if(210 <= _aa_){
+       /*<<camlinternalFormat.ml:333:12>>*/ _ae_ = Stdlib[29](i$1) - 45 | 0;
+       /*<<camlinternalFormat.ml:333:25>>*/ if(48 < _ae_ >>> 0){
+       if(210 <= _ae_){
          /*<<camlinternalFormat.ml:335:8>>*/ print_char(buf, 254);
          /*<<camlinternalFormat.ml:335:26>>*/ print_char(buf, 255);
         break b;
        }
       }
       else if
-       (46 < _aa_ - 1 >>> 0
+       (46 < _ae_ - 1 >>> 0
         &&
          !
           /*<<camlinternalFormat.ml:337:27>>*/ is_in_char_set
@@ -16383,8 +16496,8 @@
      /*<<camlinternalFormat.ml:465:46>>*/ if(2 === formatting_lit[0]){
      var
       c = formatting_lit[1],
-      _aa_ =  /*<<camlinternalFormat.ml:475:26>>*/ Stdlib_String[1](1, c);
-      /*<<camlinternalFormat.ml:475:43>>*/ return Stdlib[28]("@", _aa_);
+      _ae_ =  /*<<camlinternalFormat.ml:475:26>>*/ Stdlib_String[1](1, c);
+      /*<<camlinternalFormat.ml:475:43>>*/ return Stdlib[28]("@", _ae_);
     }
     var str =  /*<<camlinternalFormat.ml:465:46>>*/ formatting_lit[1];
     return str;
@@ -16397,14 +16510,14 @@
    }
    function bprint_string_literal(buf, str){
     var
-     _aa_ =
+     _ae_ =
         /*<<camlinternalFormat.ml:486:2>>*/ caml_ml_string_length(str) - 1 | 0;
-    if(_aa_ >= 0){
+    if(_ae_ >= 0){
      var i = 0;
      for(;;){
        /*<<camlinternalFormat.ml:487:28>>*/  /*<<camlinternalFormat.ml:487:4>>*/ bprint_char_literal
        (buf,  /*<<camlinternalFormat.ml:487:28>>*/ caml_string_get(str, i));
-       /*<<camlinternalFormat.ml:487:35>>*/ if(_aa_ === i) break;
+       /*<<camlinternalFormat.ml:487:35>>*/ if(_ae_ === i) break;
       i = i + 1 | 0;
      }
     }
@@ -16766,12 +16879,12 @@
           (buf, ign_flag);
           /*<<camlinternalFormat.ml:305:30>>*/ switch(counter){
            case 0:
-            var _aa_ =  /*<<camlinternalFormat.ml:306:21>>*/ 108; break;
+            var _ae_ =  /*<<camlinternalFormat.ml:306:21>>*/ 108; break;
            case 1:
-             /*<<camlinternalFormat.ml:307:21>>*/ _aa_ = 110; break;
-           default:  /*<<camlinternalFormat.ml:308:21>>*/ _aa_ = 78;
+             /*<<camlinternalFormat.ml:307:21>>*/ _ae_ = 110; break;
+           default:  /*<<camlinternalFormat.ml:308:21>>*/ _ae_ = 78;
          }
-          /*<<camlinternalFormat.ml:614:6>>*/ buffer_add_char(buf, _aa_);
+          /*<<camlinternalFormat.ml:614:6>>*/ buffer_add_char(buf, _ae_);
           /*<<camlinternalFormat.ml:614:51>>*/ fmt = rest$20;
          ign_flag = 0;
          break;
@@ -16799,16 +16912,16 @@
          var
           rest$23 =  /*<<camlinternalFormat.ml:535:22>>*/ fmt[3],
           arity = fmt[1],
-          _aa_ =
+          _ae_ =
              /*<<camlinternalFormat.ml:578:20>>*/ int_of_custom_arity(arity);
-          /*<<camlinternalFormat.ml:578:45>>*/ if(_aa_ >= 1){
+          /*<<camlinternalFormat.ml:578:45>>*/ if(_ae_ >= 1){
           var i = 1;
           for(;;){
             /*<<camlinternalFormat.ml:579:8>>*/ buffer_add_char(buf, 37);
             /*<<camlinternalFormat.ml:579:33>>*/ bprint_ignored_flag
             (buf, ign_flag);
             /*<<camlinternalFormat.ml:580:8>>*/ buffer_add_char(buf, 63);
-            /*<<camlinternalFormat.ml:580:31>>*/ if(_aa_ === i) break;
+            /*<<camlinternalFormat.ml:580:31>>*/ if(_ae_ === i) break;
            i = i + 1 | 0;
           }
          }
@@ -16878,20 +16991,20 @@
         /*<<camlinternalFormat.ml:675:48>>*/ return [14, symm(rest$13)] /*<<camlinternalFormat.ml:675:59>>*/ ;
     }
     /*<<camlinternalFormat.ml:680:32>>*/ }
-   function fmtty_rel_det(_aa_){
-     /*<<camlinternalFormat.ml:682:8>>*/ if(typeof _aa_ === "number")
+   function fmtty_rel_det(_ae_){
+     /*<<camlinternalFormat.ml:682:8>>*/ if(typeof _ae_ === "number")
       /*<<camlinternalFormat.ml:691:4>>*/ return [0,
              0,
              function(param){ /*<<camlinternalFormat.ml:692:21>>*/ },
              0,
              function(param){ /*<<camlinternalFormat.ml:694:21>>*/ }] /*<<camlinternalFormat.ml:691:4>>*/ ;
-     /*<<camlinternalFormat.ml:682:8>>*/ switch(_aa_[0]){
+     /*<<camlinternalFormat.ml:682:8>>*/ switch(_ae_[0]){
       case 0:
        var
-        rest = _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:696:25>>*/ fmtty_rel_det(rest),
-        de =  /*<<camlinternalFormat.ml:696:43>>*/ _aa_[4],
-        af = _aa_[2];
+        rest = _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:696:25>>*/ fmtty_rel_det(rest);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var de =  /*<<camlinternalFormat.ml:696:43>>*/ _ae_[4], af = _ae_[2];
         /*<<camlinternalFormat.ml:697:4>>*/ return [0,
                0,
                function(param){
@@ -16901,10 +17014,12 @@
                de] /*<<camlinternalFormat.ml:697:4>>*/ ;
       case 1:
        var
-        rest$0 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:701:25>>*/ fmtty_rel_det(rest$0),
-        de$0 =  /*<<camlinternalFormat.ml:701:43>>*/ _aa_[4],
-        af$0 = _aa_[2];
+        rest$0 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:701:25>>*/ fmtty_rel_det(rest$0);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$0 =  /*<<camlinternalFormat.ml:701:43>>*/ _ae_[4],
+        af$0 = _ae_[2];
         /*<<camlinternalFormat.ml:702:4>>*/ return [0,
                0,
                function(param){
@@ -16914,10 +17029,12 @@
                de$0] /*<<camlinternalFormat.ml:702:4>>*/ ;
       case 2:
        var
-        rest$1 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:706:25>>*/ fmtty_rel_det(rest$1),
-        de$1 =  /*<<camlinternalFormat.ml:706:43>>*/ _aa_[4],
-        af$1 = _aa_[2];
+        rest$1 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:706:25>>*/ fmtty_rel_det(rest$1);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$1 =  /*<<camlinternalFormat.ml:706:43>>*/ _ae_[4],
+        af$1 = _ae_[2];
         /*<<camlinternalFormat.ml:707:4>>*/ return [0,
                0,
                function(param){
@@ -16927,10 +17044,12 @@
                de$1] /*<<camlinternalFormat.ml:707:4>>*/ ;
       case 3:
        var
-        rest$2 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:711:25>>*/ fmtty_rel_det(rest$2),
-        de$2 =  /*<<camlinternalFormat.ml:711:43>>*/ _aa_[4],
-        af$2 = _aa_[2];
+        rest$2 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:711:25>>*/ fmtty_rel_det(rest$2);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$2 =  /*<<camlinternalFormat.ml:711:43>>*/ _ae_[4],
+        af$2 = _ae_[2];
         /*<<camlinternalFormat.ml:712:4>>*/ return [0,
                0,
                function(param){
@@ -16940,10 +17059,12 @@
                de$2] /*<<camlinternalFormat.ml:712:4>>*/ ;
       case 4:
        var
-        rest$3 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:721:25>>*/ fmtty_rel_det(rest$3),
-        de$3 =  /*<<camlinternalFormat.ml:721:43>>*/ _aa_[4],
-        af$3 = _aa_[2];
+        rest$3 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:721:25>>*/ fmtty_rel_det(rest$3);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$3 =  /*<<camlinternalFormat.ml:721:43>>*/ _ae_[4],
+        af$3 = _ae_[2];
         /*<<camlinternalFormat.ml:722:4>>*/ return [0,
                0,
                function(param){
@@ -16953,10 +17074,12 @@
                de$3] /*<<camlinternalFormat.ml:722:4>>*/ ;
       case 5:
        var
-        rest$4 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:716:25>>*/ fmtty_rel_det(rest$4),
-        de$4 =  /*<<camlinternalFormat.ml:716:43>>*/ _aa_[4],
-        af$4 = _aa_[2];
+        rest$4 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:716:25>>*/ fmtty_rel_det(rest$4);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$4 =  /*<<camlinternalFormat.ml:716:43>>*/ _ae_[4],
+        af$4 = _ae_[2];
         /*<<camlinternalFormat.ml:717:4>>*/ return [0,
                0,
                function(param){
@@ -16966,10 +17089,12 @@
                de$4] /*<<camlinternalFormat.ml:717:4>>*/ ;
       case 6:
        var
-        rest$5 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:726:25>>*/ fmtty_rel_det(rest$5),
-        de$5 =  /*<<camlinternalFormat.ml:726:43>>*/ _aa_[4],
-        af$5 = _aa_[2];
+        rest$5 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:726:25>>*/ fmtty_rel_det(rest$5);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$5 =  /*<<camlinternalFormat.ml:726:43>>*/ _ae_[4],
+        af$5 = _ae_[2];
         /*<<camlinternalFormat.ml:727:4>>*/ return [0,
                0,
                function(param){
@@ -16979,10 +17104,12 @@
                de$5] /*<<camlinternalFormat.ml:727:4>>*/ ;
       case 7:
        var
-        rest$6 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:731:25>>*/ fmtty_rel_det(rest$6),
-        de$6 =  /*<<camlinternalFormat.ml:731:43>>*/ _aa_[4],
-        af$6 = _aa_[2];
+        rest$6 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:731:25>>*/ fmtty_rel_det(rest$6);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$6 =  /*<<camlinternalFormat.ml:731:43>>*/ _ae_[4],
+        af$6 = _ae_[2];
         /*<<camlinternalFormat.ml:732:4>>*/ return [0,
                0,
                function(param){
@@ -16992,10 +17119,12 @@
                de$6] /*<<camlinternalFormat.ml:732:4>>*/ ;
       case 8:
        var
-        rest$7 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[2],
-        _aa_ =  /*<<camlinternalFormat.ml:764:25>>*/ fmtty_rel_det(rest$7),
-        de$7 =  /*<<camlinternalFormat.ml:764:43>>*/ _aa_[4],
-        af$7 = _aa_[2];
+        rest$7 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[2],
+        _ae_ =  /*<<camlinternalFormat.ml:764:25>>*/ fmtty_rel_det(rest$7);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$7 =  /*<<camlinternalFormat.ml:764:43>>*/ _ae_[4],
+        af$7 = _ae_[2];
         /*<<camlinternalFormat.ml:765:4>>*/ return [0,
                0,
                function(param){
@@ -17005,18 +17134,21 @@
                de$7] /*<<camlinternalFormat.ml:765:4>>*/ ;
       case 9:
        var
-        rest$8 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[3],
-        ty2 = _aa_[2],
-        ty1 = _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:769:25>>*/ fmtty_rel_det(rest$8),
-        de$8 =  /*<<camlinternalFormat.ml:769:43>>*/ _aa_[4],
-        af$8 = _aa_[2],
+        rest$8 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[3],
+        ty2 = _ae_[2],
+        ty1 = _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:769:25>>*/ fmtty_rel_det(rest$8);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$8 =  /*<<camlinternalFormat.ml:769:43>>*/ _ae_[4],
+        af$8 = _ae_[2],
         ty =
-           /*<<camlinternalFormat.ml:770:19>>*/  /*<<camlinternalFormat.ml:770:13>>*/ trans
-           ( /*<<camlinternalFormat.ml:770:19>>*/ symm(ty1), ty2),
-        _aa_ =  /*<<camlinternalFormat.ml:771:25>>*/ fmtty_rel_det(ty),
-        jd =  /*<<camlinternalFormat.ml:771:41>>*/ _aa_[4],
-        ga = _aa_[2];
+           /*<<camlinternalFormat.ml:770:19>>*/  /*<<camlinternalFormat.ml:770:13>>*/ trans$0
+           ( /*<<camlinternalFormat.ml:770:19>>*/ symm(ty1), ty2);
+       if(ty === caml_exn_sentinel) return ty;
+        /*<<camlinternalFormat.ml:771:25>>*/ _ae_ = fmtty_rel_det(ty);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var jd =  /*<<camlinternalFormat.ml:771:41>>*/ _ae_[4], ga = _ae_[2];
         /*<<camlinternalFormat.ml:772:4>>*/ return [0,
                0,
                function(param){
@@ -17030,10 +17162,12 @@
                 /*<<camlinternalFormat.ml:775:65>>*/ }] /*<<camlinternalFormat.ml:772:4>>*/ ;
       case 10:
        var
-        rest$9 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:742:25>>*/ fmtty_rel_det(rest$9),
-        de$9 =  /*<<camlinternalFormat.ml:742:43>>*/ _aa_[4],
-        af$9 = _aa_[2];
+        rest$9 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:742:25>>*/ fmtty_rel_det(rest$9);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$9 =  /*<<camlinternalFormat.ml:742:43>>*/ _ae_[4],
+        af$9 = _ae_[2];
         /*<<camlinternalFormat.ml:743:4>>*/ return [0,
                0,
                function(param){
@@ -17043,10 +17177,12 @@
                de$9] /*<<camlinternalFormat.ml:743:4>>*/ ;
       case 11:
        var
-        rest$10 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:737:25>>*/ fmtty_rel_det(rest$10),
-        de$10 =  /*<<camlinternalFormat.ml:737:43>>*/ _aa_[4],
-        af$10 = _aa_[2];
+        rest$10 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:737:25>>*/ fmtty_rel_det(rest$10);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$10 =  /*<<camlinternalFormat.ml:737:43>>*/ _ae_[4],
+        af$10 = _ae_[2];
         /*<<camlinternalFormat.ml:738:4>>*/ return [0,
                0,
                function(param){
@@ -17056,10 +17192,12 @@
                de$10] /*<<camlinternalFormat.ml:738:4>>*/ ;
       case 12:
        var
-        rest$11 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:747:25>>*/ fmtty_rel_det(rest$11),
-        de$11 =  /*<<camlinternalFormat.ml:747:43>>*/ _aa_[4],
-        af$11 = _aa_[2];
+        rest$11 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:747:25>>*/ fmtty_rel_det(rest$11);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$11 =  /*<<camlinternalFormat.ml:747:43>>*/ _ae_[4],
+        af$11 = _ae_[2];
         /*<<camlinternalFormat.ml:748:4>>*/ return [0,
                0,
                function(param){
@@ -17069,10 +17207,12 @@
                de$11] /*<<camlinternalFormat.ml:748:4>>*/ ;
       case 13:
        var
-        rest$12 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:752:25>>*/ fmtty_rel_det(rest$12),
-        de$12 =  /*<<camlinternalFormat.ml:752:43>>*/ _aa_[4],
-        af$12 = _aa_[2];
+        rest$12 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:752:25>>*/ fmtty_rel_det(rest$12);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$12 =  /*<<camlinternalFormat.ml:752:43>>*/ _ae_[4],
+        af$12 = _ae_[2];
         /*<<camlinternalFormat.ml:753:4>>*/ return [0,
                0,
                function(param){
@@ -17084,10 +17224,12 @@
                 /*<<camlinternalFormat.ml:756:43>>*/ }] /*<<camlinternalFormat.ml:753:4>>*/ ;
       default:
        var
-        rest$13 =  /*<<camlinternalFormat.ml:682:8>>*/ _aa_[1],
-        _aa_ =  /*<<camlinternalFormat.ml:758:25>>*/ fmtty_rel_det(rest$13),
-        de$13 =  /*<<camlinternalFormat.ml:758:43>>*/ _aa_[4],
-        af$13 = _aa_[2];
+        rest$13 =  /*<<camlinternalFormat.ml:682:8>>*/ _ae_[1],
+        _ae_ =  /*<<camlinternalFormat.ml:758:25>>*/ fmtty_rel_det(rest$13);
+       if(_ae_ === caml_exn_sentinel) return _ae_;
+       var
+        de$13 =  /*<<camlinternalFormat.ml:758:43>>*/ _ae_[4],
+        af$13 = _ae_[2];
         /*<<camlinternalFormat.ml:759:4>>*/ return [0,
                0,
                function(param){
@@ -17117,7 +17259,7 @@
     _s_ = [0, _a_, 822, 19],
     _t_ = [0, _a_, 826, 22],
     _u_ = [0, _a_, 831, 30];
-   function trans(ty1, ty2){
+   function trans$0(ty1, ty2){
     a:
     {
      b:
@@ -17139,9 +17281,11 @@
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 0:
-                   var rest2 = ty2[1];
-                    /*<<camlinternalFormat.ml:804:44>>*/ return [0,
-                           trans(rest1, rest2)] /*<<camlinternalFormat.ml:804:63>>*/ ;
+                   var
+                    rest2 = ty2[1],
+                    _ad_ =
+                       /*<<camlinternalFormat.ml:804:44>>*/ trans$0(rest1, rest2);
+                   return _ad_ === caml_exn_sentinel ? _ad_ : [0, _ad_] /*<<camlinternalFormat.ml:804:63>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17163,9 +17307,12 @@
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 1:
-                   var rest2$0 = ty2[1];
-                    /*<<camlinternalFormat.ml:805:50>>*/ return [1,
-                           trans(rest1$0, rest2$0)] /*<<camlinternalFormat.ml:805:69>>*/ ;
+                   var
+                    rest2$0 = ty2[1],
+                    _ad_ =
+                       /*<<camlinternalFormat.ml:805:50>>*/ trans$0
+                       (rest1$0, rest2$0);
+                   return _ad_ === caml_exn_sentinel ? _ad_ : [1, _ad_] /*<<camlinternalFormat.ml:805:69>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17187,9 +17334,12 @@
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 2:
-                   var rest2$1 = ty2[1];
-                    /*<<camlinternalFormat.ml:807:41>>*/ return [2,
-                           trans(rest1$1, rest2$1)] /*<<camlinternalFormat.ml:807:60>>*/ ;
+                   var
+                    rest2$1 = ty2[1],
+                    _ad_ =
+                       /*<<camlinternalFormat.ml:807:41>>*/ trans$0
+                       (rest1$1, rest2$1);
+                   return _ad_ === caml_exn_sentinel ? _ad_ : [2, _ad_] /*<<camlinternalFormat.ml:807:60>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17211,9 +17361,12 @@
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 3:
-                   var rest2$2 = ty2[1];
-                    /*<<camlinternalFormat.ml:808:47>>*/ return [3,
-                           trans(rest1$2, rest2$2)] /*<<camlinternalFormat.ml:808:66>>*/ ;
+                   var
+                    rest2$2 = ty2[1],
+                    _ad_ =
+                       /*<<camlinternalFormat.ml:808:47>>*/ trans$0
+                       (rest1$2, rest2$2);
+                   return _ad_ === caml_exn_sentinel ? _ad_ : [3, _ad_] /*<<camlinternalFormat.ml:808:66>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17235,9 +17388,12 @@
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 4:
-                   var rest2$3 = ty2[1];
-                    /*<<camlinternalFormat.ml:810:59>>*/ return [4,
-                           trans(rest1$3, rest2$3)] /*<<camlinternalFormat.ml:810:78>>*/ ;
+                   var
+                    rest2$3 = ty2[1],
+                    _ad_ =
+                       /*<<camlinternalFormat.ml:810:59>>*/ trans$0
+                       (rest1$3, rest2$3);
+                   return _ad_ === caml_exn_sentinel ? _ad_ : [4, _ad_] /*<<camlinternalFormat.ml:810:78>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17259,9 +17415,12 @@
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 5:
-                   var rest2$4 = ty2[1];
-                    /*<<camlinternalFormat.ml:809:47>>*/ return [5,
-                           trans(rest1$4, rest2$4)] /*<<camlinternalFormat.ml:809:66>>*/ ;
+                   var
+                    rest2$4 = ty2[1],
+                    _ad_ =
+                       /*<<camlinternalFormat.ml:809:47>>*/ trans$0
+                       (rest1$4, rest2$4);
+                   return _ad_ === caml_exn_sentinel ? _ad_ : [5, _ad_] /*<<camlinternalFormat.ml:809:66>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17283,9 +17442,12 @@
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 6:
-                   var rest2$5 = ty2[1];
-                    /*<<camlinternalFormat.ml:811:47>>*/ return [6,
-                           trans(rest1$5, rest2$5)] /*<<camlinternalFormat.ml:811:66>>*/ ;
+                   var
+                    rest2$5 = ty2[1],
+                    _ad_ =
+                       /*<<camlinternalFormat.ml:811:47>>*/ trans$0
+                       (rest1$5, rest2$5);
+                   return _ad_ === caml_exn_sentinel ? _ad_ : [6, _ad_] /*<<camlinternalFormat.ml:811:66>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17307,9 +17469,12 @@
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 7:
-                   var rest2$6 = ty2[1];
-                    /*<<camlinternalFormat.ml:806:44>>*/ return [7,
-                           trans(rest1$6, rest2$6)] /*<<camlinternalFormat.ml:806:63>>*/ ;
+                   var
+                    rest2$6 = ty2[1],
+                    _ad_ =
+                       /*<<camlinternalFormat.ml:806:44>>*/ trans$0
+                       (rest1$6, rest2$6);
+                   return _ad_ === caml_exn_sentinel ? _ad_ : [7, _ad_] /*<<camlinternalFormat.ml:806:63>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17336,12 +17501,14 @@
                    var
                     rest2$7 = ty2[2],
                     ty2$0 = ty2[1],
-                    _aa_ =
-                       /*<<camlinternalFormat.ml:835:34>>*/ trans
+                    _ad_ =
+                       /*<<camlinternalFormat.ml:835:34>>*/ trans$0
                        (rest1$7, rest2$7);
-                    /*<<camlinternalFormat.ml:835:19>>*/ return [8,
-                           trans(ty1$0, ty2$0),
-                           _aa_] /*<<camlinternalFormat.ml:835:32>>*/ ;
+                   if(_ad_ === caml_exn_sentinel) return _ad_;
+                   var
+                    _ae_ =
+                       /*<<camlinternalFormat.ml:835:19>>*/ trans$0(ty1$0, ty2$0);
+                   return _ae_ === caml_exn_sentinel ? _ae_ : [8, _ae_, _ad_] /*<<camlinternalFormat.ml:835:32>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17353,8 +17520,8 @@
                   case 14:
                    break e;
                 }
-                /*<<camlinternalFormat.ml:836:26>>*/ caml_raise_exn_with_arg
-                (Assert_failure, _o_);
+                /*<<camlinternalFormat.ml:836:26>>*/ return caml_raise_sentinel
+                       (caml_maybe_attach_backtrace([0, Assert_failure, _o_], 1));
               case 9:
                var
                 rest1$8 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[3],
@@ -17368,18 +17535,22 @@
                     ty22 = ty2[2],
                     ty21 = ty2[1],
                     ty =
-                       /*<<camlinternalFormat.ml:841:19>>*/  /*<<camlinternalFormat.ml:841:13>>*/ trans
-                       ( /*<<camlinternalFormat.ml:841:19>>*/ symm(ty12), ty21),
-                    _aa_ =
-                       /*<<camlinternalFormat.ml:842:23>>*/ fmtty_rel_det(ty),
-                    f4 =  /*<<camlinternalFormat.ml:842:39>>*/ _aa_[4],
-                    f2 = _aa_[2];
+                       /*<<camlinternalFormat.ml:841:19>>*/  /*<<camlinternalFormat.ml:841:13>>*/ trans$0
+                       ( /*<<camlinternalFormat.ml:841:19>>*/ symm(ty12), ty21);
+                   if(ty === caml_exn_sentinel) return ty;
+                    /*<<camlinternalFormat.ml:842:23>>*/ _ae_ =
+                    fmtty_rel_det(ty);
+                   if(_ae_ === caml_exn_sentinel) return _ae_;
+                   var
+                    f4 =  /*<<camlinternalFormat.ml:842:39>>*/ _ae_[4],
+                    f2 = _ae_[2];
                     /*<<camlinternalFormat.ml:843:15>>*/ f2(0);
                     /*<<camlinternalFormat.ml:844:15>>*/ f4(0);
-                    /*<<camlinternalFormat.ml:845:33>>*/ return [9,
-                           ty11,
-                           ty22,
-                           trans(rest1$8, rest2$8)] /*<<camlinternalFormat.ml:845:50>>*/ ;
+                    /*<<camlinternalFormat.ml:845:33>>*/ _ae_ =
+                    trans$0(rest1$8, rest2$8);
+                   return _ae_ === caml_exn_sentinel
+                           ? _ae_
+                           : [9, ty11, ty22, _ae_] /*<<camlinternalFormat.ml:845:50>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17393,53 +17564,65 @@
                   case 8:
                    break f;
                 }
-                /*<<camlinternalFormat.ml:846:28>>*/ caml_raise_exn_with_arg
-                (Assert_failure, _p_);
+                /*<<camlinternalFormat.ml:846:28>>*/ return caml_raise_sentinel
+                       (caml_maybe_attach_backtrace([0, Assert_failure, _p_], 1));
               case 10:
                var rest1$9 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[1];
                if(typeof ty2 !== "number" && 10 === ty2[0]){
-                var rest2$9 = ty2[1];
-                 /*<<camlinternalFormat.ml:813:47>>*/ return [10,
-                        trans(rest1$9, rest2$9)] /*<<camlinternalFormat.ml:813:66>>*/ ;
+                var
+                 rest2$9 = ty2[1],
+                 _ae_ =
+                    /*<<camlinternalFormat.ml:813:47>>*/ trans$0
+                    (rest1$9, rest2$9);
+                return _ae_ === caml_exn_sentinel ? _ae_ : [10, _ae_] /*<<camlinternalFormat.ml:813:66>>*/ ;
                }
-                /*<<camlinternalFormat.ml:814:21>>*/ caml_raise_exn_with_arg
-                (Assert_failure, _q_);
+                /*<<camlinternalFormat.ml:814:21>>*/ return caml_raise_sentinel
+                       (caml_maybe_attach_backtrace([0, Assert_failure, _q_], 1));
               case 11:
                var rest1$10 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[1];
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 11:
-                   var rest2$10 = ty2[1];
-                    /*<<camlinternalFormat.ml:817:47>>*/ return [11,
-                           trans(rest1$10, rest2$10)] /*<<camlinternalFormat.ml:817:66>>*/ ;
+                   var
+                    rest2$10 = ty2[1],
+                    _ae_ =
+                       /*<<camlinternalFormat.ml:817:47>>*/ trans$0
+                       (rest1$10, rest2$10);
+                   return _ae_ === caml_exn_sentinel ? _ae_ : [11, _ae_] /*<<camlinternalFormat.ml:817:66>>*/ ;
                   case 10:
                    break a;
                 }
-                /*<<camlinternalFormat.ml:818:21>>*/ caml_raise_exn_with_arg
-                (Assert_failure, _r_);
+                /*<<camlinternalFormat.ml:818:21>>*/ return caml_raise_sentinel
+                       (caml_maybe_attach_backtrace([0, Assert_failure, _r_], 1));
               case 12:
                var rest1$11 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[1];
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 12:
-                   var rest2$11 = ty2[1];
-                    /*<<camlinternalFormat.ml:821:41>>*/ return [12,
-                           trans(rest1$11, rest2$11)] /*<<camlinternalFormat.ml:821:60>>*/ ;
+                   var
+                    rest2$11 = ty2[1],
+                    _ae_ =
+                       /*<<camlinternalFormat.ml:821:41>>*/ trans$0
+                       (rest1$11, rest2$11);
+                   return _ae_ === caml_exn_sentinel ? _ae_ : [12, _ae_] /*<<camlinternalFormat.ml:821:60>>*/ ;
                   case 10:
                    break a;
                   case 11:
                    break b;
                 }
-                /*<<camlinternalFormat.ml:822:19>>*/ caml_raise_exn_with_arg
-                (Assert_failure, _s_);
+                /*<<camlinternalFormat.ml:822:19>>*/ return caml_raise_sentinel
+                       (caml_maybe_attach_backtrace([0, Assert_failure, _s_], 1));
               case 13:
                var rest1$12 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[1];
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 13:
-                   var rest2$12 = ty2[1];
-                    /*<<camlinternalFormat.ml:825:50>>*/ return [13,
-                           trans(rest1$12, rest2$12)] /*<<camlinternalFormat.ml:825:69>>*/ ;
+                   var
+                    rest2$12 = ty2[1],
+                    _ae_ =
+                       /*<<camlinternalFormat.ml:825:50>>*/ trans$0
+                       (rest1$12, rest2$12);
+                   return _ae_ === caml_exn_sentinel ? _ae_ : [13, _ae_] /*<<camlinternalFormat.ml:825:69>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17447,16 +17630,19 @@
                   case 12:
                    break c;
                 }
-                /*<<camlinternalFormat.ml:826:22>>*/ caml_raise_exn_with_arg
-                (Assert_failure, _t_);
+                /*<<camlinternalFormat.ml:826:22>>*/ return caml_raise_sentinel
+                       (caml_maybe_attach_backtrace([0, Assert_failure, _t_], 1));
               default:
                var rest1$13 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[1];
                if(typeof ty2 !== "number")
                 switch(ty2[0]){
                   case 14:
-                   var rest2$13 = ty2[1];
-                    /*<<camlinternalFormat.ml:830:22>>*/ return [14,
-                           trans(rest1$13, rest2$13)] /*<<camlinternalFormat.ml:830:41>>*/ ;
+                   var
+                    rest2$13 = ty2[1],
+                    _ae_ =
+                       /*<<camlinternalFormat.ml:830:22>>*/ trans$0
+                       (rest1$13, rest2$13);
+                   return _ae_ === caml_exn_sentinel ? _ae_ : [14, _ae_] /*<<camlinternalFormat.ml:830:41>>*/ ;
                   case 10:
                    break a;
                   case 11:
@@ -17466,11 +17652,11 @@
                   case 13:
                    break d;
                 }
-                /*<<camlinternalFormat.ml:831:30>>*/ caml_raise_exn_with_arg
-                (Assert_failure, _u_);
+                /*<<camlinternalFormat.ml:831:30>>*/ return caml_raise_sentinel
+                       (caml_maybe_attach_backtrace([0, Assert_failure, _u_], 1));
             }
-             /*<<camlinternalFormat.ml:851:23>>*/ caml_raise_exn_with_arg
-             (Assert_failure, _n_);
+             /*<<camlinternalFormat.ml:851:23>>*/ return caml_raise_sentinel
+                    (caml_maybe_attach_backtrace([0, Assert_failure, _n_], 1));
            }
             /*<<camlinternalFormat.ml:803:17>>*/ if(typeof ty2 === "number")
              /*<<camlinternalFormat.ml:849:34>>*/ return 0;
@@ -17489,30 +17675,35 @@
               break f;
              case 9: break;
              default:
-               /*<<camlinternalFormat.ml:850:23>>*/ caml_raise_exn_with_arg
-               (Assert_failure, _f_);
+               /*<<camlinternalFormat.ml:850:23>>*/ return caml_raise_sentinel
+                      (caml_maybe_attach_backtrace([0, Assert_failure, _f_], 1));
            }
           }
-           /*<<camlinternalFormat.ml:847:28>>*/ caml_raise_exn_with_arg
-           (Assert_failure, _h_);
+           /*<<camlinternalFormat.ml:847:28>>*/ return caml_raise_sentinel
+                  (caml_maybe_attach_backtrace([0, Assert_failure, _h_], 1));
          }
-          /*<<camlinternalFormat.ml:837:26>>*/ caml_raise_exn_with_arg
-          (Assert_failure, _g_);
+          /*<<camlinternalFormat.ml:837:26>>*/ return caml_raise_sentinel
+                 (caml_maybe_attach_backtrace([0, Assert_failure, _g_], 1));
         }
-         /*<<camlinternalFormat.ml:832:30>>*/ caml_raise_exn_with_arg
-         (Assert_failure, _m_);
+         /*<<camlinternalFormat.ml:832:30>>*/ return caml_raise_sentinel
+                (caml_maybe_attach_backtrace([0, Assert_failure, _m_], 1));
        }
-        /*<<camlinternalFormat.ml:827:22>>*/ caml_raise_exn_with_arg
-        (Assert_failure, _l_);
+        /*<<camlinternalFormat.ml:827:22>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace([0, Assert_failure, _l_], 1));
       }
-       /*<<camlinternalFormat.ml:823:19>>*/ caml_raise_exn_with_arg
-       (Assert_failure, _k_);
+       /*<<camlinternalFormat.ml:823:19>>*/ return caml_raise_sentinel
+              (caml_maybe_attach_backtrace([0, Assert_failure, _k_], 1));
      }
-      /*<<camlinternalFormat.ml:819:21>>*/ caml_raise_exn_with_arg
-      (Assert_failure, _j_);
+      /*<<camlinternalFormat.ml:819:21>>*/ return caml_raise_sentinel
+             (caml_maybe_attach_backtrace([0, Assert_failure, _j_], 1));
     }
-     /*<<camlinternalFormat.ml:815:21>>*/ caml_raise_exn_with_arg
-     (Assert_failure, _i_);
+     /*<<camlinternalFormat.ml:815:21>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace([0, Assert_failure, _i_], 1));
+    /*<<camlinternalFormat.ml:851:35>>*/ }
+   function trans(ty1, ty2){
+    var _ad_ =  /*<<?>>*/ trans$0(ty1, ty2);
+    if(_ad_ === caml_exn_sentinel) throw caml_take_exn();
+    return _ad_;
     /*<<camlinternalFormat.ml:851:35>>*/ }
    function fmtty_of_fmt(fmtty$4){
     var fmtty =  /*<<camlinternalFormat.ml:863:13>>*/ fmtty$4;
@@ -17616,18 +17807,18 @@
         var
          rest$11 =  /*<<camlinternalFormat.ml:863:13>>*/ fmtty[2],
          formatting_gen = fmtty[1],
-         _$_ =  /*<<camlinternalFormat.ml:914:54>>*/ fmtty_of_fmt(rest$11);
+         _ac_ =  /*<<camlinternalFormat.ml:914:54>>*/ fmtty_of_fmt(rest$11);
          /*<<camlinternalFormat.ml:856:22>>*/ if(! formatting_gen[0])
          var
           fmt = formatting_gen[1][1],
-          _aa_ =  /*<<camlinternalFormat.ml:857:34>>*/ fmtty_of_fmt(fmt);
+          _ad_ =  /*<<camlinternalFormat.ml:857:34>>*/ fmtty_of_fmt(fmt);
         else
          var
           fmt$0 =  /*<<camlinternalFormat.ml:856:22>>*/ formatting_gen[1][1],
-          _aa_ =  /*<<camlinternalFormat.ml:858:34>>*/ fmtty_of_fmt(fmt$0);
+          _ad_ =  /*<<camlinternalFormat.ml:858:34>>*/ fmtty_of_fmt(fmt$0);
          /*<<camlinternalFormat.ml:914:53>>*/ return CamlinternalFormatBasics
                  [1]
-                (_aa_, _$_) /*<<camlinternalFormat.ml:916:46>>*/ ;
+                (_ad_, _ac_) /*<<camlinternalFormat.ml:916:46>>*/ ;
        case 19:
         var rest$12 =  /*<<camlinternalFormat.ml:863:13>>*/ fmtty[1];
          /*<<camlinternalFormat.ml:897:44>>*/ return [13,
@@ -17654,10 +17845,10 @@
          if(9 === ign[0]){
           var
            fmtty$3 = ign[2],
-           _$_ =  /*<<camlinternalFormat.ml:943:58>>*/ fmtty_of_fmt(fmtty$2);
+           _ac_ =  /*<<camlinternalFormat.ml:943:58>>*/ fmtty_of_fmt(fmtty$2);
            /*<<camlinternalFormat.ml:943:76>>*/ return CamlinternalFormatBasics
                    [1]
-                  (fmtty$3, _$_) /*<<camlinternalFormat.ml:916:46>>*/ ;
+                  (fmtty$3, _ac_) /*<<camlinternalFormat.ml:916:46>>*/ ;
          }
           /*<<camlinternalFormat.ml:931:15>>*/ fmtty = fmtty$2;
         }
@@ -17718,11 +17909,13 @@
      var rest = fmtty[1], padty$0 = pad[1];
       /*<<camlinternalFormat.ml:980:38>>*/ return [0, [1, padty$0], rest];
     }
-     /*<<camlinternalFormat.ml:981:9>>*/ caml_raise_exn(Type_mismatch);
+     /*<<camlinternalFormat.ml:981:9>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace(Type_mismatch, 1));
     /*<<camlinternalFormat.ml:981:28>>*/ }
    function type_padprec(pad, prec, fmtty){
     var
      match =  /*<<camlinternalFormat.ml:989:34>>*/ type_padding(pad, fmtty);
+    if(match === caml_exn_sentinel) return match;
      /*<<camlinternalFormat.ml:989:56>>*/ if(typeof prec !== "number"){
      var rest$1 = match[2], pad$2 = match[1], p = prec[1];
       /*<<camlinternalFormat.ml:993:4>>*/ return [0, pad$2, [0, p], rest$1];
@@ -17736,15 +17929,23 @@
      var rest = match$0[1], pad$0 = match[1];
       /*<<camlinternalFormat.ml:995:4>>*/ return [0, pad$0, 1, rest];
     }
-     /*<<camlinternalFormat.ml:996:35>>*/ caml_raise_exn(Type_mismatch);
+     /*<<camlinternalFormat.ml:996:35>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace(Type_mismatch, 1));
     /*<<camlinternalFormat.ml:996:54>>*/ }
-   function type_format(fmt, fmtty){
+   function type_format$0(fmt, fmtty){
     var
-     _$_ =  /*<<camlinternalFormat.ml:1008:25>>*/ type_format_gen(fmt, fmtty);
-     /*<<camlinternalFormat.ml:1008:50>>*/ if(typeof _$_[2] !== "number")
-      /*<<camlinternalFormat.ml:1010:9>>*/ caml_raise_exn(Type_mismatch);
-    var fmt$0 =  /*<<camlinternalFormat.ml:1008:50>>*/ _$_[1];
+     _ac_ =  /*<<camlinternalFormat.ml:1008:25>>*/ type_format_gen(fmt, fmtty);
+    if(_ac_ === caml_exn_sentinel) return _ac_;
+     /*<<camlinternalFormat.ml:1008:50>>*/ if(typeof _ac_[2] !== "number")
+      /*<<camlinternalFormat.ml:1010:9>>*/ return caml_raise_sentinel
+             (caml_maybe_attach_backtrace(Type_mismatch, 1));
+    var fmt$0 =  /*<<camlinternalFormat.ml:1008:50>>*/ _ac_[1];
      /*<<camlinternalFormat.ml:1009:42>>*/ return fmt$0;
+    /*<<camlinternalFormat.ml:1010:28>>*/ }
+   function type_format(fmt, fmtty){
+    var _ac_ =  /*<<?>>*/ type_format$0(fmt, fmtty);
+    if(_ac_ === caml_exn_sentinel) throw caml_take_exn();
+    return _ac_;
     /*<<camlinternalFormat.ml:1010:28>>*/ }
    function type_format_gen(fmt, fmtty0){
      /*<<camlinternalFormat.ml:1018:19>>*/ if(typeof fmt === "number")
@@ -17755,11 +17956,13 @@
         var
          fmtty_rest = fmtty0[1],
          fmt_rest = fmt[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1020:39>>*/ type_format_gen
-            (fmt_rest, fmtty_rest),
-         fmtty =  /*<<camlinternalFormat.ml:1020:74>>*/ ___[2],
-         fmt$0 = ___[1];
+            (fmt_rest, fmtty_rest);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty =  /*<<camlinternalFormat.ml:1020:74>>*/ _ab_[2],
+         fmt$0 = _ab_[1];
          /*<<camlinternalFormat.ml:1021:4>>*/ return [0, [0, fmt$0], fmtty];
        }
        break;
@@ -17769,11 +17972,13 @@
         var
          fmtty_rest$0 = fmtty0[1],
          fmt_rest$0 = fmt[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1023:39>>*/ type_format_gen
-            (fmt_rest$0, fmtty_rest$0),
-         fmtty$0 =  /*<<camlinternalFormat.ml:1023:74>>*/ ___[2],
-         fmt$1 = ___[1];
+            (fmt_rest$0, fmtty_rest$0);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$0 =  /*<<camlinternalFormat.ml:1023:74>>*/ _ab_[2],
+         fmt$1 = _ab_[1];
          /*<<camlinternalFormat.ml:1024:4>>*/ return [0, [1, fmt$1], fmtty$0];
        }
        break;
@@ -17781,207 +17986,252 @@
        var
         fmt_rest$1 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[2],
         pad = fmt[1],
-        ___ =  /*<<camlinternalFormat.ml:1026:10>>*/ type_padding(pad, fmtty0),
-        pad$0 =  /*<<camlinternalFormat.ml:1026:32>>*/ ___[1],
-        ___ = ___[2];
-       if(typeof ___ !== "number" && 1 === ___[0]){
+        _ab_ =
+           /*<<camlinternalFormat.ml:1026:10>>*/ type_padding(pad, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        pad$0 =  /*<<camlinternalFormat.ml:1026:32>>*/ _ab_[1],
+        _ab_ = _ab_[2];
+       if(typeof _ab_ !== "number" && 1 === _ab_[0]){
         var
-         fmtty_rest$1 = ___[1],
-         ___ =
+         fmtty_rest$1 = _ab_[1],
+         _ab_ =
             /*<<camlinternalFormat.ml:1028:41>>*/ type_format_gen
-            (fmt_rest$1, fmtty_rest$1),
-         fmtty$1 =  /*<<camlinternalFormat.ml:1028:76>>*/ ___[2],
-         fmt$2 = ___[1];
+            (fmt_rest$1, fmtty_rest$1);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$1 =  /*<<camlinternalFormat.ml:1028:76>>*/ _ab_[2],
+         fmt$2 = _ab_[1];
          /*<<camlinternalFormat.ml:1029:6>>*/ return [0,
                 [2, pad$0, fmt$2],
                 fmtty$1];
        }
-        /*<<camlinternalFormat.ml:1030:34>>*/ caml_raise_exn(Type_mismatch);
+        /*<<camlinternalFormat.ml:1030:34>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace(Type_mismatch, 1));
       case 3:
        var
         fmt_rest$2 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[2],
         pad$1 = fmt[1],
-        ___ =
-           /*<<camlinternalFormat.ml:1033:10>>*/ type_padding(pad$1, fmtty0),
-        pad$2 =  /*<<camlinternalFormat.ml:1033:32>>*/ ___[1],
-        ___ = ___[2];
-       if(typeof ___ !== "number" && 1 === ___[0]){
+        _ab_ =
+           /*<<camlinternalFormat.ml:1033:10>>*/ type_padding(pad$1, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        pad$2 =  /*<<camlinternalFormat.ml:1033:32>>*/ _ab_[1],
+        _ab_ = _ab_[2];
+       if(typeof _ab_ !== "number" && 1 === _ab_[0]){
         var
-         fmtty_rest$2 = ___[1],
-         ___ =
+         fmtty_rest$2 = _ab_[1],
+         _ab_ =
             /*<<camlinternalFormat.ml:1035:41>>*/ type_format_gen
-            (fmt_rest$2, fmtty_rest$2),
-         fmtty$2 =  /*<<camlinternalFormat.ml:1035:76>>*/ ___[2],
-         fmt$3 = ___[1];
+            (fmt_rest$2, fmtty_rest$2);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$2 =  /*<<camlinternalFormat.ml:1035:76>>*/ _ab_[2],
+         fmt$3 = _ab_[1];
          /*<<camlinternalFormat.ml:1036:6>>*/ return [0,
                 [3, pad$2, fmt$3],
                 fmtty$2];
        }
-        /*<<camlinternalFormat.ml:1037:34>>*/ caml_raise_exn(Type_mismatch);
+        /*<<camlinternalFormat.ml:1037:34>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace(Type_mismatch, 1));
       case 4:
        var
         fmt_rest$3 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[4],
         prec = fmt[3],
         pad$3 = fmt[2],
         iconv = fmt[1],
-        ___ =
+        _ab_ =
            /*<<camlinternalFormat.ml:1040:10>>*/ type_padprec
-           (pad$3, prec, fmtty0),
-        pad$4 =  /*<<camlinternalFormat.ml:1040:37>>*/ ___[1],
-        _$_ = ___[3];
-       if(typeof _$_ !== "number" && 2 === _$_[0]){
+           (pad$3, prec, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        pad$4 =  /*<<camlinternalFormat.ml:1040:37>>*/ _ab_[1],
+        _ac_ = _ab_[3];
+       if(typeof _ac_ !== "number" && 2 === _ac_[0]){
         var
-         fmtty_rest$3 = _$_[1],
-         prec$0 = ___[2],
-         ___ =
+         fmtty_rest$3 = _ac_[1],
+         prec$0 = _ab_[2],
+         _ab_ =
             /*<<camlinternalFormat.ml:1042:41>>*/ type_format_gen
-            (fmt_rest$3, fmtty_rest$3),
-         fmtty$3 =  /*<<camlinternalFormat.ml:1042:76>>*/ ___[2],
-         fmt$4 = ___[1];
+            (fmt_rest$3, fmtty_rest$3);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$3 =  /*<<camlinternalFormat.ml:1042:76>>*/ _ab_[2],
+         fmt$4 = _ab_[1];
          /*<<camlinternalFormat.ml:1043:6>>*/ return [0,
                 [4, iconv, pad$4, prec$0, fmt$4],
                 fmtty$3];
        }
-        /*<<camlinternalFormat.ml:1044:37>>*/ caml_raise_exn(Type_mismatch);
+        /*<<camlinternalFormat.ml:1044:37>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace(Type_mismatch, 1));
       case 5:
        var
         fmt_rest$4 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[4],
         prec$1 = fmt[3],
         pad$5 = fmt[2],
         iconv$0 = fmt[1],
-        ___ =
+        _ab_ =
            /*<<camlinternalFormat.ml:1047:10>>*/ type_padprec
-           (pad$5, prec$1, fmtty0),
-        pad$6 =  /*<<camlinternalFormat.ml:1047:37>>*/ ___[1],
-        _$_ = ___[3];
-       if(typeof _$_ !== "number" && 3 === _$_[0]){
+           (pad$5, prec$1, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        pad$6 =  /*<<camlinternalFormat.ml:1047:37>>*/ _ab_[1],
+        _ac_ = _ab_[3];
+       if(typeof _ac_ !== "number" && 3 === _ac_[0]){
         var
-         fmtty_rest$4 = _$_[1],
-         prec$2 = ___[2],
-         ___ =
+         fmtty_rest$4 = _ac_[1],
+         prec$2 = _ab_[2],
+         _ab_ =
             /*<<camlinternalFormat.ml:1049:41>>*/ type_format_gen
-            (fmt_rest$4, fmtty_rest$4),
-         fmtty$4 =  /*<<camlinternalFormat.ml:1049:76>>*/ ___[2],
-         fmt$5 = ___[1];
+            (fmt_rest$4, fmtty_rest$4);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$4 =  /*<<camlinternalFormat.ml:1049:76>>*/ _ab_[2],
+         fmt$5 = _ab_[1];
          /*<<camlinternalFormat.ml:1050:6>>*/ return [0,
                 [5, iconv$0, pad$6, prec$2, fmt$5],
                 fmtty$4];
        }
-        /*<<camlinternalFormat.ml:1051:37>>*/ caml_raise_exn(Type_mismatch);
+        /*<<camlinternalFormat.ml:1051:37>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace(Type_mismatch, 1));
       case 6:
        var
         fmt_rest$5 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[4],
         prec$3 = fmt[3],
         pad$7 = fmt[2],
         iconv$1 = fmt[1],
-        ___ =
+        _ab_ =
            /*<<camlinternalFormat.ml:1054:10>>*/ type_padprec
-           (pad$7, prec$3, fmtty0),
-        pad$8 =  /*<<camlinternalFormat.ml:1054:37>>*/ ___[1],
-        _$_ = ___[3];
-       if(typeof _$_ !== "number" && 4 === _$_[0]){
+           (pad$7, prec$3, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        pad$8 =  /*<<camlinternalFormat.ml:1054:37>>*/ _ab_[1],
+        _ac_ = _ab_[3];
+       if(typeof _ac_ !== "number" && 4 === _ac_[0]){
         var
-         fmtty_rest$5 = _$_[1],
-         prec$4 = ___[2],
-         ___ =
+         fmtty_rest$5 = _ac_[1],
+         prec$4 = _ab_[2],
+         _ab_ =
             /*<<camlinternalFormat.ml:1056:41>>*/ type_format_gen
-            (fmt_rest$5, fmtty_rest$5),
-         fmtty$5 =  /*<<camlinternalFormat.ml:1056:76>>*/ ___[2],
-         fmt$6 = ___[1];
+            (fmt_rest$5, fmtty_rest$5);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$5 =  /*<<camlinternalFormat.ml:1056:76>>*/ _ab_[2],
+         fmt$6 = _ab_[1];
          /*<<camlinternalFormat.ml:1057:6>>*/ return [0,
                 [6, iconv$1, pad$8, prec$4, fmt$6],
                 fmtty$5];
        }
-        /*<<camlinternalFormat.ml:1058:37>>*/ caml_raise_exn(Type_mismatch);
+        /*<<camlinternalFormat.ml:1058:37>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace(Type_mismatch, 1));
       case 7:
        var
         fmt_rest$6 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[4],
         prec$5 = fmt[3],
         pad$9 = fmt[2],
         iconv$2 = fmt[1],
-        ___ =
+        _ab_ =
            /*<<camlinternalFormat.ml:1061:10>>*/ type_padprec
-           (pad$9, prec$5, fmtty0),
-        pad$10 =  /*<<camlinternalFormat.ml:1061:37>>*/ ___[1],
-        _$_ = ___[3];
-       if(typeof _$_ !== "number" && 5 === _$_[0]){
+           (pad$9, prec$5, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        pad$10 =  /*<<camlinternalFormat.ml:1061:37>>*/ _ab_[1],
+        _ac_ = _ab_[3];
+       if(typeof _ac_ !== "number" && 5 === _ac_[0]){
         var
-         fmtty_rest$6 = _$_[1],
-         prec$6 = ___[2],
-         ___ =
+         fmtty_rest$6 = _ac_[1],
+         prec$6 = _ab_[2],
+         _ab_ =
             /*<<camlinternalFormat.ml:1063:41>>*/ type_format_gen
-            (fmt_rest$6, fmtty_rest$6),
-         fmtty$6 =  /*<<camlinternalFormat.ml:1063:76>>*/ ___[2],
-         fmt$7 = ___[1];
+            (fmt_rest$6, fmtty_rest$6);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$6 =  /*<<camlinternalFormat.ml:1063:76>>*/ _ab_[2],
+         fmt$7 = _ab_[1];
          /*<<camlinternalFormat.ml:1064:6>>*/ return [0,
                 [7, iconv$2, pad$10, prec$6, fmt$7],
                 fmtty$6];
        }
-        /*<<camlinternalFormat.ml:1065:37>>*/ caml_raise_exn(Type_mismatch);
+        /*<<camlinternalFormat.ml:1065:37>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace(Type_mismatch, 1));
       case 8:
        var
         fmt_rest$7 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[4],
         prec$7 = fmt[3],
         pad$11 = fmt[2],
         fconv = fmt[1],
-        ___ =
+        _ab_ =
            /*<<camlinternalFormat.ml:1068:10>>*/ type_padprec
-           (pad$11, prec$7, fmtty0),
-        pad$12 =  /*<<camlinternalFormat.ml:1068:37>>*/ ___[1],
-        _$_ = ___[3];
-       if(typeof _$_ !== "number" && 6 === _$_[0]){
+           (pad$11, prec$7, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        pad$12 =  /*<<camlinternalFormat.ml:1068:37>>*/ _ab_[1],
+        _ac_ = _ab_[3];
+       if(typeof _ac_ !== "number" && 6 === _ac_[0]){
         var
-         fmtty_rest$7 = _$_[1],
-         prec$8 = ___[2],
-         ___ =
+         fmtty_rest$7 = _ac_[1],
+         prec$8 = _ab_[2],
+         _ab_ =
             /*<<camlinternalFormat.ml:1070:41>>*/ type_format_gen
-            (fmt_rest$7, fmtty_rest$7),
-         fmtty$7 =  /*<<camlinternalFormat.ml:1070:76>>*/ ___[2],
-         fmt$8 = ___[1];
+            (fmt_rest$7, fmtty_rest$7);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$7 =  /*<<camlinternalFormat.ml:1070:76>>*/ _ab_[2],
+         fmt$8 = _ab_[1];
          /*<<camlinternalFormat.ml:1071:6>>*/ return [0,
                 [8, fconv, pad$12, prec$8, fmt$8],
                 fmtty$7];
        }
-        /*<<camlinternalFormat.ml:1072:37>>*/ caml_raise_exn(Type_mismatch);
+        /*<<camlinternalFormat.ml:1072:37>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace(Type_mismatch, 1));
       case 9:
        var
         fmt_rest$8 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[2],
         pad$13 = fmt[1],
-        ___ =
-           /*<<camlinternalFormat.ml:1075:10>>*/ type_padding(pad$13, fmtty0),
-        pad$14 =  /*<<camlinternalFormat.ml:1075:32>>*/ ___[1],
-        ___ = ___[2];
-       if(typeof ___ !== "number" && 7 === ___[0]){
+        _ab_ =
+           /*<<camlinternalFormat.ml:1075:10>>*/ type_padding(pad$13, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        pad$14 =  /*<<camlinternalFormat.ml:1075:32>>*/ _ab_[1],
+        _ab_ = _ab_[2];
+       if(typeof _ab_ !== "number" && 7 === _ab_[0]){
         var
-         fmtty_rest$8 = ___[1],
-         ___ =
+         fmtty_rest$8 = _ab_[1],
+         _ab_ =
             /*<<camlinternalFormat.ml:1077:41>>*/ type_format_gen
-            (fmt_rest$8, fmtty_rest$8),
-         fmtty$8 =  /*<<camlinternalFormat.ml:1077:76>>*/ ___[2],
-         fmt$9 = ___[1];
+            (fmt_rest$8, fmtty_rest$8);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$8 =  /*<<camlinternalFormat.ml:1077:76>>*/ _ab_[2],
+         fmt$9 = _ab_[1];
          /*<<camlinternalFormat.ml:1078:6>>*/ return [0,
                 [9, pad$14, fmt$9],
                 fmtty$8];
        }
-        /*<<camlinternalFormat.ml:1079:34>>*/ caml_raise_exn(Type_mismatch);
+        /*<<camlinternalFormat.ml:1079:34>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace(Type_mismatch, 1));
       case 10:
        var
         fmt_rest$9 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[1],
-        ___ =
+        _ab_ =
            /*<<camlinternalFormat.ml:1082:39>>*/ type_format_gen
-           (fmt_rest$9, fmtty0),
-        fmtty$9 =  /*<<camlinternalFormat.ml:1082:74>>*/ ___[2],
-        fmt$10 = ___[1];
+           (fmt_rest$9, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        fmtty$9 =  /*<<camlinternalFormat.ml:1082:74>>*/ _ab_[2],
+        fmt$10 = _ab_[1];
         /*<<camlinternalFormat.ml:1083:4>>*/ return [0, [10, fmt$10], fmtty$9];
       case 11:
        var
         fmt_rest$10 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[2],
         str = fmt[1],
-        ___ =
+        _ab_ =
            /*<<camlinternalFormat.ml:1086:39>>*/ type_format_gen
-           (fmt_rest$10, fmtty0),
-        fmtty$10 =  /*<<camlinternalFormat.ml:1086:74>>*/ ___[2],
-        fmt$11 = ___[1];
+           (fmt_rest$10, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        fmtty$10 =  /*<<camlinternalFormat.ml:1086:74>>*/ _ab_[2],
+        fmt$11 = _ab_[1];
         /*<<camlinternalFormat.ml:1087:4>>*/ return [0,
                [11, str, fmt$11],
                fmtty$10];
@@ -17989,11 +18239,13 @@
        var
         fmt_rest$11 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[2],
         chr = fmt[1],
-        ___ =
+        _ab_ =
            /*<<camlinternalFormat.ml:1089:39>>*/ type_format_gen
-           (fmt_rest$11, fmtty0),
-        fmtty$11 =  /*<<camlinternalFormat.ml:1089:74>>*/ ___[2],
-        fmt$12 = ___[1];
+           (fmt_rest$11, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        fmtty$11 =  /*<<camlinternalFormat.ml:1089:74>>*/ _ab_[2],
+        fmt$12 = _ab_[1];
         /*<<camlinternalFormat.ml:1090:4>>*/ return [0,
                [12, chr, fmt$12],
                fmtty$11];
@@ -18008,12 +18260,14 @@
          pad_opt = fmt[1];
          /*<<camlinternalFormat.ml:1094:7>>*/ if
          (caml_notequal([0, sub_fmtty$0], [0, sub_fmtty]))
-          /*<<camlinternalFormat.ml:1094:56>>*/ caml_raise_exn(Type_mismatch);
-         /*<<camlinternalFormat.ml:1095:39>>*/ ___ =
+          /*<<camlinternalFormat.ml:1094:56>>*/ return caml_raise_sentinel
+                 (caml_maybe_attach_backtrace(Type_mismatch, 1));
+         /*<<camlinternalFormat.ml:1095:39>>*/ _ab_ =
          type_format_gen(fmt_rest$12, fmtty_rest$9);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
         var
-         fmtty$12 =  /*<<camlinternalFormat.ml:1095:74>>*/ ___[2],
-         fmt$13 = ___[1];
+         fmtty$12 =  /*<<camlinternalFormat.ml:1095:74>>*/ _ab_[2],
+         fmt$13 = _ab_[1];
          /*<<camlinternalFormat.ml:1096:4>>*/ return [0,
                 [13, pad_opt, sub_fmtty, fmt$13],
                 fmtty$12];
@@ -18028,7 +18282,7 @@
          fmt_rest$13 = fmt[3],
          sub_fmtty$1 = fmt[2],
          pad_opt$0 = fmt[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1099:52>>*/ [0,
             CamlinternalFormatBasics[2](sub_fmtty1)];
          /*<<camlinternalFormat.ml:1099:17>>*/ if
@@ -18037,16 +18291,18 @@
               /*<<camlinternalFormat.ml:1099:17>>*/ CamlinternalFormatBasics
                [2]
               (sub_fmtty$1)],
-            ___))
-          /*<<camlinternalFormat.ml:1100:6>>*/ caml_raise_exn(Type_mismatch);
-         /*<<camlinternalFormat.ml:1102:31>>*/ ___ =
+            _ab_))
+          /*<<camlinternalFormat.ml:1100:6>>*/ return caml_raise_sentinel
+                 (caml_maybe_attach_backtrace(Type_mismatch, 1));
+         /*<<camlinternalFormat.ml:1102:31>>*/ _ab_ =
           /*<<camlinternalFormat.ml:1102:6>>*/ type_format_gen
           (fmt_rest$13,
             /*<<camlinternalFormat.ml:1102:31>>*/ CamlinternalFormatBasics[2]
             (fmtty_rest$10));
+        if(_ab_ === caml_exn_sentinel) return _ab_;
         var
-         fmtty$13 =  /*<<camlinternalFormat.ml:1102:53>>*/ ___[2],
-         fmt$14 = ___[1];
+         fmtty$13 =  /*<<camlinternalFormat.ml:1102:53>>*/ _ab_[2],
+         fmt$14 = _ab_[1];
          /*<<camlinternalFormat.ml:1104:4>>*/ return [0,
                 [14, pad_opt$0, sub_fmtty1, fmt$14],
                 fmtty$13];
@@ -18058,11 +18314,13 @@
         var
          fmtty_rest$11 = fmtty0[1],
          fmt_rest$14 = fmt[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1107:39>>*/ type_format_gen
-            (fmt_rest$14, fmtty_rest$11),
-         fmtty$14 =  /*<<camlinternalFormat.ml:1107:74>>*/ ___[2],
-         fmt$15 = ___[1];
+            (fmt_rest$14, fmtty_rest$11);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$14 =  /*<<camlinternalFormat.ml:1107:74>>*/ _ab_[2],
+         fmt$15 = _ab_[1];
          /*<<camlinternalFormat.ml:1108:4>>*/ return [0,
                 [15, fmt$15],
                 fmtty$14];
@@ -18074,11 +18332,13 @@
         var
          fmtty_rest$12 = fmtty0[1],
          fmt_rest$15 = fmt[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1110:39>>*/ type_format_gen
-            (fmt_rest$15, fmtty_rest$12),
-         fmtty$15 =  /*<<camlinternalFormat.ml:1110:74>>*/ ___[2],
-         fmt$16 = ___[1];
+            (fmt_rest$15, fmtty_rest$12);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$15 =  /*<<camlinternalFormat.ml:1110:74>>*/ _ab_[2],
+         fmt$16 = _ab_[1];
          /*<<camlinternalFormat.ml:1111:4>>*/ return [0,
                 [16, fmt$16],
                 fmtty$15];
@@ -18088,11 +18348,13 @@
        var
         fmt_rest$16 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[2],
         formatting_lit = fmt[1],
-        ___ =
+        _ab_ =
            /*<<camlinternalFormat.ml:1115:39>>*/ type_format_gen
-           (fmt_rest$16, fmtty0),
-        fmtty$16 =  /*<<camlinternalFormat.ml:1115:74>>*/ ___[2],
-        fmt$17 = ___[1];
+           (fmt_rest$16, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        fmtty$16 =  /*<<camlinternalFormat.ml:1115:74>>*/ _ab_[2],
+        fmt$17 = _ab_[1];
         /*<<camlinternalFormat.ml:1116:4>>*/ return [0,
                [17, formatting_lit, fmt$17],
                fmtty$16];
@@ -18101,38 +18363,46 @@
         fmt_rest$17 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[2],
         formatting_gen = fmt[1];
         /*<<camlinternalFormat.ml:1142:34>>*/ if(! formatting_gen[0]){
-        ___ = formatting_gen[1];
+        _ab_ = formatting_gen[1];
         var
-         str$0 = ___[2],
-         fmt1 = ___[1],
-         ___ =
+         str$0 = _ab_[2],
+         fmt1 = _ab_[1],
+         _ab_ =
             /*<<camlinternalFormat.ml:1144:39>>*/ type_format_gen
-            (fmt1, fmtty0),
-         fmtty2 =  /*<<camlinternalFormat.ml:1144:66>>*/ ___[2],
-         fmt2 = ___[1],
-         ___ =
+            (fmt1, fmtty0);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty2 =  /*<<camlinternalFormat.ml:1144:66>>*/ _ab_[2],
+         fmt2 = _ab_[1],
+         _ab_ =
             /*<<camlinternalFormat.ml:1145:39>>*/ type_format_gen
-            (fmt_rest$17, fmtty2),
-         fmtty3 =  /*<<camlinternalFormat.ml:1145:66>>*/ ___[2],
-         fmt3 = ___[1];
+            (fmt_rest$17, fmtty2);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty3 =  /*<<camlinternalFormat.ml:1145:66>>*/ _ab_[2],
+         fmt3 = _ab_[1];
          /*<<camlinternalFormat.ml:1146:4>>*/ return [0,
                 [18, [0, [0, fmt2, str$0]], fmt3],
                 fmtty3];
        }
-        /*<<camlinternalFormat.ml:1142:34>>*/ ___ = formatting_gen[1];
+        /*<<camlinternalFormat.ml:1142:34>>*/ _ab_ = formatting_gen[1];
        var
-        str$1 = ___[2],
-        fmt1$0 = ___[1],
-        ___ =
+        str$1 = _ab_[2],
+        fmt1$0 = _ab_[1],
+        _ab_ =
            /*<<camlinternalFormat.ml:1148:39>>*/ type_format_gen
-           (fmt1$0, fmtty0),
-        fmtty2$0 =  /*<<camlinternalFormat.ml:1148:66>>*/ ___[2],
-        fmt2$0 = ___[1],
-        ___ =
+           (fmt1$0, fmtty0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        fmtty2$0 =  /*<<camlinternalFormat.ml:1148:66>>*/ _ab_[2],
+        fmt2$0 = _ab_[1],
+        _ab_ =
            /*<<camlinternalFormat.ml:1149:39>>*/ type_format_gen
-           (fmt_rest$17, fmtty2$0),
-        fmtty3$0 =  /*<<camlinternalFormat.ml:1149:66>>*/ ___[2],
-        fmt3$0 = ___[1];
+           (fmt_rest$17, fmtty2$0);
+       if(_ab_ === caml_exn_sentinel) return _ab_;
+       var
+        fmtty3$0 =  /*<<camlinternalFormat.ml:1149:66>>*/ _ab_[2],
+        fmt3$0 = _ab_[1];
         /*<<camlinternalFormat.ml:1150:4>>*/ return [0,
                [18, [1, [0, fmt2$0, str$1]], fmt3$0],
                fmtty3$0];
@@ -18142,11 +18412,13 @@
         var
          fmtty_rest$13 = fmtty0[1],
          fmt_rest$18 = fmt[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1122:39>>*/ type_format_gen
-            (fmt_rest$18, fmtty_rest$13),
-         fmtty$17 =  /*<<camlinternalFormat.ml:1122:74>>*/ ___[2],
-         fmt$18 = ___[1];
+            (fmt_rest$18, fmtty_rest$13);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$17 =  /*<<camlinternalFormat.ml:1122:74>>*/ _ab_[2],
+         fmt$18 = _ab_[1];
          /*<<camlinternalFormat.ml:1123:4>>*/ return [0,
                 [19, fmt$18],
                 fmtty$17];
@@ -18160,11 +18432,13 @@
          fmt_rest$19 = fmt[3],
          char_set = fmt[2],
          width_opt = fmt[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1125:39>>*/ type_format_gen
-            (fmt_rest$19, fmtty_rest$14),
-         fmtty$18 =  /*<<camlinternalFormat.ml:1125:74>>*/ ___[2],
-         fmt$19 = ___[1];
+            (fmt_rest$19, fmtty_rest$14);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$18 =  /*<<camlinternalFormat.ml:1125:74>>*/ _ab_[2],
+         fmt$19 = _ab_[1];
          /*<<camlinternalFormat.ml:1126:4>>*/ return [0,
                 [20, width_opt, char_set, fmt$19],
                 fmtty$18];
@@ -18177,11 +18451,13 @@
          fmtty_rest$15 = fmtty0[1],
          fmt_rest$20 = fmt[2],
          counter = fmt[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1128:39>>*/ type_format_gen
-            (fmt_rest$20, fmtty_rest$15),
-         fmtty$19 =  /*<<camlinternalFormat.ml:1128:74>>*/ ___[2],
-         fmt$20 = ___[1];
+            (fmt_rest$20, fmtty_rest$15);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$19 =  /*<<camlinternalFormat.ml:1128:74>>*/ _ab_[2],
+         fmt$20 = _ab_[1];
          /*<<camlinternalFormat.ml:1129:4>>*/ return [0,
                 [21, counter, fmt$20],
                 fmtty$19];
@@ -18199,13 +18475,12 @@
            var
             sub_fmtty$3 =  /*<<camlinternalFormat.ml:1158:21>>*/ ign[2],
             pad_opt$2 = ign[1],
-            ___ =
+            _ab_ =
                /*<<camlinternalFormat.ml:1176:6>>*/ type_ignored_format_substituti
-               (sub_fmtty$3, rest, fmtty0),
-            _$_ =  /*<<camlinternalFormat.ml:1176:58>>*/ ___[2],
-            fmtty$21 = _$_[2],
-            fmt$22 = _$_[1],
-            sub_fmtty$4 = ___[1];
+               (sub_fmtty$3, rest, fmtty0);
+           if(_ab_ === caml_exn_sentinel) return _ab_;
+            /*<<camlinternalFormat.ml:1176:58>>*/ _ac_ = _ab_[2];
+           var fmtty$21 = _ac_[2], fmt$22 = _ac_[1], sub_fmtty$4 = _ab_[1];
             /*<<camlinternalFormat.ml:1177:4>>*/ return [0,
                    [23, [9, pad_opt$2, sub_fmtty$4], fmt$22],
                    fmtty$21];
@@ -18219,23 +18494,29 @@
         (typeof fmtty0 !== "number" && 14 === fmtty0[0]){
         var
          fmtty_rest$16 = fmtty0[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1183:41>>*/ type_format_gen
-            (rest, fmtty_rest$16),
-         fmtty$20 =  /*<<camlinternalFormat.ml:1183:71>>*/ ___[2],
-         fmt$21 = ___[1];
+            (rest, fmtty_rest$16);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmtty$20 =  /*<<camlinternalFormat.ml:1183:71>>*/ _ab_[2],
+         fmt$21 = _ab_[1];
          /*<<camlinternalFormat.ml:1184:6>>*/ return [0,
                 [23, 2, fmt$21],
                 fmtty$20];
        }
-        /*<<camlinternalFormat.ml:1185:11>>*/ caml_raise_exn(Type_mismatch);
+        /*<<camlinternalFormat.ml:1185:11>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace(Type_mismatch, 1));
     }
-     /*<<camlinternalFormat.ml:1135:9>>*/ caml_raise_exn(Type_mismatch);
+     /*<<camlinternalFormat.ml:1135:9>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace(Type_mismatch, 1));
     /*<<camlinternalFormat.ml:1135:28>>*/ }
    function type_ignored_param_one(ign, fmt, fmtty){
     var
      match =
-        /*<<camlinternalFormat.ml:1194:37>>*/ type_format_gen(fmt, fmtty),
+        /*<<camlinternalFormat.ml:1194:37>>*/ type_format_gen(fmt, fmtty);
+    if(match === caml_exn_sentinel) return match;
+    var
      fmtty$0 =  /*<<camlinternalFormat.ml:1194:62>>*/ match[2],
      fmt$0 = match[1];
      /*<<camlinternalFormat.ml:1195:2>>*/ return [0,
@@ -18243,21 +18524,25 @@
             fmtty$0];
     /*<<camlinternalFormat.ml:1195:51>>*/ }
    function type_ignored_format_substituti(sub_fmtty, fmt, fmtty){
-     /*<<camlinternalFormat.ml:1202:27>>*/ if(typeof sub_fmtty === "number")
-      /*<<camlinternalFormat.ml:1276:33>>*/ return [0,
-             0,
-             type_format_gen(fmt, fmtty)] /*<<camlinternalFormat.ml:1276:58>>*/ ;
+     /*<<camlinternalFormat.ml:1202:27>>*/ if(typeof sub_fmtty === "number"){
+     var
+      _ab_ =
+         /*<<camlinternalFormat.ml:1276:33>>*/ type_format_gen(fmt, fmtty);
+     return _ab_ === caml_exn_sentinel ? _ab_ : [0, 0, _ab_] /*<<camlinternalFormat.ml:1276:58>>*/ ;
+    }
      /*<<camlinternalFormat.ml:1202:27>>*/ switch(sub_fmtty[0]){
       case 0:
        if(typeof fmtty !== "number" && ! fmtty[0]){
         var
          fmtty_rest = fmtty[1],
          sub_fmtty_rest = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1205:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest, fmt, fmtty_rest),
-         fmt$0 =  /*<<camlinternalFormat.ml:1205:68>>*/ ___[2],
-         sub_fmtty_rest$0 = ___[1];
+            (sub_fmtty_rest, fmt, fmtty_rest);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$0 =  /*<<camlinternalFormat.ml:1205:68>>*/ _ab_[2],
+         sub_fmtty_rest$0 = _ab_[1];
          /*<<camlinternalFormat.ml:1206:4>>*/ return [0,
                 [0, sub_fmtty_rest$0],
                 fmt$0];
@@ -18269,11 +18554,13 @@
         var
          fmtty_rest$0 = fmtty[1],
          sub_fmtty_rest$1 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1209:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$1, fmt, fmtty_rest$0),
-         fmt$1 =  /*<<camlinternalFormat.ml:1209:68>>*/ ___[2],
-         sub_fmtty_rest$2 = ___[1];
+            (sub_fmtty_rest$1, fmt, fmtty_rest$0);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$1 =  /*<<camlinternalFormat.ml:1209:68>>*/ _ab_[2],
+         sub_fmtty_rest$2 = _ab_[1];
          /*<<camlinternalFormat.ml:1210:4>>*/ return [0,
                 [1, sub_fmtty_rest$2],
                 fmt$1];
@@ -18285,11 +18572,13 @@
         var
          fmtty_rest$1 = fmtty[1],
          sub_fmtty_rest$3 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1213:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$3, fmt, fmtty_rest$1),
-         fmt$2 =  /*<<camlinternalFormat.ml:1213:68>>*/ ___[2],
-         sub_fmtty_rest$4 = ___[1];
+            (sub_fmtty_rest$3, fmt, fmtty_rest$1);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$2 =  /*<<camlinternalFormat.ml:1213:68>>*/ _ab_[2],
+         sub_fmtty_rest$4 = _ab_[1];
          /*<<camlinternalFormat.ml:1214:4>>*/ return [0,
                 [2, sub_fmtty_rest$4],
                 fmt$2];
@@ -18301,11 +18590,13 @@
         var
          fmtty_rest$2 = fmtty[1],
          sub_fmtty_rest$5 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1217:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$5, fmt, fmtty_rest$2),
-         fmt$3 =  /*<<camlinternalFormat.ml:1217:68>>*/ ___[2],
-         sub_fmtty_rest$6 = ___[1];
+            (sub_fmtty_rest$5, fmt, fmtty_rest$2);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$3 =  /*<<camlinternalFormat.ml:1217:68>>*/ _ab_[2],
+         sub_fmtty_rest$6 = _ab_[1];
          /*<<camlinternalFormat.ml:1218:4>>*/ return [0,
                 [3, sub_fmtty_rest$6],
                 fmt$3];
@@ -18317,11 +18608,13 @@
         var
          fmtty_rest$3 = fmtty[1],
          sub_fmtty_rest$7 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1221:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$7, fmt, fmtty_rest$3),
-         fmt$4 =  /*<<camlinternalFormat.ml:1221:68>>*/ ___[2],
-         sub_fmtty_rest$8 = ___[1];
+            (sub_fmtty_rest$7, fmt, fmtty_rest$3);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$4 =  /*<<camlinternalFormat.ml:1221:68>>*/ _ab_[2],
+         sub_fmtty_rest$8 = _ab_[1];
          /*<<camlinternalFormat.ml:1222:4>>*/ return [0,
                 [4, sub_fmtty_rest$8],
                 fmt$4];
@@ -18333,11 +18626,13 @@
         var
          fmtty_rest$4 = fmtty[1],
          sub_fmtty_rest$9 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1225:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$9, fmt, fmtty_rest$4),
-         fmt$5 =  /*<<camlinternalFormat.ml:1225:68>>*/ ___[2],
-         sub_fmtty_rest$10 = ___[1];
+            (sub_fmtty_rest$9, fmt, fmtty_rest$4);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$5 =  /*<<camlinternalFormat.ml:1225:68>>*/ _ab_[2],
+         sub_fmtty_rest$10 = _ab_[1];
          /*<<camlinternalFormat.ml:1226:4>>*/ return [0,
                 [5, sub_fmtty_rest$10],
                 fmt$5];
@@ -18349,11 +18644,13 @@
         var
          fmtty_rest$5 = fmtty[1],
          sub_fmtty_rest$11 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1229:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$11, fmt, fmtty_rest$5),
-         fmt$6 =  /*<<camlinternalFormat.ml:1229:68>>*/ ___[2],
-         sub_fmtty_rest$12 = ___[1];
+            (sub_fmtty_rest$11, fmt, fmtty_rest$5);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$6 =  /*<<camlinternalFormat.ml:1229:68>>*/ _ab_[2],
+         sub_fmtty_rest$12 = _ab_[1];
          /*<<camlinternalFormat.ml:1230:4>>*/ return [0,
                 [6, sub_fmtty_rest$12],
                 fmt$6];
@@ -18365,11 +18662,13 @@
         var
          fmtty_rest$6 = fmtty[1],
          sub_fmtty_rest$13 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1233:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$13, fmt, fmtty_rest$6),
-         fmt$7 =  /*<<camlinternalFormat.ml:1233:68>>*/ ___[2],
-         sub_fmtty_rest$14 = ___[1];
+            (sub_fmtty_rest$13, fmt, fmtty_rest$6);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$7 =  /*<<camlinternalFormat.ml:1233:68>>*/ _ab_[2],
+         sub_fmtty_rest$14 = _ab_[1];
          /*<<camlinternalFormat.ml:1234:4>>*/ return [0,
                 [7, sub_fmtty_rest$14],
                 fmt$7];
@@ -18385,12 +18684,14 @@
          sub2_fmtty$0 = sub_fmtty[1];
          /*<<camlinternalFormat.ml:1254:7>>*/ if
          (caml_notequal([0, sub2_fmtty$0], [0, sub2_fmtty]))
-          /*<<camlinternalFormat.ml:1254:58>>*/ caml_raise_exn(Type_mismatch);
-         /*<<camlinternalFormat.ml:1256:6>>*/ ___ =
+          /*<<camlinternalFormat.ml:1254:58>>*/ return caml_raise_sentinel
+                 (caml_maybe_attach_backtrace(Type_mismatch, 1));
+         /*<<camlinternalFormat.ml:1256:6>>*/ _ab_ =
          type_ignored_format_substituti(sub_fmtty_rest$15, fmt, fmtty_rest$7);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
         var
-         fmt$8 =  /*<<camlinternalFormat.ml:1256:68>>*/ ___[2],
-         sub_fmtty_rest$16 = ___[1];
+         fmt$8 =  /*<<camlinternalFormat.ml:1256:68>>*/ _ab_[2],
+         sub_fmtty_rest$16 = _ab_[1];
          /*<<camlinternalFormat.ml:1257:4>>*/ return [0,
                 [8, sub2_fmtty, sub_fmtty_rest$16],
                 fmt$8];
@@ -18406,7 +18707,7 @@
          sub_fmtty_rest$17 = sub_fmtty[3],
          sub2_fmtty$2 = sub_fmtty[2],
          sub1_fmtty$0 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1261:53>>*/ [0,
             CamlinternalFormatBasics[2](sub1_fmtty)];
          /*<<camlinternalFormat.ml:1261:17>>*/ if
@@ -18415,9 +18716,10 @@
               /*<<camlinternalFormat.ml:1261:17>>*/ CamlinternalFormatBasics
                [2]
               (sub1_fmtty$0)],
-            ___))
-          /*<<camlinternalFormat.ml:1262:9>>*/ caml_raise_exn(Type_mismatch);
-         /*<<camlinternalFormat.ml:1263:53>>*/ ___ =
+            _ab_))
+          /*<<camlinternalFormat.ml:1262:9>>*/ return caml_raise_sentinel
+                 (caml_maybe_attach_backtrace(Type_mismatch, 1));
+         /*<<camlinternalFormat.ml:1263:53>>*/ _ab_ =
          [0, CamlinternalFormatBasics[2](sub2_fmtty$1)];
          /*<<camlinternalFormat.ml:1263:17>>*/ if
          ( /*<<camlinternalFormat.ml:1263:7>>*/ caml_notequal
@@ -18425,28 +18727,31 @@
               /*<<camlinternalFormat.ml:1263:17>>*/ CamlinternalFormatBasics
                [2]
               (sub2_fmtty$2)],
-            ___))
-          /*<<camlinternalFormat.ml:1264:9>>*/ caml_raise_exn(Type_mismatch);
+            _ab_))
+          /*<<camlinternalFormat.ml:1264:9>>*/ return caml_raise_sentinel
+                 (caml_maybe_attach_backtrace(Type_mismatch, 1));
         var
          sub_fmtty$0 =
-            /*<<camlinternalFormat.ml:1265:27>>*/  /*<<camlinternalFormat.ml:1265:21>>*/ trans
+            /*<<camlinternalFormat.ml:1265:27>>*/  /*<<camlinternalFormat.ml:1265:21>>*/ trans$0
             ( /*<<camlinternalFormat.ml:1265:27>>*/ symm(sub1_fmtty),
-             sub2_fmtty$1),
-         ___ =
-            /*<<camlinternalFormat.ml:1266:23>>*/ fmtty_rel_det(sub_fmtty$0),
-         f4 =  /*<<camlinternalFormat.ml:1266:47>>*/ ___[4],
-         f2 = ___[2];
+             sub2_fmtty$1);
+        if(sub_fmtty$0 === caml_exn_sentinel) return sub_fmtty$0;
+         /*<<camlinternalFormat.ml:1266:23>>*/ _ab_ =
+         fmtty_rel_det(sub_fmtty$0);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var f4 =  /*<<camlinternalFormat.ml:1266:47>>*/ _ab_[4], f2 = _ab_[2];
          /*<<camlinternalFormat.ml:1267:15>>*/ f2(0);
          /*<<camlinternalFormat.ml:1268:15>>*/ f4(0);
-         /*<<camlinternalFormat.ml:1270:39>>*/ ___ =
+         /*<<camlinternalFormat.ml:1270:39>>*/ _ab_ =
           /*<<camlinternalFormat.ml:1270:6>>*/ type_ignored_format_substituti
           ( /*<<camlinternalFormat.ml:1270:39>>*/ CamlinternalFormatBasics[2]
             (sub_fmtty_rest$17),
            fmt,
            fmtty_rest$8);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
         var
-         fmt$9 =  /*<<camlinternalFormat.ml:1270:80>>*/ ___[2],
-         sub_fmtty_rest$18 = ___[1];
+         fmt$9 =  /*<<camlinternalFormat.ml:1270:80>>*/ _ab_[2],
+         sub_fmtty_rest$18 = _ab_[1];
          /*<<camlinternalFormat.ml:1273:36>>*/ return [0,
                 [9, sub1_fmtty, sub2_fmtty$1, symm(sub_fmtty_rest$18)],
                 fmt$9] /*<<camlinternalFormat.ml:1273:56>>*/ ;
@@ -18458,11 +18763,13 @@
         var
          fmtty_rest$9 = fmtty[1],
          sub_fmtty_rest$19 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1237:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$19, fmt, fmtty_rest$9),
-         fmt$10 =  /*<<camlinternalFormat.ml:1237:68>>*/ ___[2],
-         sub_fmtty_rest$20 = ___[1];
+            (sub_fmtty_rest$19, fmt, fmtty_rest$9);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$10 =  /*<<camlinternalFormat.ml:1237:68>>*/ _ab_[2],
+         sub_fmtty_rest$20 = _ab_[1];
          /*<<camlinternalFormat.ml:1238:4>>*/ return [0,
                 [10, sub_fmtty_rest$20],
                 fmt$10];
@@ -18474,11 +18781,13 @@
         var
          fmtty_rest$10 = fmtty[1],
          sub_fmtty_rest$21 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1241:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$21, fmt, fmtty_rest$10),
-         fmt$11 =  /*<<camlinternalFormat.ml:1241:68>>*/ ___[2],
-         sub_fmtty_rest$22 = ___[1];
+            (sub_fmtty_rest$21, fmt, fmtty_rest$10);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$11 =  /*<<camlinternalFormat.ml:1241:68>>*/ _ab_[2],
+         sub_fmtty_rest$22 = _ab_[1];
          /*<<camlinternalFormat.ml:1242:4>>*/ return [0,
                 [11, sub_fmtty_rest$22],
                 fmt$11];
@@ -18490,11 +18799,13 @@
         var
          fmtty_rest$11 = fmtty[1],
          sub_fmtty_rest$23 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1245:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$23, fmt, fmtty_rest$11),
-         fmt$12 =  /*<<camlinternalFormat.ml:1245:68>>*/ ___[2],
-         sub_fmtty_rest$24 = ___[1];
+            (sub_fmtty_rest$23, fmt, fmtty_rest$11);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$12 =  /*<<camlinternalFormat.ml:1245:68>>*/ _ab_[2],
+         sub_fmtty_rest$24 = _ab_[1];
          /*<<camlinternalFormat.ml:1246:4>>*/ return [0,
                 [13, sub_fmtty_rest$24],
                 fmt$12];
@@ -18506,26 +18817,29 @@
         var
          fmtty_rest$12 = fmtty[1],
          sub_fmtty_rest$25 = sub_fmtty[1],
-         ___ =
+         _ab_ =
             /*<<camlinternalFormat.ml:1249:6>>*/ type_ignored_format_substituti
-            (sub_fmtty_rest$25, fmt, fmtty_rest$12),
-         fmt$13 =  /*<<camlinternalFormat.ml:1249:68>>*/ ___[2],
-         sub_fmtty_rest$26 = ___[1];
+            (sub_fmtty_rest$25, fmt, fmtty_rest$12);
+        if(_ab_ === caml_exn_sentinel) return _ab_;
+        var
+         fmt$13 =  /*<<camlinternalFormat.ml:1249:68>>*/ _ab_[2],
+         sub_fmtty_rest$26 = _ab_[1];
          /*<<camlinternalFormat.ml:1250:4>>*/ return [0,
                 [14, sub_fmtty_rest$26],
                 fmt$13];
        }
        break;
     }
-     /*<<camlinternalFormat.ml:1277:9>>*/ caml_raise_exn(Type_mismatch);
+     /*<<camlinternalFormat.ml:1277:9>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace(Type_mismatch, 1));
     /*<<camlinternalFormat.ml:1277:28>>*/ }
    function recast(fmt, fmtty){
-    var ___ =  /*<<camlinternalFormat.ml:1312:29>>*/ symm(fmtty);
+    var _ab_ =  /*<<camlinternalFormat.ml:1312:29>>*/ symm(fmtty);
      /*<<camlinternalFormat.ml:1312:18>>*/ return  /*<<camlinternalFormat.ml:1312:42>>*/ type_format
             (fmt,
               /*<<camlinternalFormat.ml:1312:18>>*/ CamlinternalFormatBasics
                [2]
-              (___)) /*<<camlinternalFormat.ml:1312:42>>*/ ;
+              (_ab_)) /*<<camlinternalFormat.ml:1312:42>>*/ ;
    }
    function fix_padding(padty, width, str){
     var
@@ -18535,9 +18849,9 @@
      /*<<camlinternalFormat.ml:1332:2>>*/ if(width$0 <= len)
       /*<<camlinternalFormat.ml:1332:23>>*/ return str;
     var
-     ___ =  /*<<camlinternalFormat.ml:1333:4>>*/ 2 === padty$0 ? 48 : 32,
+     _ab_ =  /*<<camlinternalFormat.ml:1333:4>>*/ 2 === padty$0 ? 48 : 32,
      res =
-        /*<<camlinternalFormat.ml:1333:14>>*/ Stdlib_Bytes[1](width$0, ___);
+        /*<<camlinternalFormat.ml:1333:14>>*/ Stdlib_Bytes[1](width$0, _ab_);
      /*<<camlinternalFormat.ml:1334:4>>*/ switch(padty$0){
       case 0:
         /*<<camlinternalFormat.ml:1335:15>>*/ Stdlib_String[7]
@@ -18691,20 +19005,23 @@
      /*<<camlinternalFormat.ml:1425:2>>*/ if(13 > iconv)
       /*<<camlinternalFormat.ml:1447:9>>*/ return s;
     var
-     _Z_ =
+     _aa_ =
         /*<<camlinternalFormat.ml:1429:6>>*/ caml_ml_string_length(s) - 1 | 0,
-     ___ =  /*<<camlinternalFormat.ml:1427:4>>*/ 0;
-     /*<<camlinternalFormat.ml:1429:6>>*/ if(_Z_ < 0)
-     var n$2 = ___;
+     _ab_ =  /*<<camlinternalFormat.ml:1427:4>>*/ 0;
+     /*<<camlinternalFormat.ml:1429:6>>*/ if(_aa_ < 0)
+     var n$2 = _ab_;
     else{
-     var n = ___, i$0 = 0;
+     var n = _ab_, i$0 = 0;
      for(;;){
        /*<<camlinternalFormat.ml:1430:8>>*/ if
        (9 < caml_string_unsafe_get(s, i$0) - 48 >>> 0)
        var n$1 = n;
       else
        var n$0 =  /*<<camlinternalFormat.ml:1431:22>>*/ n + 1 | 0, n$1 = n$0;
-       /*<<camlinternalFormat.ml:1430:8>>*/ if(_Z_ === i$0){n$2 = n$1; break;}
+       /*<<camlinternalFormat.ml:1430:8>>*/ if(_aa_ === i$0){
+       n$2 = n$1;
+       break;
+      }
       n = n$1;
       i$0 = i$0 + 1 | 0;
      }
@@ -18721,9 +19038,9 @@
       /*<<camlinternalFormat.ml:1438:36>>*/ pos[1]++;
      /*<<camlinternalFormat.ml:1438:46>>*/ }
     var
-     _Z_ =
+     _aa_ =
         /*<<camlinternalFormat.ml:1440:4>>*/ caml_ml_string_length(s) - 1 | 0;
-    if(_Z_ >= 0){
+    if(_aa_ >= 0){
      var left = ((n$2 - 1 | 0) % 3 | 0) + 1 | 0, i = 0;
      for(;;){
       var
@@ -18742,7 +19059,7 @@
         /*<<camlinternalFormat.ml:1443:61>>*/ put(c);
         /*<<camlinternalFormat.ml:1443:66>>*/ left$2 = left$1;
       }
-       /*<<camlinternalFormat.ml:1441:6>>*/ if(_Z_ === i) break;
+       /*<<camlinternalFormat.ml:1441:6>>*/ if(_aa_ === i) break;
       left = left$2;
       i = i + 1 | 0;
      }
@@ -18753,139 +19070,139 @@
    function convert_int(iconv, n){
      /*<<camlinternalFormat.ml:1380:22>>*/ switch(iconv){
       case 1:
-       var _Z_ = "%+d"; break;
+       var _aa_ = "%+d"; break;
       case 2:
-       _Z_ = "% d"; break;
+       _aa_ = "% d"; break;
       case 4:
-       _Z_ = "%+i"; break;
+       _aa_ = "%+i"; break;
       case 5:
-       _Z_ = "% i"; break;
+       _aa_ = "% i"; break;
       case 6:
-       _Z_ = "%x"; break;
+       _aa_ = "%x"; break;
       case 7:
-       _Z_ = "%#x"; break;
+       _aa_ = "%#x"; break;
       case 8:
-       _Z_ = "%X"; break;
+       _aa_ = "%X"; break;
       case 9:
-       _Z_ = "%#X"; break;
+       _aa_ = "%#X"; break;
       case 10:
-       _Z_ = "%o"; break;
+       _aa_ = "%o"; break;
       case 11:
-       _Z_ = "%#o"; break;
+       _aa_ = "%#o"; break;
       case 3:
       case 14:
-       _Z_ = cst_i; break;
+       _aa_ = cst_i; break;
       case 0:
       case 13:
-       _Z_ = "%d"; break;
-      default: _Z_ = cst_u;
+       _aa_ = "%d"; break;
+      default: _aa_ = cst_u;
     }
      /*<<camlinternalFormat.ml:1451:26>>*/ return  /*<<camlinternalFormat.ml:1451:64>>*/ transform_int_alt
             (iconv,
-              /*<<camlinternalFormat.ml:1451:26>>*/ caml_format_int(_Z_, n)) /*<<camlinternalFormat.ml:1451:64>>*/ ;
+              /*<<camlinternalFormat.ml:1451:26>>*/ caml_format_int(_aa_, n)) /*<<camlinternalFormat.ml:1451:64>>*/ ;
    }
    function convert_int32(iconv, n){
      /*<<camlinternalFormat.ml:1396:23>>*/ switch(iconv){
       case 1:
-       var _Z_ = "%+ld"; break;
+       var _aa_ = "%+ld"; break;
       case 2:
-       _Z_ = "% ld"; break;
+       _aa_ = "% ld"; break;
       case 4:
-       _Z_ = "%+li"; break;
+       _aa_ = "%+li"; break;
       case 5:
-       _Z_ = "% li"; break;
+       _aa_ = "% li"; break;
       case 6:
-       _Z_ = "%lx"; break;
+       _aa_ = "%lx"; break;
       case 7:
-       _Z_ = "%#lx"; break;
+       _aa_ = "%#lx"; break;
       case 8:
-       _Z_ = "%lX"; break;
+       _aa_ = "%lX"; break;
       case 9:
-       _Z_ = "%#lX"; break;
+       _aa_ = "%#lX"; break;
       case 10:
-       _Z_ = "%lo"; break;
+       _aa_ = "%lo"; break;
       case 11:
-       _Z_ = "%#lo"; break;
+       _aa_ = "%#lo"; break;
       case 3:
       case 14:
-       _Z_ = cst_li; break;
+       _aa_ = cst_li; break;
       case 0:
       case 13:
-       _Z_ = "%ld"; break;
-      default: _Z_ = "%lu";
+       _aa_ = "%ld"; break;
+      default: _aa_ = "%lu";
     }
      /*<<camlinternalFormat.ml:1453:26>>*/ return  /*<<camlinternalFormat.ml:1453:67>>*/ transform_int_alt
             (iconv,
-              /*<<camlinternalFormat.ml:1453:26>>*/ caml_format_int(_Z_, n)) /*<<camlinternalFormat.ml:1453:67>>*/ ;
+              /*<<camlinternalFormat.ml:1453:26>>*/ caml_format_int(_aa_, n)) /*<<camlinternalFormat.ml:1453:67>>*/ ;
    }
    function convert_nativeint(iconv, n){
      /*<<camlinternalFormat.ml:1404:23>>*/ switch(iconv){
       case 1:
-       var _Z_ = "%+nd"; break;
+       var _aa_ = "%+nd"; break;
       case 2:
-       _Z_ = "% nd"; break;
+       _aa_ = "% nd"; break;
       case 4:
-       _Z_ = "%+ni"; break;
+       _aa_ = "%+ni"; break;
       case 5:
-       _Z_ = "% ni"; break;
+       _aa_ = "% ni"; break;
       case 6:
-       _Z_ = "%nx"; break;
+       _aa_ = "%nx"; break;
       case 7:
-       _Z_ = "%#nx"; break;
+       _aa_ = "%#nx"; break;
       case 8:
-       _Z_ = "%nX"; break;
+       _aa_ = "%nX"; break;
       case 9:
-       _Z_ = "%#nX"; break;
+       _aa_ = "%#nX"; break;
       case 10:
-       _Z_ = "%no"; break;
+       _aa_ = "%no"; break;
       case 11:
-       _Z_ = "%#no"; break;
+       _aa_ = "%#no"; break;
       case 3:
       case 14:
-       _Z_ = cst_ni; break;
+       _aa_ = cst_ni; break;
       case 0:
       case 13:
-       _Z_ = "%nd"; break;
-      default: _Z_ = "%nu";
+       _aa_ = "%nd"; break;
+      default: _aa_ = "%nu";
     }
      /*<<camlinternalFormat.ml:1455:26>>*/ return  /*<<camlinternalFormat.ml:1455:71>>*/ transform_int_alt
             (iconv,
-              /*<<camlinternalFormat.ml:1455:26>>*/ caml_format_int(_Z_, n)) /*<<camlinternalFormat.ml:1455:71>>*/ ;
+              /*<<camlinternalFormat.ml:1455:26>>*/ caml_format_int(_aa_, n)) /*<<camlinternalFormat.ml:1455:71>>*/ ;
    }
    function convert_int64(iconv, n){
      /*<<camlinternalFormat.ml:1388:23>>*/ switch(iconv){
       case 1:
-       var _Z_ = "%+Ld"; break;
+       var _aa_ = "%+Ld"; break;
       case 2:
-       _Z_ = "% Ld"; break;
+       _aa_ = "% Ld"; break;
       case 4:
-       _Z_ = "%+Li"; break;
+       _aa_ = "%+Li"; break;
       case 5:
-       _Z_ = "% Li"; break;
+       _aa_ = "% Li"; break;
       case 6:
-       _Z_ = "%Lx"; break;
+       _aa_ = "%Lx"; break;
       case 7:
-       _Z_ = "%#Lx"; break;
+       _aa_ = "%#Lx"; break;
       case 8:
-       _Z_ = "%LX"; break;
+       _aa_ = "%LX"; break;
       case 9:
-       _Z_ = "%#LX"; break;
+       _aa_ = "%#LX"; break;
       case 10:
-       _Z_ = "%Lo"; break;
+       _aa_ = "%Lo"; break;
       case 11:
-       _Z_ = "%#Lo"; break;
+       _aa_ = "%#Lo"; break;
       case 3:
       case 14:
-       _Z_ = cst_Li; break;
+       _aa_ = cst_Li; break;
       case 0:
       case 13:
-       _Z_ = "%Ld"; break;
-      default: _Z_ = "%Lu";
+       _aa_ = "%Ld"; break;
+      default: _aa_ = "%Lu";
     }
      /*<<camlinternalFormat.ml:1457:26>>*/ return  /*<<camlinternalFormat.ml:1457:67>>*/ transform_int_alt
             (iconv,
               /*<<camlinternalFormat.ml:1457:26>>*/ runtime.caml_int64_format
-              (_Z_, n)) /*<<camlinternalFormat.ml:1457:67>>*/ ;
+              (_aa_, n)) /*<<camlinternalFormat.ml:1457:67>>*/ ;
    }
    function convert_float(fconv, prec, x){
     function hex(param){
@@ -18922,36 +19239,36 @@
         {
           /*<<camlinternalFormat.ml:1472:6>>*/ if(i !== len){
           var
-           _Z_ =
+           _aa_ =
               /*<<camlinternalFormat.ml:1473:14>>*/ caml_string_get(str, i)
              - 46
              | 0;
           b:
           {
-            /*<<camlinternalFormat.ml:1473:21>>*/ if(23 < _Z_ >>> 0){
-            if(55 !== _Z_) break b;
+            /*<<camlinternalFormat.ml:1473:21>>*/ if(23 < _aa_ >>> 0){
+            if(55 !== _aa_) break b;
            }
-           else if(21 >= _Z_ - 1 >>> 0) break b;
-            /*<<camlinternalFormat.ml:1474:29>>*/ _Z_ = 1;
+           else if(21 >= _aa_ - 1 >>> 0) break b;
+            /*<<camlinternalFormat.ml:1474:29>>*/ _aa_ = 1;
            break a;
           }
           var i$0 =  /*<<camlinternalFormat.ml:1475:15>>*/ i + 1 | 0;
           i = i$0;
           continue;
          }
-          /*<<camlinternalFormat.ml:1472:22>>*/ _Z_ = 0;
+          /*<<camlinternalFormat.ml:1472:22>>*/ _aa_ = 0;
         }
-         /*<<camlinternalFormat.ml:1476:17>>*/ _Z_ =
-         _Z_
+         /*<<camlinternalFormat.ml:1476:17>>*/ _aa_ =
+         _aa_
           ? str
           :  /*<<camlinternalFormat.ml:1476:32>>*/ Stdlib[28](str, ".");
-         /*<<camlinternalFormat.ml:1487:44>>*/ return caml_special_val(_Z_) /*<<camlinternalFormat.ml:1489:47>>*/ ;
+         /*<<camlinternalFormat.ml:1487:44>>*/ return caml_special_val(_aa_) /*<<camlinternalFormat.ml:1489:47>>*/ ;
        }
       case 6:
         /*<<camlinternalFormat.ml:1482:15>>*/ return hex(0) /*<<camlinternalFormat.ml:1489:47>>*/ ;
       case 7:
-        /*<<camlinternalFormat.ml:1483:38>>*/ _Z_ = hex(0);
-        /*<<camlinternalFormat.ml:1483:46>>*/ return Stdlib_String[49](_Z_) /*<<camlinternalFormat.ml:1489:47>>*/ ;
+        /*<<camlinternalFormat.ml:1483:38>>*/ _aa_ = hex(0);
+        /*<<camlinternalFormat.ml:1483:46>>*/ return Stdlib_String[49](_aa_) /*<<camlinternalFormat.ml:1489:47>>*/ ;
       case 8:
         /*<<camlinternalFormat.ml:1484:33>>*/ return  /*<<camlinternalFormat.ml:1484:41>>*/ caml_special_val
                ( /*<<camlinternalFormat.ml:1484:33>>*/ hex(0)) /*<<camlinternalFormat.ml:1489:47>>*/ ;
@@ -18968,11 +19285,11 @@
      /*<<camlinternalFormat.ml:1502:24>>*/ return buffer_contents(buf) /*<<camlinternalFormat.ml:1503:21>>*/ ;
    }
    var _w_ =  /*<<?>>*/ [0, _a_, 1558, 4];
-   function make_printf$0(counter, k$2, acc$4, fmt$2){
-    var _Z_ = 0;
+   function make_printf$1(counter, k$2, acc$4, fmt$2){
+    var _aa_ = 0;
     a:
      /*<<camlinternalFormat.ml:1518:17>>*/ for(;;)
-     switch(_Z_){
+     switch(_aa_){
        case 0:
         var k = k$2, acc = acc$4, fmt = fmt$2;
         b:
@@ -18981,11 +19298,11 @@
            /*<<camlinternalFormat.ml:1605:4>>*/ return caml_call1(k, acc) /*<<camlinternalFormat.ml:1605:9>>*/ ;
           /*<<camlinternalFormat.ml:1518:17>>*/ switch(fmt[0]){
            case 0:
-            _Z_ = 1; continue a;
+            _aa_ = 1; continue a;
            case 1:
-            _Z_ = 2; continue a;
+            _aa_ = 2; continue a;
            case 2:
-            _Z_ = 3; continue a;
+            _aa_ = 3; continue a;
            case 3:
             var rest$2 = fmt[2], pad$0 = fmt[1];
              /*<<camlinternalFormat.ml:1530:4>>*/ return make_padding
@@ -19023,7 +19340,7 @@
              /*<<camlinternalFormat.ml:1538:4>>*/ return make_int_padding_precision
                     (k, acc, rest$6, pad$4, prec$2, convert_int64, iconv$2) /*<<camlinternalFormat.ml:1605:9>>*/ ;
            case 8:
-             /*<<camlinternalFormat.ml:1518:17>>*/ _Z_ = 4; continue a;
+             /*<<camlinternalFormat.ml:1518:17>>*/ _aa_ = 4; continue a;
            case 9:
             var rest$8 = fmt[2], pad$6 = fmt[1];
              /*<<camlinternalFormat.ml:1542:4>>*/ return make_padding
@@ -19052,13 +19369,13 @@
             fmt = rest$11;
             break;
            case 13:
-             /*<<camlinternalFormat.ml:1518:17>>*/ _Z_ = 5; continue a;
+             /*<<camlinternalFormat.ml:1518:17>>*/ _aa_ = 5; continue a;
            case 14:
-            _Z_ = 6; continue a;
+            _aa_ = 6; continue a;
            case 15:
-            _Z_ = 7; continue a;
+            _aa_ = 7; continue a;
            case 16:
-            _Z_ = 8; continue a;
+            _aa_ = 8; continue a;
            case 17:
             var
              rest$16 = fmt[2],
@@ -19069,9 +19386,9 @@
             fmt = rest$16;
             break;
            case 18:
-             /*<<camlinternalFormat.ml:1518:17>>*/ _Z_ = fmt[1];
-            if(! _Z_[0]){
-             var rest$17 = fmt[2], fmt$0 = _Z_[1][1];
+             /*<<camlinternalFormat.ml:1518:17>>*/ _aa_ = fmt[1];
+            if(! _aa_[0]){
+             var rest$17 = fmt[2], fmt$0 = _aa_[1][1];
              let
               acc$0 =  /*<<camlinternalFormat.ml:1596:4>>*/ acc,
               k$1 = k,
@@ -19089,7 +19406,7 @@
             else{
              var
               rest$18 =  /*<<camlinternalFormat.ml:1518:17>>*/ fmt[2],
-              fmt$1 = _Z_[1][1];
+              fmt$1 = _aa_[1][1];
              let
               acc$0 =  /*<<camlinternalFormat.ml:1600:4>>*/ acc,
               k$0 = k,
@@ -19106,12 +19423,12 @@
             }
             break;
            case 19:
-             /*<<camlinternalFormat.ml:1558:4>>*/ caml_raise_exn_with_arg
-             (Assert_failure, _w_);
+             /*<<camlinternalFormat.ml:1558:4>>*/ return caml_raise_sentinel
+                    (caml_maybe_attach_backtrace([0, Assert_failure, _w_], 1));
            case 20:
-             /*<<camlinternalFormat.ml:1518:17>>*/ _Z_ = 9; continue a;
+             /*<<camlinternalFormat.ml:1518:17>>*/ _aa_ = 9; continue a;
            case 21:
-            _Z_ = 10; continue a;
+            _aa_ = 10; continue a;
            case 22:
             break b;
            case 23:
@@ -19126,12 +19443,12 @@
              rest$23 =  /*<<camlinternalFormat.ml:1518:17>>*/ fmt[3],
              f = fmt[2],
              arity = fmt[1],
-             _Z_ =  /*<<camlinternalFormat.ml:1548:33>>*/ caml_call1(f, 0);
+             _aa_ =  /*<<camlinternalFormat.ml:1548:33>>*/ caml_call1(f, 0);
              /*<<camlinternalFormat.ml:1548:39>>*/ return counter < 50
                     ? make_custom$0
-                      (counter + 1 | 0, k, acc, rest$23, arity, _Z_)
+                      (counter + 1 | 0, k, acc, rest$23, arity, _aa_)
                     : caml_trampoline_return
-                      (make_custom$0, [0, k, acc, rest$23, arity, _Z_]) /*<<camlinternalFormat.ml:1605:9>>*/ ;
+                      (make_custom$0, [0, k, acc, rest$23, arity, _aa_]) /*<<camlinternalFormat.ml:1605:9>>*/ ;
          }
         }
        case 11:
@@ -19181,16 +19498,16 @@
         var
          rest$13 =  /*<<camlinternalFormat.ml:1518:17>>*/ fmt[3],
          fmtty = fmt[2];
-         /*<<camlinternalFormat.ml:1573:4>>*/ return function(_Z_){
+         /*<<camlinternalFormat.ml:1573:4>>*/ return function(_aa_){
          var
-          fmt = _Z_[1],
-          _Z_ =  /*<<camlinternalFormat.ml:1574:18>>*/ recast(fmt, fmtty);
+          fmt = _aa_[1],
+          _aa_ =  /*<<camlinternalFormat.ml:1574:18>>*/ recast(fmt, fmtty);
           /*<<camlinternalFormat.ml:1574:6>>*/ return  /*<<camlinternalFormat.ml:1574:42>>*/ make_printf
                  (k,
                   acc,
                    /*<<camlinternalFormat.ml:1574:6>>*/ CamlinternalFormatBasics
                     [3]
-                   (_Z_, rest$13)) /*<<camlinternalFormat.ml:1574:42>>*/ ;} /*<<camlinternalFormat.ml:1573:4>>*/ ;
+                   (_aa_, rest$13)) /*<<camlinternalFormat.ml:1574:42>>*/ ;} /*<<camlinternalFormat.ml:1573:4>>*/ ;
        case 5:
         var
          rest$12 =  /*<<camlinternalFormat.ml:1518:17>>*/ fmt[3],
@@ -19360,30 +19677,36 @@
                  (k, new_acc, rest) /*<<camlinternalFormat.ml:1522:32>>*/ ;} /*<<camlinternalFormat.ml:1520:4>>*/ ;
      }
     /*<<camlinternalFormat.ml:1605:9>>*/ }
-   function make_printf(k, acc, fmt){
+   function make_printf$0(k, acc, fmt){
      /*<<camlinternalFormat.ml:1518:17>>*/ return  /*<<?>>*/ caml_trampoline
-            ( /*<<camlinternalFormat.ml:1518:17>>*/ make_printf$0
+            ( /*<<camlinternalFormat.ml:1518:17>>*/ make_printf$1
               (0, k, acc, fmt)) /*<<camlinternalFormat.ml:1605:9>>*/ ;
    }
+   function make_printf(k, acc, fmt){
+    var _aa_ =  /*<<?>>*/ make_printf$0(k, acc, fmt);
+    if(_aa_ === caml_exn_sentinel) throw caml_take_exn();
+    return _aa_;
+    /*<<camlinternalFormat.ml:1605:9>>*/ }
    var _x_ =  /*<<?>>*/ [0, _a_, 1626, 39];
    function make_ignored_param$0(counter, k, acc, ign, fmt){
-     /*<<camlinternalFormat.ml:1613:21>>*/ if(typeof ign === "number"){
-     if(2 === ign)
-       /*<<camlinternalFormat.ml:1626:39>>*/ caml_raise_exn_with_arg
-       (Assert_failure, _x_);
-      /*<<camlinternalFormat.ml:1613:21>>*/ return counter < 50
-             ? make_invalid_arg(counter + 1 | 0, k, acc, fmt)
-             : caml_trampoline_return(make_invalid_arg, [0, k, acc, fmt]) /*<<camlinternalFormat.ml:1629:65>>*/ ;
-    }
+     /*<<camlinternalFormat.ml:1613:21>>*/ if(typeof ign === "number")
+     return 2 === ign
+             ?  /*<<camlinternalFormat.ml:1626:39>>*/ caml_raise_sentinel
+               (caml_maybe_attach_backtrace([0, Assert_failure, _x_], 1))
+             : counter
+               < 50
+               ?  /*<<camlinternalFormat.ml:1613:21>>*/ make_invalid_arg
+                 (counter + 1 | 0, k, acc, fmt)
+               : caml_trampoline_return(make_invalid_arg, [0, k, acc, fmt]) /*<<camlinternalFormat.ml:1629:65>>*/ ;
      /*<<camlinternalFormat.ml:1613:21>>*/ if(9 !== ign[0])
      return counter < 50
              ? make_invalid_arg(counter + 1 | 0, k, acc, fmt)
              : caml_trampoline_return(make_invalid_arg, [0, k, acc, fmt]) /*<<camlinternalFormat.ml:1629:65>>*/ ;
     var fmtty =  /*<<camlinternalFormat.ml:1613:21>>*/ ign[2];
      /*<<camlinternalFormat.ml:1625:39>>*/ return counter < 50
-            ? make_from_fmtty$0(counter + 1 | 0, k, acc, fmtty, fmt)
+            ? make_from_fmtty$1(counter + 1 | 0, k, acc, fmtty, fmt)
             : caml_trampoline_return
-              (make_from_fmtty$0, [0, k, acc, fmtty, fmt]) /*<<camlinternalFormat.ml:1629:65>>*/ ;
+              (make_from_fmtty$1, [0, k, acc, fmtty, fmt]) /*<<camlinternalFormat.ml:1629:65>>*/ ;
    }
    function make_ignored_param(k, acc, ign, fmt){
      /*<<camlinternalFormat.ml:1613:21>>*/ return  /*<<?>>*/ caml_trampoline
@@ -19391,7 +19714,7 @@
               (0, k, acc, ign, fmt)) /*<<camlinternalFormat.ml:1629:65>>*/ ;
    }
    var _y_ =  /*<<?>>*/ [0, _a_, 1649, 31], _z_ = [0, _a_, 1650, 31];
-   function make_from_fmtty$0(counter, k, acc, fmtty, fmt){
+   function make_from_fmtty$1(counter, k, acc, fmtty, fmt){
      /*<<camlinternalFormat.ml:1637:23>>*/ if(typeof fmtty === "number")
       /*<<camlinternalFormat.ml:1652:31>>*/ return counter < 50
              ? make_invalid_arg(counter + 1 | 0, k, acc, fmt)
@@ -19400,47 +19723,47 @@
       case 0:
        var rest = fmtty[1];
         /*<<camlinternalFormat.ml:1638:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1638:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1638:40>>*/ return make_from_fmtty$0
                 (k, acc, rest, fmt) /*<<camlinternalFormat.ml:1638:70>>*/ ;} /*<<camlinternalFormat.ml:1638:31>>*/ ;
       case 1:
        var rest$0 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[1];
         /*<<camlinternalFormat.ml:1639:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1639:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1639:40>>*/ return make_from_fmtty$0
                 (k, acc, rest$0, fmt) /*<<camlinternalFormat.ml:1639:70>>*/ ;} /*<<camlinternalFormat.ml:1639:31>>*/ ;
       case 2:
        var rest$1 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[1];
         /*<<camlinternalFormat.ml:1640:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1640:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1640:40>>*/ return make_from_fmtty$0
                 (k, acc, rest$1, fmt) /*<<camlinternalFormat.ml:1640:70>>*/ ;} /*<<camlinternalFormat.ml:1640:31>>*/ ;
       case 3:
        var rest$2 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[1];
         /*<<camlinternalFormat.ml:1641:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1641:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1641:40>>*/ return make_from_fmtty$0
                 (k, acc, rest$2, fmt) /*<<camlinternalFormat.ml:1641:70>>*/ ;} /*<<camlinternalFormat.ml:1641:31>>*/ ;
       case 4:
        var rest$3 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[1];
         /*<<camlinternalFormat.ml:1642:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1642:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1642:40>>*/ return make_from_fmtty$0
                 (k, acc, rest$3, fmt) /*<<camlinternalFormat.ml:1642:70>>*/ ;} /*<<camlinternalFormat.ml:1642:31>>*/ ;
       case 5:
        var rest$4 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[1];
         /*<<camlinternalFormat.ml:1643:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1643:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1643:40>>*/ return make_from_fmtty$0
                 (k, acc, rest$4, fmt) /*<<camlinternalFormat.ml:1643:70>>*/ ;} /*<<camlinternalFormat.ml:1643:31>>*/ ;
       case 6:
        var rest$5 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[1];
         /*<<camlinternalFormat.ml:1644:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1644:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1644:40>>*/ return make_from_fmtty$0
                 (k, acc, rest$5, fmt) /*<<camlinternalFormat.ml:1644:70>>*/ ;} /*<<camlinternalFormat.ml:1644:31>>*/ ;
       case 7:
        var rest$6 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[1];
         /*<<camlinternalFormat.ml:1645:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1645:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1645:40>>*/ return make_from_fmtty$0
                 (k, acc, rest$6, fmt) /*<<camlinternalFormat.ml:1645:70>>*/ ;} /*<<camlinternalFormat.ml:1645:31>>*/ ;
       case 8:
        var rest$7 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[2];
         /*<<camlinternalFormat.ml:1651:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1651:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1651:40>>*/ return make_from_fmtty$0
                 (k, acc, rest$7, fmt) /*<<camlinternalFormat.ml:1651:70>>*/ ;} /*<<camlinternalFormat.ml:1651:31>>*/ ;
       case 9:
        var
@@ -19448,53 +19771,62 @@
         ty2 = fmtty[2],
         ty1 = fmtty[1],
         ty =
-           /*<<camlinternalFormat.ml:1654:19>>*/  /*<<camlinternalFormat.ml:1654:13>>*/ trans
+           /*<<camlinternalFormat.ml:1654:19>>*/  /*<<camlinternalFormat.ml:1654:13>>*/ trans$0
            ( /*<<camlinternalFormat.ml:1654:19>>*/ symm(ty1), ty2);
-        /*<<camlinternalFormat.ml:1655:4>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1655:35>>*/ return  /*<<camlinternalFormat.ml:1655:57>>*/ make_from_fmtty
-                (k,
-                 acc,
-                  /*<<camlinternalFormat.ml:1655:35>>*/ CamlinternalFormatBasics
-                   [1]
-                  (ty, rest$8),
-                 fmt) /*<<camlinternalFormat.ml:1655:61>>*/ ;} /*<<camlinternalFormat.ml:1655:4>>*/ ;
+       return ty === caml_exn_sentinel
+               ? ty
+               : function
+                (param){
+                  /*<<camlinternalFormat.ml:1655:35>>*/ return  /*<<camlinternalFormat.ml:1655:57>>*/ make_from_fmtty$0
+                         (k,
+                          acc,
+                           /*<<camlinternalFormat.ml:1655:35>>*/ CamlinternalFormatBasics
+                            [1]
+                           (ty, rest$8),
+                          fmt) /*<<camlinternalFormat.ml:1655:61>>*/ ;
+                } /*<<camlinternalFormat.ml:1655:4>>*/ ;
       case 10:
        var rest$9 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[1];
-        /*<<camlinternalFormat.ml:1646:31>>*/ return function(_Z_, param){
-         /*<<camlinternalFormat.ml:1646:42>>*/ return make_from_fmtty
+        /*<<camlinternalFormat.ml:1646:31>>*/ return function(_aa_, param){
+         /*<<camlinternalFormat.ml:1646:42>>*/ return make_from_fmtty$0
                 (k, acc, rest$9, fmt) /*<<camlinternalFormat.ml:1646:72>>*/ ;} /*<<camlinternalFormat.ml:1646:31>>*/ ;
       case 11:
        var rest$10 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[1];
         /*<<camlinternalFormat.ml:1647:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1647:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1647:40>>*/ return make_from_fmtty$0
                 (k, acc, rest$10, fmt) /*<<camlinternalFormat.ml:1647:70>>*/ ;} /*<<camlinternalFormat.ml:1647:31>>*/ ;
       case 12:
        var rest$11 =  /*<<camlinternalFormat.ml:1637:23>>*/ fmtty[1];
         /*<<camlinternalFormat.ml:1648:31>>*/ return function(param){
-         /*<<camlinternalFormat.ml:1648:40>>*/ return make_from_fmtty
+         /*<<camlinternalFormat.ml:1648:40>>*/ return make_from_fmtty$0
                 (k, acc, rest$11, fmt) /*<<camlinternalFormat.ml:1648:70>>*/ ;} /*<<camlinternalFormat.ml:1648:31>>*/ ;
       case 13:
-        /*<<camlinternalFormat.ml:1649:31>>*/ caml_raise_exn_with_arg
-        (Assert_failure, _y_);
+        /*<<camlinternalFormat.ml:1649:31>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace([0, Assert_failure, _y_], 1));
       default:
-        /*<<camlinternalFormat.ml:1650:31>>*/ caml_raise_exn_with_arg
-        (Assert_failure, _z_);
+        /*<<camlinternalFormat.ml:1650:31>>*/ return caml_raise_sentinel
+               (caml_maybe_attach_backtrace([0, Assert_failure, _z_], 1));
     }
     /*<<camlinternalFormat.ml:1655:61>>*/ }
    function make_from_fmtty(k, acc, fmtty, fmt){
      /*<<camlinternalFormat.ml:1637:23>>*/ return  /*<<?>>*/ caml_trampoline
-            ( /*<<camlinternalFormat.ml:1637:23>>*/ make_from_fmtty$0
+            ( /*<<camlinternalFormat.ml:1637:23>>*/ make_from_fmtty$1
               (0, k, acc, fmtty, fmt)) /*<<camlinternalFormat.ml:1655:61>>*/ ;
    }
+   function make_from_fmtty$0(k, acc, fmtty, fmt){
+    var _aa_ =  /*<<?>>*/ make_from_fmtty(k, acc, fmtty, fmt);
+    if(_aa_ === caml_exn_sentinel) throw caml_take_exn();
+    return _aa_;
+    /*<<camlinternalFormat.ml:1655:61>>*/ }
    function make_invalid_arg(counter, k, acc, fmt){
     var
-     _Z_ =
+     _aa_ =
         /*<<camlinternalFormat.ml:1663:2>>*/ [8,
         acc,
         "Printf: bad conversion %_"];
     return counter < 50
-            ? make_printf$0(counter + 1 | 0, k, _Z_, fmt)
-            : caml_trampoline_return(make_printf$0, [0, k, _Z_, fmt]) /*<<camlinternalFormat.ml:1663:72>>*/ ;
+            ? make_printf$1(counter + 1 | 0, k, _aa_, fmt)
+            : caml_trampoline_return(make_printf$1, [0, k, _aa_, fmt]) /*<<camlinternalFormat.ml:1663:72>>*/ ;
    }
    function make_padding(k, acc, fmt, pad, trans){
      /*<<camlinternalFormat.ml:1670:29>>*/ if(typeof pad === "number")
@@ -19654,17 +19986,21 @@
      /*<<camlinternalFormat.ml:1778:28>>*/ if(arity){
      var arity$0 = arity[1];
       /*<<camlinternalFormat.ml:1781:4>>*/ return function(x){
-       /*<<camlinternalFormat.ml:1782:35>>*/ return  /*<<camlinternalFormat.ml:1782:40>>*/ make_custom
-              (k,
-               acc,
-               rest,
-               arity$0,
-                /*<<camlinternalFormat.ml:1782:35>>*/ caml_call1(f, x)) /*<<camlinternalFormat.ml:1782:40>>*/ ;} /*<<camlinternalFormat.ml:1781:4>>*/ ;
+      var
+       _aa_ =
+          /*<<camlinternalFormat.ml:1782:35>>*/  /*<<camlinternalFormat.ml:1782:40>>*/ make_custom
+          (k,
+           acc,
+           rest,
+           arity$0,
+            /*<<camlinternalFormat.ml:1782:35>>*/ caml_call1(f, x));
+      if(_aa_ === caml_exn_sentinel) throw caml_take_exn();
+       /*<<camlinternalFormat.ml:1782:40>>*/ return _aa_;} /*<<camlinternalFormat.ml:1781:4>>*/ ;
     }
-    var _Z_ =  /*<<camlinternalFormat.ml:1779:19>>*/ [4, acc, f];
+    var _aa_ =  /*<<camlinternalFormat.ml:1779:19>>*/ [4, acc, f];
     return counter < 50
-            ? make_printf$0(counter + 1 | 0, k, _Z_, rest)
-            : caml_trampoline_return(make_printf$0, [0, k, _Z_, rest]) /*<<camlinternalFormat.ml:1782:40>>*/ ;
+            ? make_printf$1(counter + 1 | 0, k, _aa_, rest)
+            : caml_trampoline_return(make_printf$1, [0, k, _aa_, rest]) /*<<camlinternalFormat.ml:1782:40>>*/ ;
    }
    function make_custom(k, acc, rest, arity, f){
      /*<<camlinternalFormat.ml:1778:28>>*/ return  /*<<?>>*/ caml_trampoline
@@ -19672,7 +20008,7 @@
               (0, k, acc, rest, arity, f)) /*<<camlinternalFormat.ml:1782:40>>*/ ;
    }
    var _A_ =  /*<<?>>*/ [0, _a_, 1830, 8];
-   function make_iprintf$0(_Y_, k$2, o, fmt$2){
+   function make_iprintf$0(_$_, k$2, o, fmt$2){
     a:
     {
      b:
@@ -19712,9 +20048,9 @@
                 case 15:
                  break h;
                 case 18:
-                 var _Z_ =  /*<<camlinternalFormat.ml:1788:17>>*/ fmt[1];
-                 if(! _Z_[0]){
-                  var rest$15 = fmt[2], fmt$0 = _Z_[1][1];
+                 var _aa_ =  /*<<camlinternalFormat.ml:1788:17>>*/ fmt[1];
+                 if(! _aa_[0]){
+                  var rest$15 = fmt[2], fmt$0 = _aa_[1][1];
                   let
                    k$1 =  /*<<camlinternalFormat.ml:1854:8>>*/ k,
                    rest = rest$15;
@@ -19730,7 +20066,7 @@
                  else{
                   var
                    rest$16 =  /*<<camlinternalFormat.ml:1788:17>>*/ fmt[2],
-                   fmt$1 = _Z_[1][1];
+                   fmt$1 = _aa_[1][1];
                   let
                    k$0 =  /*<<camlinternalFormat.ml:1856:8>>*/ k,
                    rest = rest$16;
@@ -19755,8 +20091,8 @@
                  var
                   rest$19 =  /*<<camlinternalFormat.ml:1788:17>>*/ fmt[3],
                   arity = fmt[1];
-                  /*<<camlinternalFormat.ml:1826:8>>*/ return _Y_ < 50
-                         ? fn_of_custom_arity$0(_Y_ + 1 | 0, k, o, rest$19, arity)
+                  /*<<camlinternalFormat.ml:1826:8>>*/ return _$_ < 50
+                         ? fn_of_custom_arity$0(_$_ + 1 | 0, k, o, rest$19, arity)
                          : caml_trampoline_return
                            (fn_of_custom_arity$0, [0, k, o, rest$19, arity]) /*<<camlinternalFormat.ml:1858:11>>*/ ;
                 case 13:
@@ -19776,15 +20112,22 @@
                 default: break d;
               }
              }
-             var rest$18 = fmt[2], ign = fmt[1];
-              /*<<camlinternalFormat.ml:1850:8>>*/ return make_ignored_param
-                     (function(param){
-                        /*<<camlinternalFormat.ml:1850:37>>*/ return caml_call1
-                               (k, o) /*<<camlinternalFormat.ml:1850:40>>*/ ;
-                      },
-                      0,
-                      ign,
-                      rest$18) /*<<camlinternalFormat.ml:1858:11>>*/ ;
+             var
+              rest$18 = fmt[2],
+              ign = fmt[1],
+              _$_ =
+                 /*<<camlinternalFormat.ml:1850:8>>*/ make_ignored_param
+                 (function(param){
+                    /*<<camlinternalFormat.ml:1850:37>>*/ return caml_call1
+                           (k, o) /*<<camlinternalFormat.ml:1850:40>>*/ ;
+                  },
+                  0,
+                  ign,
+                  rest$18);
+              /*<<camlinternalFormat.ml:1850:8>>*/ if
+              (_$_ === caml_exn_sentinel)
+              caml_raise_pending_exn();
+             return _$_;
             }
             var
              rest$17 =  /*<<camlinternalFormat.ml:1788:17>>*/ fmt[2],
@@ -19809,16 +20152,16 @@
           var
            rest$13 =  /*<<camlinternalFormat.ml:1788:17>>*/ fmt[3],
            fmtty = fmt[2];
-           /*<<camlinternalFormat.ml:1840:8>>*/ return function(_Z_){
+           /*<<camlinternalFormat.ml:1840:8>>*/ return function(_aa_){
            var
-            fmt = _Z_[1],
-            _Z_ =  /*<<camlinternalFormat.ml:1842:24>>*/ recast(fmt, fmtty);
+            fmt = _aa_[1],
+            _aa_ =  /*<<camlinternalFormat.ml:1842:24>>*/ recast(fmt, fmtty);
             /*<<camlinternalFormat.ml:1842:12>>*/ return  /*<<camlinternalFormat.ml:1842:48>>*/ make_iprintf
                    (k,
                     o,
                      /*<<camlinternalFormat.ml:1842:12>>*/ CamlinternalFormatBasics
                       [3]
-                     (_Z_, rest$13)) /*<<camlinternalFormat.ml:1842:48>>*/ ;} /*<<camlinternalFormat.ml:1840:8>>*/ ;
+                     (_aa_, rest$13)) /*<<camlinternalFormat.ml:1842:48>>*/ ;} /*<<camlinternalFormat.ml:1840:8>>*/ ;
          }
          var
           rest$12 =  /*<<camlinternalFormat.ml:1788:17>>*/ fmt[3],
@@ -19826,8 +20169,8 @@
          return function(param){
            /*<<camlinternalFormat.ml:1784:16>>*/ return x$12;} /*<<camlinternalFormat.ml:1788:17>>*/ ;
         }
-        _Y_ = fmt[1];
-        if(typeof _Y_ === "number"){
+        _$_ = fmt[1];
+        if(typeof _$_ === "number"){
          var
           rest$7 = fmt[2],
           x$8 =
@@ -19835,7 +20178,7 @@
           /*<<camlinternalFormat.ml:1816:37>>*/ return function(param){
            /*<<camlinternalFormat.ml:1784:16>>*/ return x$8;} /*<<camlinternalFormat.ml:1816:37>>*/ ;
         }
-         /*<<camlinternalFormat.ml:1788:17>>*/ if(! _Y_[0]){
+         /*<<camlinternalFormat.ml:1788:17>>*/ if(! _$_[0]){
          var
           rest$8 = fmt[2],
           x$9 =
@@ -19944,8 +20287,8 @@
         /*<<camlinternalFormat.ml:1877:44>>*/ return function(param){
          /*<<camlinternalFormat.ml:1784:16>>*/ return x$28;} /*<<camlinternalFormat.ml:1877:44>>*/ ;
       }
-       /*<<camlinternalFormat.ml:1788:17>>*/ _Y_ = fmt[1];
-      if(typeof _Y_ === "number"){
+       /*<<camlinternalFormat.ml:1788:17>>*/ _$_ = fmt[1];
+      if(typeof _$_ === "number"){
        var
         rest$3 = fmt[2],
         x$4 =
@@ -19953,7 +20296,7 @@
         /*<<camlinternalFormat.ml:1800:37>>*/ return function(param){
          /*<<camlinternalFormat.ml:1784:16>>*/ return x$4;} /*<<camlinternalFormat.ml:1800:37>>*/ ;
       }
-       /*<<camlinternalFormat.ml:1788:17>>*/ if(! _Y_[0]){
+       /*<<camlinternalFormat.ml:1788:17>>*/ if(! _$_[0]){
        var
         rest$4 = fmt[2],
         x$5 =
@@ -19971,15 +20314,15 @@
        /*<<camlinternalFormat.ml:1804:45>>*/ return function(param){
         /*<<camlinternalFormat.ml:1784:16>>*/ return x$7;} /*<<camlinternalFormat.ml:1804:45>>*/ ;
      }
-      /*<<camlinternalFormat.ml:1788:17>>*/ _Y_ = fmt[1];
-     if(typeof _Y_ === "number"){
+      /*<<camlinternalFormat.ml:1788:17>>*/ _$_ = fmt[1];
+     if(typeof _$_ === "number"){
       var
        rest$0 = fmt[2],
        x$0 =  /*<<camlinternalFormat.ml:1794:14>>*/ make_iprintf(k, o, rest$0);
        /*<<camlinternalFormat.ml:1794:37>>*/ return function(param){
         /*<<camlinternalFormat.ml:1784:16>>*/ return x$0;} /*<<camlinternalFormat.ml:1794:37>>*/ ;
      }
-      /*<<camlinternalFormat.ml:1788:17>>*/ if(! _Y_[0]){
+      /*<<camlinternalFormat.ml:1788:17>>*/ if(! _$_[0]){
       var
        rest$1 = fmt[2],
        x$1 =  /*<<camlinternalFormat.ml:1796:14>>*/ make_iprintf(k, o, rest$1);
@@ -20148,15 +20491,15 @@
          /*<<camlinternalFormat.ml:1941:4>>*/ strput_acc(b, p);
          /*<<camlinternalFormat.ml:1941:18>>*/ return Stdlib_Buffer[16](b, s) /*<<camlinternalFormat.ml:1953:34>>*/ ;
        case 1:
-        var _Y_ =  /*<<camlinternalFormat.ml:1938:27>>*/ acc[2], p$0 = acc[1];
-        if(! _Y_[0]){
-         var acc$0 = _Y_[1];
+        var _$_ =  /*<<camlinternalFormat.ml:1938:27>>*/ acc[2], p$0 = acc[1];
+        if(! _$_[0]){
+         var acc$0 = _$_[1];
           /*<<camlinternalFormat.ml:1943:4>>*/ strput_acc(b, p$0);
           /*<<camlinternalFormat.ml:1943:20>>*/ Stdlib_Buffer[16](b, cst);
           /*<<camlinternalFormat.ml:1943:44>>*/ acc = acc$0;
         }
         else{
-         var acc$1 =  /*<<camlinternalFormat.ml:1938:27>>*/ _Y_[1];
+         var acc$1 =  /*<<camlinternalFormat.ml:1938:27>>*/ _$_[1];
           /*<<camlinternalFormat.ml:1945:4>>*/ strput_acc(b, p$0);
           /*<<camlinternalFormat.ml:1945:20>>*/ Stdlib_Buffer[16](b, cst$0);
           /*<<camlinternalFormat.ml:1945:44>>*/ acc = acc$1;
@@ -20165,9 +20508,9 @@
        case 6:
         var f =  /*<<camlinternalFormat.ml:1938:27>>*/ acc[2], p$3 = acc[1];
          /*<<camlinternalFormat.ml:1950:32>>*/ strput_acc(b, p$3);
-         /*<<camlinternalFormat.ml:1950:68>>*/ _Y_ = caml_call1(f, 0);
+         /*<<camlinternalFormat.ml:1950:68>>*/ _$_ = caml_call1(f, 0);
          /*<<camlinternalFormat.ml:1950:74>>*/ return Stdlib_Buffer[16]
-                (b, _Y_) /*<<camlinternalFormat.ml:1953:34>>*/ ;
+                (b, _$_) /*<<camlinternalFormat.ml:1953:34>>*/ ;
        case 7:
         var acc$2 =  /*<<camlinternalFormat.ml:1938:27>>*/ acc[1];
          /*<<camlinternalFormat.ml:1951:32>>*/ acc = acc$2;
@@ -20221,11 +20564,16 @@
      buf =  /*<<camlinternalFormat.ml:1989:12>>*/ Stdlib_Buffer[1](256);
     function k(acc){
       /*<<camlinternalFormat.ml:1990:14>>*/ strput_acc(buf, acc);
-     var _Y_ =  /*<<camlinternalFormat.ml:1990:43>>*/ Stdlib_Buffer[2](buf);
-      /*<<camlinternalFormat.ml:1990:64>>*/ return Stdlib[2](_Y_);
+     var _$_ =  /*<<camlinternalFormat.ml:1990:43>>*/ Stdlib_Buffer[2](buf);
+      /*<<camlinternalFormat.ml:1990:64>>*/ return Stdlib[2](_$_);
     }
-     /*<<camlinternalFormat.ml:1991:2>>*/ return make_printf(k, 0, fmt) /*<<camlinternalFormat.ml:1991:30>>*/ ;
+     /*<<camlinternalFormat.ml:1991:2>>*/ return make_printf$0(k, 0, fmt) /*<<camlinternalFormat.ml:1991:30>>*/ ;
    }
+   function failwith_message$0(_$_){
+     /*<<?>>*/ _$_ = failwith_message(_$_);
+    if(_$_ === caml_exn_sentinel) throw caml_take_exn();
+    return _$_;
+    /*<<camlinternalFormat.ml:1991:30>>*/ }
    var
     cst$1 =  /*<<?>>*/ "",
     _B_ = [0, 0, 4],
@@ -20240,7 +20588,7 @@
      len =  /*<<camlinternalFormat.ml:1999:4>>*/ caml_ml_string_length(str);
     function invalid_box(param){
       /*<<camlinternalFormat.ml:2000:25>>*/ return caml_call1
-             (failwith_message(_C_), str) /*<<camlinternalFormat.ml:2000:74>>*/ ;
+             (failwith_message$0(_C_), str) /*<<camlinternalFormat.ml:2000:74>>*/ ;
     }
     function parse_spaces(i$1){
      var i =  /*<<camlinternalFormat.ml:2002:6>>*/ i$1;
@@ -20506,16 +20854,22 @@
     else
       /*<<camlinternalFormat.ml:2097:14>>*/ legacy_behavior$0 = 1;
     function invalid_format_message(str_ind, msg){
-      /*<<camlinternalFormat.ml:2113:4>>*/ return caml_call3
-             (failwith_message(_D_), str, str_ind, msg) /*<<camlinternalFormat.ml:2115:21>>*/ ;
+     var _$_ =  /*<<camlinternalFormat.ml:2113:4>>*/ failwith_message(_D_);
+     return _$_ === caml_exn_sentinel
+             ? _$_
+             : caml_call3(_$_, str, str_ind, msg) /*<<camlinternalFormat.ml:2115:21>>*/ ;
     }
     function invalid_format_without(str_ind, c, s){
-      /*<<camlinternalFormat.ml:2133:4>>*/ return caml_call4
-             (failwith_message(_E_), str, str_ind, c, s) /*<<camlinternalFormat.ml:2135:21>>*/ ;
+     var _$_ =  /*<<camlinternalFormat.ml:2133:4>>*/ failwith_message(_E_);
+     return _$_ === caml_exn_sentinel
+             ? _$_
+             : caml_call4(_$_, str, str_ind, c, s) /*<<camlinternalFormat.ml:2135:21>>*/ ;
     }
     function expected_character(str_ind, expected, read){
-      /*<<camlinternalFormat.ml:2141:4>>*/ return caml_call4
-             (failwith_message(_F_), str, str_ind, expected, read) /*<<camlinternalFormat.ml:2143:31>>*/ ;
+     var _$_ =  /*<<camlinternalFormat.ml:2141:4>>*/ failwith_message(_F_);
+     return _$_ === caml_exn_sentinel
+             ? _$_
+             : caml_call4(_$_, str, str_ind, expected, read) /*<<camlinternalFormat.ml:2143:31>>*/ ;
     }
     var cst_unexpected_end_of_format =  /*<<?>>*/ "unexpected end of format";
     function parse(lit_start, end_ind){
@@ -20525,15 +20879,14 @@
         /*<<camlinternalFormat.ml:2153:30>>*/ return add_literal
                (lit_start, str_ind, 0) /*<<camlinternalFormat.ml:2148:62>>*/ ;
       var
-       _Y_ =
+       _$_ =
           /*<<camlinternalFormat.ml:2154:12>>*/ caml_string_get(str, str_ind);
-       /*<<camlinternalFormat.ml:2154:25>>*/ if(37 === _Y_) break;
-      if(64 === _Y_){
-       var
-        fmt_rest$0 =
-           /*<<camlinternalFormat.ml:2159:31>>*/ parse_after_at
-            (str_ind + 1 | 0, end_ind)
-           [1];
+       /*<<camlinternalFormat.ml:2154:25>>*/ if(37 === _$_) break;
+      if(64 === _$_){
+        /*<<camlinternalFormat.ml:2159:31>>*/ _$_ =
+        parse_after_at(str_ind + 1 | 0, end_ind);
+       if(_$_ === caml_exn_sentinel) return _$_;
+       var fmt_rest$0 =  /*<<camlinternalFormat.ml:2159:67>>*/ _$_[1];
         /*<<camlinternalFormat.ml:2160:8>>*/ return add_literal
                (lit_start, str_ind, fmt_rest$0) /*<<camlinternalFormat.ml:2148:62>>*/ ;
       }
@@ -20541,16 +20894,23 @@
       str_ind = str_ind$0;
      }
      var str_ind$1 =  /*<<camlinternalFormat.ml:2166:25>>*/ str_ind + 1 | 0;
-      /*<<camlinternalFormat.ml:2170:4>>*/ if(str_ind$1 === end_ind)
-       /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-       (end_ind, cst_unexpected_end_of_format);
-      /*<<camlinternalFormat.ml:2171:10>>*/ _Y_ =
-      95 === caml_string_get(str, str_ind$1)
-       ?  /*<<camlinternalFormat.ml:2172:15>>*/ parse_flags
-         (str_ind, str_ind$1 + 1 | 0, end_ind, 1)
-       :  /*<<camlinternalFormat.ml:2173:13>>*/ parse_flags
-         (str_ind, str_ind$1, end_ind, 0);
-     var fmt_rest =  /*<<camlinternalFormat.ml:2156:59>>*/ _Y_[1];
+      /*<<camlinternalFormat.ml:2170:4>>*/ if(str_ind$1 === end_ind){
+       /*<<camlinternalFormat.ml:2121:4>>*/ _$_ =
+       invalid_format_message(end_ind, cst_unexpected_end_of_format);
+      if(_$_ === caml_exn_sentinel) return _$_;
+     }
+      /*<<camlinternalFormat.ml:2171:10>>*/ if
+      (95 === caml_string_get(str, str_ind$1)){
+       /*<<camlinternalFormat.ml:2172:15>>*/ _$_ =
+       parse_flags(str_ind, str_ind$1 + 1 | 0, end_ind, 1);
+      if(_$_ === caml_exn_sentinel) return _$_;
+     }
+     else{
+       /*<<camlinternalFormat.ml:2173:13>>*/ _$_ =
+       parse_flags(str_ind, str_ind$1, end_ind, 0);
+      if(_$_ === caml_exn_sentinel) return _$_;
+     }
+     var fmt_rest =  /*<<camlinternalFormat.ml:2156:59>>*/ _$_[1];
       /*<<camlinternalFormat.ml:2157:8>>*/ return add_literal
              (lit_start, str_ind, fmt_rest) /*<<camlinternalFormat.ml:2148:62>>*/ ;
     }
@@ -20558,15 +20918,16 @@
     function parse_flags(pct_ind, str_ind, end_ind, ign){
      function set_flag(str_ind, flag){
       var
-       _Y_ =
+       ___ =
           /*<<camlinternalFormat.ml:2183:6>>*/ flag[1]
           ? ! legacy_behavior$0
           : 0;
-      if(_Y_){
-        /*<<camlinternalFormat.ml:2186:22>>*/ _Y_ =
+      if(___){
+        /*<<camlinternalFormat.ml:2186:22>>*/ ___ =
         caml_string_get(str, str_ind);
-        /*<<camlinternalFormat.ml:2184:8>>*/ caml_call3
-        (failwith_message(_G_), str, str_ind, _Y_);
+       var _$_ =  /*<<camlinternalFormat.ml:2184:8>>*/ failwith_message(_G_);
+       if(_$_ === caml_exn_sentinel) return _$_;
+       caml_call3(_$_, str, str_ind, ___);
       }
        /*<<camlinternalFormat.ml:2187:6>>*/ flag[1] = 1;
       /*<<camlinternalFormat.ml:2187:19>>*/ }
@@ -20579,43 +20940,53 @@
       hash = [0, 0];
      a:
       /*<<camlinternalFormat.ml:2202:4>>*/ for(;;){
-       /*<<camlinternalFormat.ml:2190:6>>*/ if(str_ind$0 === end_ind)
-        /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-        (end_ind, cst_unexpected_end_of_format);
-      var
-       _Y_ =
-          /*<<camlinternalFormat.ml:2191:18>>*/ caml_string_get
-          (str, str_ind$0)
-         - 32
-         | 0;
-       /*<<camlinternalFormat.ml:2191:31>>*/ if(16 < _Y_ >>> 0) break;
-      switch(_Y_){
+       /*<<camlinternalFormat.ml:2190:6>>*/ if(str_ind$0 === end_ind){
+       var
+        ___ =
+           /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
+           (end_ind, cst_unexpected_end_of_format);
+       if(___ === caml_exn_sentinel) return ___;
+      }
+       /*<<camlinternalFormat.ml:2191:18>>*/ ___ =
+       caml_string_get(str, str_ind$0) - 32 | 0;
+       /*<<camlinternalFormat.ml:2191:31>>*/ if(16 < ___ >>> 0) break;
+      switch(___){
         case 0:
-          /*<<camlinternalFormat.ml:2196:15>>*/ set_flag(str_ind$0, space);
+          /*<<camlinternalFormat.ml:2196:15>>*/ ___ =
+          set_flag(str_ind$0, space);
+         if(___ === caml_exn_sentinel) return ___;
          var
           str_ind$1 =  /*<<camlinternalFormat.ml:2196:37>>*/ str_ind$0 + 1 | 0;
          str_ind$0 = str_ind$1;
          break;
         case 3:
-          /*<<camlinternalFormat.ml:2195:15>>*/ set_flag(str_ind$0, hash);
+          /*<<camlinternalFormat.ml:2195:15>>*/ ___ =
+          set_flag(str_ind$0, hash);
+         if(___ === caml_exn_sentinel) return ___;
          var
           str_ind$2 =  /*<<camlinternalFormat.ml:2195:36>>*/ str_ind$0 + 1 | 0;
          str_ind$0 = str_ind$2;
          break;
         case 11:
-          /*<<camlinternalFormat.ml:2194:15>>*/ set_flag(str_ind$0, plus);
+          /*<<camlinternalFormat.ml:2194:15>>*/ ___ =
+          set_flag(str_ind$0, plus);
+         if(___ === caml_exn_sentinel) return ___;
          var
           str_ind$3 =  /*<<camlinternalFormat.ml:2194:36>>*/ str_ind$0 + 1 | 0;
          str_ind$0 = str_ind$3;
          break;
         case 13:
-          /*<<camlinternalFormat.ml:2193:15>>*/ set_flag(str_ind$0, minus);
+          /*<<camlinternalFormat.ml:2193:15>>*/ ___ =
+          set_flag(str_ind$0, minus);
+         if(___ === caml_exn_sentinel) return ___;
          var
           str_ind$4 =  /*<<camlinternalFormat.ml:2193:37>>*/ str_ind$0 + 1 | 0;
          str_ind$0 = str_ind$4;
          break;
         case 16:
-          /*<<camlinternalFormat.ml:2192:15>>*/ set_flag(str_ind$0, zero);
+          /*<<camlinternalFormat.ml:2192:15>>*/ ___ =
+          set_flag(str_ind$0, zero);
+         if(___ === caml_exn_sentinel) return ___;
          var
           str_ind$5 =  /*<<camlinternalFormat.ml:2192:36>>*/ str_ind$0 + 1 | 0;
          str_ind$0 = str_ind$5;
@@ -20629,28 +21000,35 @@
       plus$0 = plus[1],
       minus$0 = minus[1],
       zero$0 = zero[1];
-      /*<<camlinternalFormat.ml:2209:4>>*/ if(str_ind$0 === end_ind)
-       /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-       (end_ind, cst_unexpected_end_of_format);
-     var
-      padty =
-         /*<<camlinternalFormat.ml:2210:4>>*/ zero$0
-         ? minus$0
-           ? legacy_behavior$0
-             ? 0
-             :  /*<<camlinternalFormat.ml:2216:13>>*/ incompatible_flag
-               (pct_ind, str_ind$0, 45, cst_0)
-           : 2
-         : minus$0 ? 0 : 1,
-      _Y_ =
-         /*<<camlinternalFormat.ml:2217:10>>*/ caml_string_get(str, str_ind$0);
-      /*<<camlinternalFormat.ml:2217:23>>*/ if(48 <= _Y_){
-      if(58 > _Y_){
-        /*<<camlinternalFormat.ml:2219:27>>*/ _Y_ =
+      /*<<camlinternalFormat.ml:2209:4>>*/ if(str_ind$0 === end_ind){
+       /*<<camlinternalFormat.ml:2121:4>>*/ ___ =
+       invalid_format_message(end_ind, cst_unexpected_end_of_format);
+      if(___ === caml_exn_sentinel) return ___;
+     }
+      /*<<camlinternalFormat.ml:2210:4>>*/ if(zero$0)
+      if(minus$0)
+        /*<<camlinternalFormat.ml:2215:8>>*/ if(legacy_behavior$0)
+        var padty =  /*<<camlinternalFormat.ml:2215:32>>*/ 0;
+       else{
+         /*<<camlinternalFormat.ml:2216:13>>*/ ___ =
+         incompatible_flag(pct_ind, str_ind$0, 45, cst_0);
+        if(___ === caml_exn_sentinel) return ___;
+         /*<<camlinternalFormat.ml:2216:54>>*/ padty = ___;
+       }
+      else
+        /*<<camlinternalFormat.ml:2213:24>>*/ padty = 2;
+     else
+       /*<<camlinternalFormat.ml:2210:4>>*/ padty = minus$0 ? 0 : 1;
+      /*<<camlinternalFormat.ml:2217:10>>*/ ___ =
+      caml_string_get(str, str_ind$0);
+      /*<<camlinternalFormat.ml:2217:23>>*/ if(48 <= ___){
+      if(58 > ___){
+        /*<<camlinternalFormat.ml:2219:27>>*/ ___ =
         parse_positive(str_ind$0, end_ind, 0);
+       if(___ === caml_exn_sentinel) return ___;
        var
-        width =  /*<<camlinternalFormat.ml:2219:59>>*/ _Y_[2],
-        new_ind = _Y_[1];
+        width =  /*<<camlinternalFormat.ml:2219:59>>*/ ___[2],
+        new_ind = ___[1];
         /*<<camlinternalFormat.ml:2220:6>>*/ return parse_after_padding
                (pct_ind,
                 new_ind,
@@ -20663,7 +21041,7 @@
                 [0, padty, width]) /*<<camlinternalFormat.ml:2202:22>>*/ ;
       }
      }
-     else if(42 === _Y_)
+     else if(42 === ___)
        /*<<camlinternalFormat.ml:2223:6>>*/ return parse_after_padding
               (pct_ind,
                str_ind$0 + 1 | 0,
@@ -20676,9 +21054,11 @@
                [1, padty]) /*<<camlinternalFormat.ml:2202:22>>*/ ;
       /*<<camlinternalFormat.ml:2226:6>>*/ switch(padty){
        case 0:
-         /*<<camlinternalFormat.ml:2228:8>>*/ if(! legacy_behavior$0)
-          /*<<camlinternalFormat.ml:2229:10>>*/ invalid_format_without
-          (str_ind$0 - 1 | 0, 45, "padding");
+         /*<<camlinternalFormat.ml:2228:8>>*/ if(! legacy_behavior$0){
+          /*<<camlinternalFormat.ml:2229:10>>*/ ___ =
+          invalid_format_without(str_ind$0 - 1 | 0, 45, "padding");
+         if(___ === caml_exn_sentinel) return ___;
+        }
          /*<<camlinternalFormat.ml:2230:8>>*/ return parse_after_padding
                 (pct_ind,
                  str_ind$0,
@@ -20716,9 +21096,13 @@
     var cst_precision =  /*<<?>>*/ "precision";
     function parse_after_padding
     (pct_ind, str_ind, end_ind, minus, plus, hash, space, ign, pad){
-      /*<<camlinternalFormat.ml:2248:4>>*/ if(str_ind === end_ind)
-       /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-       (end_ind, cst_unexpected_end_of_format);
+      /*<<camlinternalFormat.ml:2248:4>>*/ if(str_ind === end_ind){
+      var
+       ___ =
+          /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
+          (end_ind, cst_unexpected_end_of_format);
+      if(___ === caml_exn_sentinel) return ___;
+     }
      var
       symb =
          /*<<camlinternalFormat.ml:2249:10>>*/ caml_string_get(str, str_ind);
@@ -20736,14 +21120,18 @@
                pad,
                symb) /*<<camlinternalFormat.ml:2255:29>>*/ ;
      var str_ind$0 =  /*<<camlinternalFormat.ml:2251:6>>*/ str_ind + 1 | 0;
-      /*<<camlinternalFormat.ml:2262:4>>*/ if(str_ind$0 === end_ind)
-       /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-       (end_ind, cst_unexpected_end_of_format);
+      /*<<camlinternalFormat.ml:2262:4>>*/ if(str_ind$0 === end_ind){
+       /*<<camlinternalFormat.ml:2121:4>>*/ ___ =
+       invalid_format_message(end_ind, cst_unexpected_end_of_format);
+      if(___ === caml_exn_sentinel) return ___;
+     }
      function parse_literal(minus, str_ind){
       var
        match =
           /*<<camlinternalFormat.ml:2264:26>>*/ parse_positive
-          (str_ind, end_ind, 0),
+          (str_ind, end_ind, 0);
+      if(match === caml_exn_sentinel) return match;
+      var
        prec =  /*<<camlinternalFormat.ml:2264:58>>*/ match[2],
        new_ind = match[1];
        /*<<camlinternalFormat.ml:2265:6>>*/ return parse_after_precision
@@ -20783,10 +21171,9 @@
         case 1:
         case 3:
           /*<<camlinternalFormat.ml:2269:31>>*/ if(legacy_behavior$0){
-          var
-           _Y_ =  /*<<camlinternalFormat.ml:2278:6>>*/ str_ind$0 + 1 | 0,
-           minus$0 = minus || (45 === symb$0 ? 1 : 0);
-          return parse_literal(minus$0, _Y_) /*<<camlinternalFormat.ml:2255:29>>*/ ;
+           /*<<camlinternalFormat.ml:2278:6>>*/ ___ = str_ind$0 + 1 | 0;
+          var minus$0 = minus || (45 === symb$0 ? 1 : 0);
+          return parse_literal(minus$0, ___) /*<<camlinternalFormat.ml:2255:29>>*/ ;
          }
          break;
       }
@@ -20807,9 +21194,13 @@
     }
     function parse_after_precision
     (pct_ind, str_ind, end_ind, minus, plus, hash, space, ign, pad, prec){
-      /*<<camlinternalFormat.ml:2297:4>>*/ if(str_ind === end_ind)
-       /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-       (end_ind, cst_unexpected_end_of_format);
+      /*<<camlinternalFormat.ml:2297:4>>*/ if(str_ind === end_ind){
+      var
+       ___ =
+          /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
+          (end_ind, cst_unexpected_end_of_format);
+      if(___ === caml_exn_sentinel) return ___;
+     }
      function parse_conv(padprec){
        /*<<camlinternalFormat.ml:2300:21>>*/ return  /*<<camlinternalFormat.ml:2300:34>>*/ parse_conversion
               (pct_ind,
@@ -20888,12 +21279,12 @@
        /*<<camlinternalFormat.ml:2335:25>>*/ pad_used[1] = 1;
        /*<<camlinternalFormat.ml:2335:45>>*/ return padprec;
       /*<<camlinternalFormat.ml:2335:52>>*/ }
-     function get_int_pad(_Y_){
+     function get_int_pad(___){
       var
        pad =  /*<<camlinternalFormat.ml:2349:13>>*/ get_pad(0),
-       _Y_ =  /*<<camlinternalFormat.ml:2349:25>>*/ get_prec(0);
+       ___ =  /*<<camlinternalFormat.ml:2349:25>>*/ get_prec(0);
        /*<<camlinternalFormat.ml:2349:36>>*/ if
-       (typeof _Y_ === "number" && ! _Y_)
+       (typeof ___ === "number" && ! ___)
         /*<<camlinternalFormat.ml:2350:32>>*/ return pad;
        /*<<camlinternalFormat.ml:2349:36>>*/ if(typeof pad === "number")
         /*<<camlinternalFormat.ml:2351:32>>*/ return 0;
@@ -20969,8 +21360,11 @@
        switch(symb){
          case 33:
           var
-           fmt_rest$5 =
-              /*<<camlinternalFormat.ml:2544:29>>*/ parse(str_ind, end_ind)[1],
+           _Y_ =
+              /*<<camlinternalFormat.ml:2544:29>>*/ parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var
+           fmt_rest$5 =  /*<<camlinternalFormat.ml:2544:50>>*/ _Y_[1],
            fmt_result =
               /*<<camlinternalFormat.ml:2545:6>>*/ [0, [10, fmt_rest$5]];
           break a;
@@ -20978,41 +21372,41 @@
           var
            sub_end =
               /*<<camlinternalFormat.ml:2560:20>>*/ search_subformat_end
-              (str_ind, end_ind, 41),
-           fmt_rest$7 =
-              /*<<camlinternalFormat.ml:2561:29>>*/ parse
-               (sub_end + 2 | 0, end_ind)
-              [1],
-           sub_fmt =
-              /*<<camlinternalFormat.ml:2562:28>>*/ parse(str_ind, sub_end)[1],
+              (str_ind, end_ind, 41);
+          if(sub_end === caml_exn_sentinel) return sub_end;
+           /*<<camlinternalFormat.ml:2561:29>>*/ _Y_ =
+           parse(sub_end + 2 | 0, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var
+           fmt_rest$7 =  /*<<camlinternalFormat.ml:2561:56>>*/ _Y_[1],
+           _Y_ =
+              /*<<camlinternalFormat.ml:2562:28>>*/ parse(str_ind, sub_end);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var
+           sub_fmt =  /*<<camlinternalFormat.ml:2562:49>>*/ _Y_[1],
            sub_fmtty =
               /*<<camlinternalFormat.ml:2563:22>>*/ fmtty_of_fmt(sub_fmt);
            /*<<camlinternalFormat.ml:2564:9>>*/ if(get_ign(0)){
-           var
-            ignored$2 =
-               /*<<camlinternalFormat.ml:2565:44>>*/ [9,
-               get_pad_opt(95),
-               sub_fmtty],
-            fmt_result =
-               /*<<camlinternalFormat.ml:2566:8>>*/ [0,
-               [23, ignored$2, fmt_rest$7]];
+            /*<<camlinternalFormat.ml:2565:44>>*/ _Y_ = get_pad_opt(95);
+           if(_Y_ === caml_exn_sentinel) return _Y_;
+            /*<<camlinternalFormat.ml:2566:8>>*/ fmt_result =
+            [0, [23, [9, _Y_, sub_fmtty], fmt_rest$7]];
            break a;
           }
+           /*<<camlinternalFormat.ml:2568:31>>*/ _Y_ = get_pad_opt(40);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
            /*<<camlinternalFormat.ml:2568:46>>*/ fmt_result =
-           [0,
-            [14,
-              /*<<camlinternalFormat.ml:2568:31>>*/ get_pad_opt(40),
-             sub_fmtty,
-             fmt_rest$7]];
+           [0, [14, _Y_, sub_fmtty, fmt_rest$7]];
           break a;
          case 44:
-           /*<<camlinternalFormat.ml:2403:27>>*/ fmt_result =
-            /*<<camlinternalFormat.ml:2403:6>>*/ parse(str_ind, end_ind);
+           /*<<camlinternalFormat.ml:2403:6>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+           /*<<camlinternalFormat.ml:2403:27>>*/ fmt_result = _Y_;
           break a;
          case 67:
-          var
-           fmt_rest$10 =
-              /*<<camlinternalFormat.ml:2425:29>>*/ parse(str_ind, end_ind)[1];
+           /*<<camlinternalFormat.ml:2425:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$10 =  /*<<camlinternalFormat.ml:2425:50>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2426:9>>*/ if(get_ign(0)){
             /*<<camlinternalFormat.ml:2426:25>>*/ fmt_result =
             [0, [23, 1, fmt_rest$10]];
@@ -21022,10 +21416,11 @@
            [0, [1, fmt_rest$10]];
           break a;
          case 78:
+           /*<<camlinternalFormat.ml:2460:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
           var
-           fmt_rest$14 =
-              /*<<camlinternalFormat.ml:2460:29>>*/ parse(str_ind, end_ind)[1],
-           counter$0 =  /*<<camlinternalFormat.ml:2460:50>>*/ 2;
+           fmt_rest$14 =  /*<<camlinternalFormat.ml:2460:50>>*/ _Y_[1],
+           counter$0 = 2;
            /*<<camlinternalFormat.ml:2462:9>>*/ if(get_ign(0)){
             /*<<camlinternalFormat.ml:2464:8>>*/ fmt_result =
             [0, [23, [11, counter$0], fmt_rest$14]];
@@ -21038,59 +21433,55 @@
           var
            pad$6 =
               /*<<camlinternalFormat.ml:2439:32>>*/  /*<<camlinternalFormat.ml:2439:16>>*/ check_no_0
-              (symb,  /*<<camlinternalFormat.ml:2439:32>>*/ get_padprec(0)),
-           fmt_rest$15 =
-              /*<<camlinternalFormat.ml:2440:29>>*/ parse(str_ind, end_ind)[1];
-           /*<<camlinternalFormat.ml:2441:9>>*/ if(get_ign(0)){
+              (symb,  /*<<camlinternalFormat.ml:2439:32>>*/ get_padprec(0));
+          if(pad$6 === caml_exn_sentinel) return pad$6;
+           /*<<camlinternalFormat.ml:2440:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$15 =  /*<<camlinternalFormat.ml:2440:50>>*/ _Y_[1];
+           /*<<camlinternalFormat.ml:2441:9>>*/ if(! get_ign(0)){
+            /*<<camlinternalFormat.ml:2446:10>>*/ _Y_ =
+            make_padding_fmt_ebb(pad$6, fmt_rest$15);
            var
-            ignored$6 =
-               /*<<camlinternalFormat.ml:2442:42>>*/ [1, get_padprec_opt(95)],
+            fmt_rest$16 =  /*<<camlinternalFormat.ml:2446:43>>*/ _Y_[2],
+            pad$7 = _Y_[1],
             fmt_result =
-               /*<<camlinternalFormat.ml:2443:8>>*/ [0,
-               [23, ignored$6, fmt_rest$15]];
+               /*<<camlinternalFormat.ml:2447:8>>*/ [0,
+               [3, pad$7, fmt_rest$16]];
            break a;
           }
-          var
-           _W_ =
-              /*<<camlinternalFormat.ml:2446:10>>*/ make_padding_fmt_ebb
-              (pad$6, fmt_rest$15),
-           fmt_rest$16 =  /*<<camlinternalFormat.ml:2446:43>>*/ _W_[2],
-           pad$7 = _W_[1],
-           fmt_result =
-              /*<<camlinternalFormat.ml:2447:8>>*/ [0,
-              [3, pad$7, fmt_rest$16]];
+           /*<<camlinternalFormat.ml:2442:42>>*/ _Y_ = get_padprec_opt(95);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+           /*<<camlinternalFormat.ml:2443:8>>*/ fmt_result =
+           [0, [23, [1, _Y_], fmt_rest$15]];
           break a;
          case 91:
-           /*<<camlinternalFormat.ml:2570:31>>*/ _W_ =
+           /*<<camlinternalFormat.ml:2570:31>>*/ _Y_ =
            parse_char_set(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
           var
-           char_set =  /*<<camlinternalFormat.ml:2570:61>>*/ _W_[2],
-           next_ind = _W_[1],
-           fmt_rest$19 =
-              /*<<camlinternalFormat.ml:2571:29>>*/ parse(next_ind, end_ind)
-              [1];
+           char_set =  /*<<camlinternalFormat.ml:2570:61>>*/ _Y_[2],
+           next_ind = _Y_[1],
+           _Y_ =
+              /*<<camlinternalFormat.ml:2571:29>>*/ parse(next_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$19 =  /*<<camlinternalFormat.ml:2571:51>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2572:9>>*/ if(get_ign(0)){
-           var
-            ignored$8 =
-               /*<<camlinternalFormat.ml:2573:45>>*/ [10,
-               get_pad_opt(95),
-               char_set],
-            fmt_result =
-               /*<<camlinternalFormat.ml:2574:8>>*/ [0,
-               [23, ignored$8, fmt_rest$19]];
+            /*<<camlinternalFormat.ml:2573:45>>*/ _Y_ = get_pad_opt(95);
+           if(_Y_ === caml_exn_sentinel) return _Y_;
+            /*<<camlinternalFormat.ml:2574:8>>*/ fmt_result =
+            [0, [23, [10, _Y_, char_set], fmt_rest$19]];
            break a;
           }
+           /*<<camlinternalFormat.ml:2576:32>>*/ _Y_ = get_pad_opt(91);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
            /*<<camlinternalFormat.ml:2576:47>>*/ fmt_result =
-           [0,
-            [20,
-              /*<<camlinternalFormat.ml:2576:32>>*/ get_pad_opt(91),
-             char_set,
-             fmt_rest$19]];
+           [0, [20, _Y_, char_set, fmt_rest$19]];
           break a;
          case 97:
+           /*<<camlinternalFormat.ml:2534:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
           var
-           fmt_rest$20 =
-              /*<<camlinternalFormat.ml:2534:29>>*/ parse(str_ind, end_ind)[1],
+           fmt_rest$20 =  /*<<camlinternalFormat.ml:2534:50>>*/ _Y_[1],
            fmt_result =
               /*<<camlinternalFormat.ml:2535:6>>*/ [0, [15, fmt_rest$20]];
           break a;
@@ -21102,15 +21493,19 @@
                       ? [0, [23, 0, fmt_rest]]
                       : [0, [0, fmt_rest]] /*<<camlinternalFormat.ml:2408:36>>*/ ;
              },
-           fmt_rest$21 =
-              /*<<camlinternalFormat.ml:2415:29>>*/ parse(str_ind, end_ind)[1],
-           _W_ =  /*<<camlinternalFormat.ml:2416:18>>*/ get_pad_opt(99);
-           /*<<camlinternalFormat.ml:2416:33>>*/ if(! _W_){
+           _Y_ =
+              /*<<camlinternalFormat.ml:2415:29>>*/ parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var
+           fmt_rest$21 =  /*<<camlinternalFormat.ml:2415:50>>*/ _Y_[1],
+           _Y_ =  /*<<camlinternalFormat.ml:2416:18>>*/ get_pad_opt(99);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+           /*<<camlinternalFormat.ml:2416:33>>*/ if(! _Y_){
             /*<<camlinternalFormat.ml:2417:38>>*/ fmt_result =
              /*<<camlinternalFormat.ml:2417:18>>*/ char_format(fmt_rest$21);
            break a;
           }
-          var n =  /*<<camlinternalFormat.ml:2416:33>>*/ _W_[1];
+          var n =  /*<<camlinternalFormat.ml:2416:33>>*/ _Y_[1];
           if(0 === n){
             /*<<camlinternalFormat.ml:2411:11>>*/ if(get_ign(0)){
              /*<<camlinternalFormat.ml:2412:13>>*/ fmt_result =
@@ -21126,14 +21521,16 @@
              /*<<camlinternalFormat.ml:2422:47>>*/ char_format(fmt_rest$21);
            break a;
           }
-           /*<<camlinternalFormat.ml:2421:50>>*/ fmt_result =
-            /*<<camlinternalFormat.ml:2127:4>>*/ invalid_format_message
+           /*<<camlinternalFormat.ml:2127:4>>*/ _Y_ =
+           invalid_format_message
             (str_ind, "non-zero widths are unsupported for %c conversions");
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+           /*<<camlinternalFormat.ml:2421:50>>*/ fmt_result = _Y_;
           break a;
          case 114:
-          var
-           fmt_rest$22 =
-              /*<<camlinternalFormat.ml:2540:29>>*/ parse(str_ind, end_ind)[1];
+           /*<<camlinternalFormat.ml:2540:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$22 =  /*<<camlinternalFormat.ml:2540:50>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2541:9>>*/ if(get_ign(0)){
             /*<<camlinternalFormat.ml:2541:25>>*/ fmt_result =
             [0, [23, 2, fmt_rest$22]];
@@ -21146,31 +21543,32 @@
           var
            pad$9 =
               /*<<camlinternalFormat.ml:2429:32>>*/  /*<<camlinternalFormat.ml:2429:16>>*/ check_no_0
-              (symb,  /*<<camlinternalFormat.ml:2429:32>>*/ get_padprec(0)),
-           fmt_rest$23 =
-              /*<<camlinternalFormat.ml:2430:29>>*/ parse(str_ind, end_ind)[1];
-           /*<<camlinternalFormat.ml:2431:9>>*/ if(get_ign(0)){
+              (symb,  /*<<camlinternalFormat.ml:2429:32>>*/ get_padprec(0));
+          if(pad$9 === caml_exn_sentinel) return pad$9;
+           /*<<camlinternalFormat.ml:2430:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$23 =  /*<<camlinternalFormat.ml:2430:50>>*/ _Y_[1];
+           /*<<camlinternalFormat.ml:2431:9>>*/ if(! get_ign(0)){
+            /*<<camlinternalFormat.ml:2436:10>>*/ _Y_ =
+            make_padding_fmt_ebb(pad$9, fmt_rest$23);
            var
-            ignored$9 =
-               /*<<camlinternalFormat.ml:2432:37>>*/ [0, get_padprec_opt(95)],
+            fmt_rest$24 =  /*<<camlinternalFormat.ml:2436:43>>*/ _Y_[2],
+            pad$10 = _Y_[1],
             fmt_result =
-               /*<<camlinternalFormat.ml:2433:8>>*/ [0,
-               [23, ignored$9, fmt_rest$23]];
+               /*<<camlinternalFormat.ml:2437:8>>*/ [0,
+               [2, pad$10, fmt_rest$24]];
            break a;
           }
-           /*<<camlinternalFormat.ml:2436:10>>*/ _W_ =
-           make_padding_fmt_ebb(pad$9, fmt_rest$23);
-          var
-           fmt_rest$24 =  /*<<camlinternalFormat.ml:2436:43>>*/ _W_[2],
-           pad$10 = _W_[1],
-           fmt_result =
-              /*<<camlinternalFormat.ml:2437:8>>*/ [0,
-              [2, pad$10, fmt_rest$24]];
+           /*<<camlinternalFormat.ml:2432:37>>*/ _Y_ = get_padprec_opt(95);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+           /*<<camlinternalFormat.ml:2433:8>>*/ fmt_result =
+           [0, [23, [0, _Y_], fmt_rest$23]];
           break a;
          case 116:
+           /*<<camlinternalFormat.ml:2537:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
           var
-           fmt_rest$25 =
-              /*<<camlinternalFormat.ml:2537:29>>*/ parse(str_ind, end_ind)[1],
+           fmt_rest$25 =  /*<<camlinternalFormat.ml:2537:50>>*/ _Y_[1],
            fmt_result =
               /*<<camlinternalFormat.ml:2538:6>>*/ [0, [16, fmt_rest$25]];
           break a;
@@ -21178,64 +21576,65 @@
           var
            sub_end$0 =
               /*<<camlinternalFormat.ml:2550:20>>*/ search_subformat_end
-              (str_ind, end_ind, 125),
-           sub_fmt$0 =
-              /*<<camlinternalFormat.ml:2551:28>>*/ parse(str_ind, sub_end$0)
-              [1],
-           fmt_rest$26 =
+              (str_ind, end_ind, 125);
+          if(sub_end$0 === caml_exn_sentinel) return sub_end$0;
+           /*<<camlinternalFormat.ml:2551:28>>*/ _Y_ =
+           parse(str_ind, sub_end$0);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var
+           sub_fmt$0 =  /*<<camlinternalFormat.ml:2551:49>>*/ _Y_[1],
+           _Y_ =
               /*<<camlinternalFormat.ml:2552:29>>*/ parse
-               (sub_end$0 + 2 | 0, end_ind)
-              [1],
+              (sub_end$0 + 2 | 0, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var
+           fmt_rest$26 =  /*<<camlinternalFormat.ml:2552:56>>*/ _Y_[1],
            sub_fmtty$0 =
               /*<<camlinternalFormat.ml:2553:22>>*/ fmtty_of_fmt(sub_fmt$0);
            /*<<camlinternalFormat.ml:2554:9>>*/ if(get_ign(0)){
-           var
-            ignored$10 =
-               /*<<camlinternalFormat.ml:2555:42>>*/ [8,
-               get_pad_opt(95),
-               sub_fmtty$0],
-            fmt_result =
-               /*<<camlinternalFormat.ml:2556:8>>*/ [0,
-               [23, ignored$10, fmt_rest$26]];
+            /*<<camlinternalFormat.ml:2555:42>>*/ _Y_ = get_pad_opt(95);
+           if(_Y_ === caml_exn_sentinel) return _Y_;
+            /*<<camlinternalFormat.ml:2556:8>>*/ fmt_result =
+            [0, [23, [8, _Y_, sub_fmtty$0], fmt_rest$26]];
            break a;
           }
+           /*<<camlinternalFormat.ml:2558:29>>*/ _Y_ = get_pad_opt(123);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
            /*<<camlinternalFormat.ml:2558:44>>*/ fmt_result =
-           [0,
-            [13,
-              /*<<camlinternalFormat.ml:2558:29>>*/ get_pad_opt(123),
-             sub_fmtty$0,
-             fmt_rest$26]];
+           [0, [13, _Y_, sub_fmtty$0, fmt_rest$26]];
           break a;
          case 66:
          case 98:
           var
            pad$3 =
               /*<<camlinternalFormat.ml:2524:32>>*/  /*<<camlinternalFormat.ml:2524:16>>*/ check_no_0
-              (symb,  /*<<camlinternalFormat.ml:2524:32>>*/ get_padprec(0)),
-           fmt_rest$8 =
-              /*<<camlinternalFormat.ml:2525:29>>*/ parse(str_ind, end_ind)[1];
-           /*<<camlinternalFormat.ml:2526:9>>*/ if(get_ign(0)){
+              (symb,  /*<<camlinternalFormat.ml:2524:32>>*/ get_padprec(0));
+          if(pad$3 === caml_exn_sentinel) return pad$3;
+           /*<<camlinternalFormat.ml:2525:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$8 =  /*<<camlinternalFormat.ml:2525:50>>*/ _Y_[1];
+           /*<<camlinternalFormat.ml:2526:9>>*/ if(! get_ign(0)){
+            /*<<camlinternalFormat.ml:2531:10>>*/ _Y_ =
+            make_padding_fmt_ebb(pad$3, fmt_rest$8);
            var
-            ignored$3 =
-               /*<<camlinternalFormat.ml:2527:35>>*/ [7, get_padprec_opt(95)],
+            fmt_rest$9 =  /*<<camlinternalFormat.ml:2531:43>>*/ _Y_[2],
+            pad$4 = _Y_[1],
             fmt_result =
-               /*<<camlinternalFormat.ml:2528:8>>*/ [0,
-               [23, ignored$3, fmt_rest$8]];
+               /*<<camlinternalFormat.ml:2532:8>>*/ [0,
+               [9, pad$4, fmt_rest$9]];
            break a;
           }
-           /*<<camlinternalFormat.ml:2531:10>>*/ _W_ =
-           make_padding_fmt_ebb(pad$3, fmt_rest$8);
-          var
-           fmt_rest$9 =  /*<<camlinternalFormat.ml:2531:43>>*/ _W_[2],
-           pad$4 = _W_[1],
-           fmt_result =
-              /*<<camlinternalFormat.ml:2532:8>>*/ [0, [9, pad$4, fmt_rest$9]];
+           /*<<camlinternalFormat.ml:2527:35>>*/ _Y_ = get_padprec_opt(95);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+           /*<<camlinternalFormat.ml:2528:8>>*/ fmt_result =
+           [0, [23, [7, _Y_], fmt_rest$8]];
           break a;
          case 37:
          case 64:
+           /*<<camlinternalFormat.ml:2547:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
           var
-           fmt_rest$6 =
-              /*<<camlinternalFormat.ml:2547:29>>*/ parse(str_ind, end_ind)[1],
+           fmt_rest$6 =  /*<<camlinternalFormat.ml:2547:50>>*/ _Y_[1],
            fmt_result =
               /*<<camlinternalFormat.ml:2548:6>>*/ [0, [12, symb, fmt_rest$6]];
           break a;
@@ -21247,26 +21646,26 @@
             symb$0 =
                /*<<camlinternalFormat.ml:2467:63>>*/ caml_string_get
                (str, str_ind),
-            _W_ =  /*<<camlinternalFormat.ml:2921:25>>*/ symb$0 - 88 | 0;
+            _Y_ =  /*<<camlinternalFormat.ml:2921:25>>*/ symb$0 - 88 | 0;
            b:
            {
-            if(32 >= _W_ >>> 0)
-             switch(_W_){
+            if(32 >= _Y_ >>> 0)
+             switch(_Y_){
                case 0:
                case 12:
                case 17:
                case 23:
                case 29:
                case 32:
-                 /*<<camlinternalFormat.ml:2922:43>>*/ _W_ = 1; break b;
+                 /*<<camlinternalFormat.ml:2922:43>>*/ _Y_ = 1; break b;
              }
-             /*<<camlinternalFormat.ml:2923:11>>*/ _W_ = 0;
+             /*<<camlinternalFormat.ml:2923:11>>*/ _Y_ = 0;
            }
-            /*<<camlinternalFormat.ml:2467:77>>*/ if(_W_) break;
+            /*<<camlinternalFormat.ml:2467:77>>*/ if(_Y_) break;
           }
-          var
-           fmt_rest$13 =
-              /*<<camlinternalFormat.ml:2468:29>>*/ parse(str_ind, end_ind)[1];
+           /*<<camlinternalFormat.ml:2468:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$13 =  /*<<camlinternalFormat.ml:2468:50>>*/ _Y_[1];
           b:
           {
             /*<<camlinternalFormat.ml:2926:29>>*/ if(108 <= symb){
@@ -21283,15 +21682,15 @@
              /*<<camlinternalFormat.ml:2928:13>>*/ counter = 2;
             break b;
            }
-            /*<<camlinternalFormat.ml:2928:34>>*/ caml_raise_exn_with_arg
-            (Assert_failure, _T_);
+            /*<<camlinternalFormat.ml:2928:34>>*/ return caml_raise_sentinel
+                   (caml_maybe_attach_backtrace([0, Assert_failure, _T_], 1));
           }
            /*<<camlinternalFormat.ml:2470:9>>*/ if(get_ign(0)){
            var
-            ignored$5 =  /*<<camlinternalFormat.ml:2471:8>>*/ [11, counter],
+            ignored$0 =  /*<<camlinternalFormat.ml:2471:8>>*/ [11, counter],
             fmt_result =
                /*<<camlinternalFormat.ml:2472:8>>*/ [0,
-               [23, ignored$5, fmt_rest$13]];
+               [23, ignored$0, fmt_rest$13]];
            break a;
           }
            /*<<camlinternalFormat.ml:2474:8>>*/ fmt_result =
@@ -21302,9 +21701,11 @@
          case 43:
          case 45:
          case 95:
+           /*<<camlinternalFormat.ml:2578:6>>*/ _Y_ = failwith_message(_K_);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
            /*<<camlinternalFormat.ml:2581:24>>*/ fmt_result =
             /*<<camlinternalFormat.ml:2578:6>>*/ caml_call3
-            (failwith_message(_K_), str, pct_ind, symb);
+            (_Y_, str, pct_ind, symb);
           break a;
          case 88:
          case 100:
@@ -21312,40 +21713,37 @@
          case 111:
          case 117:
          case 120:
-           /*<<camlinternalFormat.ml:2450:8>>*/ _W_ = get_space(0);
+           /*<<camlinternalFormat.ml:2450:8>>*/ _Y_ = get_space(0);
           var
-           _X_ =  /*<<camlinternalFormat.ml:2449:65>>*/ get_hash(0),
+           _Z_ =  /*<<camlinternalFormat.ml:2449:65>>*/ get_hash(0),
            iconv$2 =
               /*<<camlinternalFormat.ml:2449:51>>*/  /*<<camlinternalFormat.ml:2449:18>>*/ compute_int_conv
               (pct_ind,
                str_ind,
                 /*<<camlinternalFormat.ml:2449:51>>*/ get_plus(0),
-               _X_,
-               _W_,
-               symb),
-           fmt_rest$17 =
-              /*<<camlinternalFormat.ml:2451:29>>*/ parse(str_ind, end_ind)[1];
+               _Z_,
+               _Y_,
+               symb);
+          if(iconv$2 === caml_exn_sentinel) return iconv$2;
+           /*<<camlinternalFormat.ml:2451:29>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$17 =  /*<<camlinternalFormat.ml:2451:50>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2452:9>>*/ if(get_ign(0)){
-           var
-            ignored$7 =
-               /*<<camlinternalFormat.ml:2453:42>>*/ [2,
-               iconv$2,
-               get_pad_opt(95)],
-            fmt_result =
-               /*<<camlinternalFormat.ml:2454:8>>*/ [0,
-               [23, ignored$7, fmt_rest$17]];
+            /*<<camlinternalFormat.ml:2453:42>>*/ _Y_ = get_pad_opt(95);
+           if(_Y_ === caml_exn_sentinel) return _Y_;
+            /*<<camlinternalFormat.ml:2454:8>>*/ fmt_result =
+            [0, [23, [2, iconv$2, _Y_], fmt_rest$17]];
            break a;
           }
-           /*<<camlinternalFormat.ml:2457:48>>*/ _W_ = get_prec(0);
-           /*<<camlinternalFormat.ml:2457:31>>*/ _W_ =
-            /*<<camlinternalFormat.ml:2457:10>>*/ make_padprec_fmt_ebb
-            ( /*<<camlinternalFormat.ml:2457:31>>*/ get_int_pad(0),
-             _W_,
-             fmt_rest$17);
+           /*<<camlinternalFormat.ml:2457:48>>*/ _Y_ = get_prec(0);
+           /*<<camlinternalFormat.ml:2457:31>>*/ _Z_ = get_int_pad(0);
+          if(_Z_ === caml_exn_sentinel) return _Z_;
+           /*<<camlinternalFormat.ml:2457:10>>*/ _Z_ =
+           make_padprec_fmt_ebb(_Z_, _Y_, fmt_rest$17);
           var
-           fmt_rest$18 =  /*<<camlinternalFormat.ml:2457:70>>*/ _W_[3],
-           prec$4 = _W_[2],
-           pad$8 = _W_[1],
+           fmt_rest$18 =  /*<<camlinternalFormat.ml:2457:70>>*/ _Z_[3],
+           prec$4 = _Z_[2],
+           pad$8 = _Z_[1],
            fmt_result =
               /*<<camlinternalFormat.ml:2458:8>>*/ [0,
               [4, iconv$2, pad$8, prec$4, fmt_rest$18]];
@@ -21361,22 +21759,27 @@
           var
            space$1 =  /*<<camlinternalFormat.ml:2514:38>>*/ get_space(0),
            hash$1 =  /*<<camlinternalFormat.ml:2514:24>>*/ get_hash(0),
-           plus$2 =  /*<<camlinternalFormat.ml:2514:10>>*/ get_plus(0),
-           flag =
-              /*<<camlinternalFormat.ml:2968:4>>*/ plus$2
-              ? space$1
-                ? legacy_behavior$0
-                  ? 1
-                  :  /*<<camlinternalFormat.ml:2975:11>>*/ incompatible_flag
-                    (pct_ind, str_ind, 32, cst)
-                : 1
-              : space$1 ? 2 : 0;
+           plus$2 =  /*<<camlinternalFormat.ml:2514:10>>*/ get_plus(0);
+           /*<<camlinternalFormat.ml:2968:4>>*/ if(plus$2)
+           if(space$1)
+             /*<<camlinternalFormat.ml:2974:6>>*/ if(legacy_behavior$0)
+             var flag =  /*<<camlinternalFormat.ml:2974:30>>*/ 1;
+            else{
+              /*<<camlinternalFormat.ml:2975:11>>*/ _Z_ =
+              incompatible_flag(pct_ind, str_ind, 32, cst);
+             if(_Z_ === caml_exn_sentinel) return _Z_;
+              /*<<camlinternalFormat.ml:2975:54>>*/ flag = _Z_;
+            }
+           else
+             /*<<camlinternalFormat.ml:2971:22>>*/ flag = 1;
+          else
+            /*<<camlinternalFormat.ml:2968:4>>*/ flag = space$1 ? 2 : 0;
           b:
           {
             /*<<camlinternalFormat.ml:2976:4>>*/ if(73 <= symb){
-            _W_ = symb - 101 | 0;
-            if(3 >= _W_ >>> 0)
-             switch(_W_){
+            _Z_ = symb - 101 | 0;
+            if(3 >= _Z_ >>> 0)
+             switch(_Z_){
                case 0:
                 var kind =  /*<<camlinternalFormat.ml:2978:16>>*/ 1; break b;
                case 1:
@@ -21406,86 +21809,87 @@
              /*<<camlinternalFormat.ml:2984:20>>*/ kind = 5;
             break b;
            }
-            /*<<camlinternalFormat.ml:2986:11>>*/ caml_raise_exn_with_arg
-            (Assert_failure, _V_);
+            /*<<camlinternalFormat.ml:2986:11>>*/ return caml_raise_sentinel
+                   (caml_maybe_attach_backtrace([0, Assert_failure, _V_], 1));
           }
           var
            fconv =  /*<<camlinternalFormat.ml:2987:4>>*/ [0, flag, kind],
-           fmt_rest$11 =
-              /*<<camlinternalFormat.ml:2515:29>>*/ parse(str_ind, end_ind)[1];
+           _Z_ =
+              /*<<camlinternalFormat.ml:2515:29>>*/ parse(str_ind, end_ind);
+          if(_Z_ === caml_exn_sentinel) return _Z_;
+          var fmt_rest$11 =  /*<<camlinternalFormat.ml:2515:50>>*/ _Z_[1];
            /*<<camlinternalFormat.ml:2516:9>>*/ if(! get_ign(0)){
-            /*<<camlinternalFormat.ml:2521:44>>*/ _W_ = get_prec(0);
-            /*<<camlinternalFormat.ml:2521:31>>*/ _W_ =
+            /*<<camlinternalFormat.ml:2521:44>>*/ _Z_ = get_prec(0);
+            /*<<camlinternalFormat.ml:2521:31>>*/ _Z_ =
              /*<<camlinternalFormat.ml:2521:10>>*/ make_padprec_fmt_ebb
              ( /*<<camlinternalFormat.ml:2521:31>>*/ get_pad(0),
-              _W_,
+              _Z_,
               fmt_rest$11);
            var
-            fmt_rest$12 =  /*<<camlinternalFormat.ml:2521:66>>*/ _W_[3],
-            prec$3 = _W_[2],
-            pad$5 = _W_[1],
+            fmt_rest$12 =  /*<<camlinternalFormat.ml:2521:66>>*/ _Z_[3],
+            prec$3 = _Z_[2],
+            pad$5 = _Z_[1],
             fmt_result =
                /*<<camlinternalFormat.ml:2522:8>>*/ [0,
                [8, fconv, pad$5, prec$3, fmt_rest$12]];
            break a;
           }
-           /*<<camlinternalFormat.ml:2395:32>>*/ _W_ = get_prec(0);
-           /*<<camlinternalFormat.ml:2395:43>>*/ if(typeof _W_ === "number")
-           _W_ =
-            _W_
-             ?  /*<<camlinternalFormat.ml:2398:30>>*/ incompatible_flag
-               (pct_ind, str_ind, 95, cst$2)
-             : 0;
+           /*<<camlinternalFormat.ml:2395:32>>*/ _Z_ = get_prec(0);
+           /*<<camlinternalFormat.ml:2395:43>>*/ if(typeof _Z_ === "number")
+           if(_Z_){
+             /*<<camlinternalFormat.ml:2398:30>>*/ _Z_ =
+             incompatible_flag(pct_ind, str_ind, 95, cst$2);
+            if(_Z_ === caml_exn_sentinel) return _Z_;
+           }
+           else
+             /*<<camlinternalFormat.ml:2396:30>>*/ _Z_ = 0;
           else
            var
-            ndec =  /*<<camlinternalFormat.ml:2395:43>>*/ _W_[1],
-            _W_ =  /*<<camlinternalFormat.ml:2397:30>>*/ [0, ndec];
+            ndec =  /*<<camlinternalFormat.ml:2395:43>>*/ _Z_[1],
+            _Z_ =  /*<<camlinternalFormat.ml:2397:30>>*/ [0, ndec];
+           /*<<camlinternalFormat.ml:2517:37>>*/ _Y_ = get_pad_opt(95);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
           var
-           ignored$4 =
-              /*<<camlinternalFormat.ml:2517:37>>*/ [6, get_pad_opt(95), _W_],
+           ignored =  /*<<camlinternalFormat.ml:2517:52>>*/ [6, _Y_, _Z_],
            fmt_result =
               /*<<camlinternalFormat.ml:2518:8>>*/ [0,
-              [23, ignored$4, fmt_rest$11]];
+              [23, ignored, fmt_rest$11]];
           break a;
        }
        /*<<camlinternalFormat.ml:2401:4>>*/ if(108 <= symb){
        if(111 > symb)
         switch(symb - 108 | 0){
           case 0:
-            /*<<camlinternalFormat.ml:2478:25>>*/ _W_ =
+            /*<<camlinternalFormat.ml:2478:25>>*/ _Y_ =
             caml_string_get(str, str_ind);
-            /*<<camlinternalFormat.ml:2478:10>>*/ _X_ = get_space(0);
+            /*<<camlinternalFormat.ml:2478:10>>*/ _Z_ = get_space(0);
            var
-            _Y_ =  /*<<camlinternalFormat.ml:2477:61>>*/ get_hash(0),
+            ___ =  /*<<camlinternalFormat.ml:2477:61>>*/ get_hash(0),
             iconv =
                /*<<camlinternalFormat.ml:2477:47>>*/  /*<<camlinternalFormat.ml:2477:8>>*/ compute_int_conv
                (pct_ind,
                 str_ind + 1 | 0,
                  /*<<camlinternalFormat.ml:2477:47>>*/ get_plus(0),
-                _Y_,
-                _X_,
-                _W_),
-            fmt_rest =
-               /*<<camlinternalFormat.ml:2479:29>>*/ parse
-                (str_ind + 1 | 0, end_ind)
-               [1];
+                ___,
+                _Z_,
+                _Y_);
+           if(iconv === caml_exn_sentinel) return iconv;
+            /*<<camlinternalFormat.ml:2479:29>>*/ ___ =
+            parse(str_ind + 1 | 0, end_ind);
+           if(___ === caml_exn_sentinel) return ___;
+           var fmt_rest =  /*<<camlinternalFormat.ml:2479:56>>*/ ___[1];
             /*<<camlinternalFormat.ml:2480:9>>*/ if(get_ign(0)){
-            var
-             ignored =
-                /*<<camlinternalFormat.ml:2481:44>>*/ [3,
-                iconv,
-                get_pad_opt(95)],
-             fmt_result =
-                /*<<camlinternalFormat.ml:2482:8>>*/ [0,
-                [23, ignored, fmt_rest]];
+             /*<<camlinternalFormat.ml:2481:44>>*/ ___ = get_pad_opt(95);
+            if(___ === caml_exn_sentinel) return ___;
+             /*<<camlinternalFormat.ml:2482:8>>*/ fmt_result =
+             [0, [23, [3, iconv, ___], fmt_rest]];
             break a;
            }
-            /*<<camlinternalFormat.ml:2485:48>>*/ _Y_ = get_prec(0);
-            /*<<camlinternalFormat.ml:2485:31>>*/ _Y_ =
-             /*<<camlinternalFormat.ml:2485:10>>*/ make_padprec_fmt_ebb
-             ( /*<<camlinternalFormat.ml:2485:31>>*/ get_int_pad(0),
-              _Y_,
-              fmt_rest);
+            /*<<camlinternalFormat.ml:2485:48>>*/ ___ = get_prec(0);
+            /*<<camlinternalFormat.ml:2485:31>>*/ _Y_ = get_int_pad(0);
+           if(_Y_ === caml_exn_sentinel) return _Y_;
+            /*<<camlinternalFormat.ml:2485:10>>*/ _Y_ =
+            make_padprec_fmt_ebb(_Y_, ___, fmt_rest);
            var
             fmt_rest$0 =  /*<<camlinternalFormat.ml:2485:70>>*/ _Y_[3],
             prec$0 = _Y_[2],
@@ -21497,42 +21901,38 @@
           case 2:
             /*<<camlinternalFormat.ml:2490:39>>*/ _Y_ =
             caml_string_get(str, str_ind);
-            /*<<camlinternalFormat.ml:2490:24>>*/ _W_ = get_space(0);
-            /*<<camlinternalFormat.ml:2490:10>>*/ _X_ = get_hash(0);
+            /*<<camlinternalFormat.ml:2490:24>>*/ ___ = get_space(0);
+            /*<<camlinternalFormat.ml:2490:10>>*/ _Z_ = get_hash(0);
            var
             iconv$0 =
                /*<<camlinternalFormat.ml:2489:47>>*/  /*<<camlinternalFormat.ml:2489:8>>*/ compute_int_conv
                (pct_ind,
                 str_ind + 1 | 0,
                  /*<<camlinternalFormat.ml:2489:47>>*/ get_plus(0),
-                _X_,
-                _W_,
-                _Y_),
-            fmt_rest$1 =
-               /*<<camlinternalFormat.ml:2491:29>>*/ parse
-                (str_ind + 1 | 0, end_ind)
-               [1];
+                _Z_,
+                ___,
+                _Y_);
+           if(iconv$0 === caml_exn_sentinel) return iconv$0;
+            /*<<camlinternalFormat.ml:2491:29>>*/ _Z_ =
+            parse(str_ind + 1 | 0, end_ind);
+           if(_Z_ === caml_exn_sentinel) return _Z_;
+           var fmt_rest$1 =  /*<<camlinternalFormat.ml:2491:56>>*/ _Z_[1];
             /*<<camlinternalFormat.ml:2492:9>>*/ if(get_ign(0)){
-            var
-             ignored$0 =
-                /*<<camlinternalFormat.ml:2493:48>>*/ [4,
-                iconv$0,
-                get_pad_opt(95)],
-             fmt_result =
-                /*<<camlinternalFormat.ml:2494:8>>*/ [0,
-                [23, ignored$0, fmt_rest$1]];
+             /*<<camlinternalFormat.ml:2493:48>>*/ _Z_ = get_pad_opt(95);
+            if(_Z_ === caml_exn_sentinel) return _Z_;
+             /*<<camlinternalFormat.ml:2494:8>>*/ fmt_result =
+             [0, [23, [4, iconv$0, _Z_], fmt_rest$1]];
             break a;
            }
-            /*<<camlinternalFormat.ml:2497:48>>*/ _X_ = get_prec(0);
-            /*<<camlinternalFormat.ml:2497:31>>*/ _X_ =
-             /*<<camlinternalFormat.ml:2497:10>>*/ make_padprec_fmt_ebb
-             ( /*<<camlinternalFormat.ml:2497:31>>*/ get_int_pad(0),
-              _X_,
-              fmt_rest$1);
+            /*<<camlinternalFormat.ml:2497:48>>*/ _Z_ = get_prec(0);
+            /*<<camlinternalFormat.ml:2497:31>>*/ _Y_ = get_int_pad(0);
+           if(_Y_ === caml_exn_sentinel) return _Y_;
+            /*<<camlinternalFormat.ml:2497:10>>*/ _Y_ =
+            make_padprec_fmt_ebb(_Y_, _Z_, fmt_rest$1);
            var
-            fmt_rest$2 =  /*<<camlinternalFormat.ml:2497:70>>*/ _X_[3],
-            prec$1 = _X_[2],
-            pad$1 = _X_[1],
+            fmt_rest$2 =  /*<<camlinternalFormat.ml:2497:70>>*/ _Y_[3],
+            prec$1 = _Y_[2],
+            pad$1 = _Y_[1],
             fmt_result =
                /*<<camlinternalFormat.ml:2498:8>>*/ [0,
                [6, iconv$0, pad$1, prec$1, fmt_rest$2]];
@@ -21540,89 +21940,98 @@
         }
       }
       else if(76 === symb){
-        /*<<camlinternalFormat.ml:2502:25>>*/ _X_ =
+        /*<<camlinternalFormat.ml:2502:25>>*/ _Y_ =
         caml_string_get(str, str_ind);
-        /*<<camlinternalFormat.ml:2502:10>>*/ _Y_ = get_space(0);
-        /*<<camlinternalFormat.ml:2501:61>>*/ _W_ = get_hash(0);
+        /*<<camlinternalFormat.ml:2502:10>>*/ _Z_ = get_space(0);
+        /*<<camlinternalFormat.ml:2501:61>>*/ ___ = get_hash(0);
        var
         iconv$1 =
            /*<<camlinternalFormat.ml:2501:47>>*/  /*<<camlinternalFormat.ml:2501:8>>*/ compute_int_conv
            (pct_ind,
             str_ind + 1 | 0,
              /*<<camlinternalFormat.ml:2501:47>>*/ get_plus(0),
-            _W_,
-            _Y_,
-            _X_),
-        fmt_rest$3 =
-           /*<<camlinternalFormat.ml:2503:29>>*/ parse
-            (str_ind + 1 | 0, end_ind)
-           [1];
+            ___,
+            _Z_,
+            _Y_);
+       if(iconv$1 === caml_exn_sentinel) return iconv$1;
+        /*<<camlinternalFormat.ml:2503:29>>*/ ___ =
+        parse(str_ind + 1 | 0, end_ind);
+       if(___ === caml_exn_sentinel) return ___;
+       var fmt_rest$3 =  /*<<camlinternalFormat.ml:2503:56>>*/ ___[1];
         /*<<camlinternalFormat.ml:2504:9>>*/ if(get_ign(0)){
-        var
-         ignored$1 =
-            /*<<camlinternalFormat.ml:2505:44>>*/ [5,
-            iconv$1,
-            get_pad_opt(95)],
-         fmt_result =
-            /*<<camlinternalFormat.ml:2506:8>>*/ [0,
-            [23, ignored$1, fmt_rest$3]];
+         /*<<camlinternalFormat.ml:2505:44>>*/ ___ = get_pad_opt(95);
+        if(___ === caml_exn_sentinel) return ___;
+         /*<<camlinternalFormat.ml:2506:8>>*/ fmt_result =
+         [0, [23, [5, iconv$1, ___], fmt_rest$3]];
         break a;
        }
-        /*<<camlinternalFormat.ml:2509:48>>*/ _W_ = get_prec(0);
-        /*<<camlinternalFormat.ml:2509:31>>*/ _W_ =
-         /*<<camlinternalFormat.ml:2509:10>>*/ make_padprec_fmt_ebb
-         ( /*<<camlinternalFormat.ml:2509:31>>*/ get_int_pad(0),
-          _W_,
-          fmt_rest$3);
+        /*<<camlinternalFormat.ml:2509:48>>*/ ___ = get_prec(0);
+        /*<<camlinternalFormat.ml:2509:31>>*/ _Y_ = get_int_pad(0);
+       if(_Y_ === caml_exn_sentinel) return _Y_;
+        /*<<camlinternalFormat.ml:2509:10>>*/ _Y_ =
+        make_padprec_fmt_ebb(_Y_, ___, fmt_rest$3);
        var
-        fmt_rest$4 =  /*<<camlinternalFormat.ml:2509:70>>*/ _W_[3],
-        prec$2 = _W_[2],
-        pad$2 = _W_[1],
+        fmt_rest$4 =  /*<<camlinternalFormat.ml:2509:70>>*/ _Y_[3],
+        prec$2 = _Y_[2],
+        pad$2 = _Y_[1],
         fmt_result =
            /*<<camlinternalFormat.ml:2510:8>>*/ [0,
            [7, iconv$1, pad$2, prec$2, fmt_rest$4]];
        break a;
       }
+       /*<<camlinternalFormat.ml:2583:6>>*/ _Y_ = failwith_message(_J_);
+      if(_Y_ === caml_exn_sentinel) return _Y_;
        /*<<camlinternalFormat.ml:2585:60>>*/ fmt_result =
         /*<<camlinternalFormat.ml:2583:6>>*/ caml_call3
-        (failwith_message(_J_), str, str_ind - 1 | 0, symb);
+        (_Y_, str, str_ind - 1 | 0, symb);
      }
       /*<<camlinternalFormat.ml:2591:4>>*/ if(! legacy_behavior$0){
       var
        plus$0 =  /*<<camlinternalFormat.ml:2591:32>>*/ plus_used[1] ? 0 : plus;
-      if(plus$0)
-        /*<<camlinternalFormat.ml:2593:6>>*/ incompatible_flag
-        (pct_ind, str_ind, symb, cst);
+      if(plus$0){
+        /*<<camlinternalFormat.ml:2593:6>>*/ _Y_ =
+        incompatible_flag(pct_ind, str_ind, symb, cst);
+       if(_Y_ === caml_exn_sentinel) return _Y_;
+      }
       var
        hash$0 =  /*<<camlinternalFormat.ml:2594:4>>*/ hash_used[1] ? 0 : hash;
-      if(hash$0)
-        /*<<camlinternalFormat.ml:2595:6>>*/ incompatible_flag
-        (pct_ind, str_ind, symb, cst$0);
+      if(hash$0){
+        /*<<camlinternalFormat.ml:2595:6>>*/ _Y_ =
+        incompatible_flag(pct_ind, str_ind, symb, cst$0);
+       if(_Y_ === caml_exn_sentinel) return _Y_;
+      }
       var
        space$0 =
           /*<<camlinternalFormat.ml:2596:4>>*/ space_used[1] ? 0 : space;
-      if(space$0)
-        /*<<camlinternalFormat.ml:2597:6>>*/ incompatible_flag
-        (pct_ind, str_ind, symb, cst$1);
-       /*<<camlinternalFormat.ml:2598:4>>*/ _W_ =
+      if(space$0){
+        /*<<camlinternalFormat.ml:2597:6>>*/ _Y_ =
+        incompatible_flag(pct_ind, str_ind, symb, cst$1);
+       if(_Y_ === caml_exn_sentinel) return _Y_;
+      }
+       /*<<camlinternalFormat.ml:2598:4>>*/ _Y_ =
        pad_used[1]
         ? 0
         :  /*<<camlinternalFormat.ml:2598:25>>*/ caml_notequal([0, pad], _b_);
-       /*<<camlinternalFormat.ml:2598:4>>*/ if(_W_)
-        /*<<camlinternalFormat.ml:2599:6>>*/ incompatible_flag
-        (pct_ind, str_ind, symb, "`padding'");
-       /*<<camlinternalFormat.ml:2600:4>>*/ _W_ =
+       /*<<camlinternalFormat.ml:2598:4>>*/ if(_Y_){
+        /*<<camlinternalFormat.ml:2599:6>>*/ _Y_ =
+        incompatible_flag(pct_ind, str_ind, symb, "`padding'");
+       if(_Y_ === caml_exn_sentinel) return _Y_;
+      }
+       /*<<camlinternalFormat.ml:2600:4>>*/ _Y_ =
        prec_used[1]
         ? 0
         :  /*<<camlinternalFormat.ml:2600:25>>*/ caml_notequal([0, prec], _b_);
-       /*<<camlinternalFormat.ml:2600:4>>*/ if(_W_){
-        /*<<camlinternalFormat.ml:2601:6>>*/ _W_ = ign ? 95 : symb;
-       incompatible_flag(pct_ind, str_ind, _W_, "`precision'");
+       /*<<camlinternalFormat.ml:2600:4>>*/ if(_Y_){
+        /*<<camlinternalFormat.ml:2601:6>>*/ _Y_ = ign ? 95 : symb;
+       _Y_ = incompatible_flag(pct_ind, str_ind, _Y_, "`precision'");
+       if(_Y_ === caml_exn_sentinel) return _Y_;
       }
       var plus$1 =  /*<<camlinternalFormat.ml:2603:4>>*/ ign && plus;
-      if(plus$1)
-        /*<<camlinternalFormat.ml:2603:24>>*/ incompatible_flag
-        (pct_ind, str_ind, 95, cst);
+      if(plus$1){
+        /*<<camlinternalFormat.ml:2603:24>>*/ _Y_ =
+        incompatible_flag(pct_ind, str_ind, 95, cst);
+       if(_Y_ === caml_exn_sentinel) return _Y_;
+      }
      }
      var ign$0 =  /*<<camlinternalFormat.ml:2608:4>>*/ ign_used[1] ? 0 : ign;
      a:
@@ -21635,8 +22044,9 @@
        else if(33 !== symb && 37 > symb) break b;
         /*<<camlinternalFormat.ml:2611:39>>*/ if(legacy_behavior$0) break a;
       }
-       /*<<camlinternalFormat.ml:2613:10>>*/ incompatible_flag
-       (pct_ind, str_ind, symb, "'_'");
+       /*<<camlinternalFormat.ml:2613:10>>*/ _Y_ =
+       incompatible_flag(pct_ind, str_ind, symb, "'_'");
+      if(_Y_ === caml_exn_sentinel) return _Y_;
      }
       /*<<camlinternalFormat.ml:2615:4>>*/ return fmt_result;
     }
@@ -21647,18 +22057,17 @@
       c =  /*<<camlinternalFormat.ml:2622:12>>*/ caml_string_get(str, str_ind);
       /*<<camlinternalFormat.ml:2622:25>>*/ if(65 <= c){
       if(94 <= c){
-       var _W_ = c - 123 | 0;
-       if(2 >= _W_ >>> 0)
-        switch(_W_){
+       var _Y_ = c - 123 | 0;
+       if(2 >= _Y_ >>> 0)
+        switch(_Y_){
           case 0:
             /*<<camlinternalFormat.ml:2629:8>>*/ return parse_tag
                    (1, str_ind + 1 | 0, end_ind) /*<<camlinternalFormat.ml:2663:57>>*/ ;
           case 2:
-           var
-            fmt_rest$0 =
-               /*<<camlinternalFormat.ml:2631:31>>*/ parse
-                (str_ind + 1 | 0, end_ind)
-               [1];
+            /*<<camlinternalFormat.ml:2631:31>>*/ _Y_ =
+            parse(str_ind + 1 | 0, end_ind);
+           if(_Y_ === caml_exn_sentinel) return _Y_;
+           var fmt_rest$0 =  /*<<camlinternalFormat.ml:2631:58>>*/ _Y_[1];
             /*<<camlinternalFormat.ml:2632:8>>*/ return [0,
                    [17, 1, fmt_rest$0]];
         }
@@ -21669,32 +22078,29 @@
            /*<<camlinternalFormat.ml:2624:8>>*/ return parse_tag
                   (0, str_ind + 1 | 0, end_ind) /*<<camlinternalFormat.ml:2663:57>>*/ ;
          case 2:
-          var
-           fmt_rest$1 =
-              /*<<camlinternalFormat.ml:2626:31>>*/ parse
-               (str_ind + 1 | 0, end_ind)
-              [1];
+           /*<<camlinternalFormat.ml:2626:31>>*/ _Y_ =
+           parse(str_ind + 1 | 0, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$1 =  /*<<camlinternalFormat.ml:2626:58>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2627:8>>*/ return [0,
                   [17, 0, fmt_rest$1]];
        }
      }
      else{
        /*<<camlinternalFormat.ml:2622:25>>*/ if(10 === c){
-       var
-        fmt_rest$2 =
-           /*<<camlinternalFormat.ml:2645:31>>*/ parse
-            (str_ind + 1 | 0, end_ind)
-           [1];
+        /*<<camlinternalFormat.ml:2645:31>>*/ _Y_ =
+        parse(str_ind + 1 | 0, end_ind);
+       if(_Y_ === caml_exn_sentinel) return _Y_;
+       var fmt_rest$2 =  /*<<camlinternalFormat.ml:2645:58>>*/ _Y_[1];
         /*<<camlinternalFormat.ml:2646:8>>*/ return [0, [17, 3, fmt_rest$2]];
       }
        /*<<camlinternalFormat.ml:2622:25>>*/ if(32 <= c)
        switch(c - 32 | 0){
          case 0:
-          var
-           fmt_rest$3 =
-              /*<<camlinternalFormat.ml:2637:31>>*/ parse
-               (str_ind + 1 | 0, end_ind)
-              [1];
+           /*<<camlinternalFormat.ml:2637:31>>*/ _Y_ =
+           parse(str_ind + 1 | 0, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$3 =  /*<<camlinternalFormat.ml:2637:58>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2638:8>>*/ return [0,
                   [17, _M_, fmt_rest$3]];
          case 5:
@@ -21705,243 +22111,285 @@
              ===
                /*<<camlinternalFormat.ml:2655:42>>*/ caml_string_get
                (str, str_ind + 1 | 0)){
-           var
-            fmt_rest$4 =
-               /*<<camlinternalFormat.ml:2656:31>>*/ parse
-                (str_ind + 2 | 0, end_ind)
-               [1];
+            /*<<camlinternalFormat.ml:2656:31>>*/ _Y_ =
+            parse(str_ind + 2 | 0, end_ind);
+           if(_Y_ === caml_exn_sentinel) return _Y_;
+           var fmt_rest$4 =  /*<<camlinternalFormat.ml:2656:58>>*/ _Y_[1];
             /*<<camlinternalFormat.ml:2657:8>>*/ return [0,
                    [17, 6, fmt_rest$4]];
           }
-          var
-           fmt_rest$5 =
-              /*<<camlinternalFormat.ml:2659:31>>*/ parse(str_ind, end_ind)[1];
+           /*<<camlinternalFormat.ml:2659:31>>*/ _Y_ = parse(str_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$5 =  /*<<camlinternalFormat.ml:2659:52>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2660:8>>*/ return [0,
                   [12, 64, fmt_rest$5]];
          case 12:
-          var
-           fmt_rest$6 =
-              /*<<camlinternalFormat.ml:2634:31>>*/ parse
-               (str_ind + 1 | 0, end_ind)
-              [1];
+           /*<<camlinternalFormat.ml:2634:31>>*/ _Y_ =
+           parse(str_ind + 1 | 0, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$6 =  /*<<camlinternalFormat.ml:2634:58>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2635:8>>*/ return [0,
                   [17, _N_, fmt_rest$6]];
          case 14:
-          var
-           fmt_rest$7 =
-              /*<<camlinternalFormat.ml:2648:31>>*/ parse
-               (str_ind + 1 | 0, end_ind)
-              [1];
+           /*<<camlinternalFormat.ml:2648:31>>*/ _Y_ =
+           parse(str_ind + 1 | 0, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$7 =  /*<<camlinternalFormat.ml:2648:58>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2649:8>>*/ return [0,
                   [17, 4, fmt_rest$7]];
          case 27:
           var
            str_ind$0 =  /*<<camlinternalFormat.ml:2640:8>>*/ str_ind + 1 | 0;
           a:
-          try{
-           _W_ =
-            str_ind$0 === end_ind
-             ? 1
-             : 60
-              !==
-                /*<<camlinternalFormat.ml:2695:32>>*/ caml_string_get
-                (str, str_ind$0);
-           if(_W_)
-             /*<<camlinternalFormat.ml:2695:58>>*/ caml_raise_exn(Stdlib[8]);
-           var
-            str_ind_1 =
-               /*<<camlinternalFormat.ml:2696:24>>*/ parse_spaces
-               (str_ind$0 + 1 | 0, end_ind),
-            _W_ =
-               /*<<camlinternalFormat.ml:2697:14>>*/ caml_string_get
-               (str, str_ind_1);
+          {
            b:
-           {
-             /*<<camlinternalFormat.ml:2697:29>>*/ if(48 <= _W_){
-             if(58 <= _W_) break b;
+            /*<<camlinternalFormat.ml:2693:4>>*/ try{
+            _Y_ =
+             str_ind$0 === end_ind
+              ? 1
+              : 60
+               !==
+                 /*<<camlinternalFormat.ml:2695:32>>*/ caml_string_get
+                 (str, str_ind$0);
+            if(_Y_){
+             var
+              exn =
+                 /*<<camlinternalFormat.ml:2695:58>>*/ caml_maybe_attach_backtrace
+                 (Stdlib[8], 1);
+             break b;
             }
-            else if(45 !== _W_) break b;
-             /*<<camlinternalFormat.ml:2699:33>>*/ _W_ =
-             parse_integer(str_ind_1, end_ind);
             var
-             width =  /*<<camlinternalFormat.ml:2699:64>>*/ _W_[2],
-             str_ind_2 = _W_[1],
-             str_ind_3 =
-                /*<<camlinternalFormat.ml:2700:28>>*/ parse_spaces
-                (str_ind_2, end_ind),
-             _W_ =
-                /*<<camlinternalFormat.ml:2701:18>>*/ caml_string_get
-                (str, str_ind_3)
-               - 45
-               | 0;
-             /*<<camlinternalFormat.ml:2701:33>>*/ if(12 < _W_ >>> 0){
-             if(17 === _W_){
+             str_ind_1 =
+                /*<<camlinternalFormat.ml:2696:24>>*/ parse_spaces
+                (str_ind$0 + 1 | 0, end_ind);
+            if(str_ind_1 === caml_exn_sentinel){exn = caml_take_exn(); break b;}
+             /*<<camlinternalFormat.ml:2697:14>>*/ _Y_ =
+             caml_string_get(str, str_ind_1);
+            c:
+            {
+              /*<<camlinternalFormat.ml:2697:29>>*/ if(48 <= _Y_){
+              if(58 <= _Y_) break c;
+             }
+             else if(45 !== _Y_) break c;
+              /*<<camlinternalFormat.ml:2699:33>>*/ _Y_ =
+              parse_integer(str_ind_1, end_ind);
+             if(_Y_ === caml_exn_sentinel){exn = caml_take_exn(); break b;}
+             var
+              width =  /*<<camlinternalFormat.ml:2699:64>>*/ _Y_[2],
+              str_ind_2 = _Y_[1],
+              str_ind_3 =
+                 /*<<camlinternalFormat.ml:2700:28>>*/ parse_spaces
+                 (str_ind_2, end_ind);
+             if(str_ind_3 === caml_exn_sentinel){exn = caml_take_exn(); break b;}
+              /*<<camlinternalFormat.ml:2701:18>>*/ _Y_ =
+              caml_string_get(str, str_ind_3) - 45 | 0;
+              /*<<camlinternalFormat.ml:2701:33>>*/ if(12 < _Y_ >>> 0){
+              if(17 === _Y_){
+               var
+                s =
+                   /*<<camlinternalFormat.ml:2703:24>>*/ Stdlib_String[21]
+                   (str,
+                    str_ind$0 - 2 | 0,
+                    (str_ind_3 - str_ind$0 | 0) + 3 | 0),
+                formatting_lit$0 = [0, s, width, 0],
+                next_ind = str_ind_3 + 1 | 0;
+               break a;
+              }
+             }
+             else if(1 < _Y_ - 1 >>> 0){
+               /*<<camlinternalFormat.ml:2706:40>>*/ _Y_ =
+               parse_integer(str_ind_3, end_ind);
+              if(_Y_ === caml_exn_sentinel){exn = caml_take_exn(); break b;}
               var
-               s =
-                  /*<<camlinternalFormat.ml:2703:24>>*/ Stdlib_String[21]
+               offset =  /*<<camlinternalFormat.ml:2706:71>>*/ _Y_[2],
+               str_ind_4 = _Y_[1],
+               str_ind_5 =
+                  /*<<camlinternalFormat.ml:2707:32>>*/ parse_spaces
+                  (str_ind_4, end_ind);
+              if(str_ind_5 === caml_exn_sentinel){exn = caml_take_exn(); break b;}
+               /*<<camlinternalFormat.ml:2708:19>>*/ if
+               (62 !== caml_string_get(str, str_ind_5)){
+                /*<<camlinternalFormat.ml:2708:47>>*/ exn =
+                caml_maybe_attach_backtrace(Stdlib[8], 1);
+               break b;
+              }
+              var
+               s$0 =
+                  /*<<camlinternalFormat.ml:2709:24>>*/ Stdlib_String[21]
                   (str,
                    str_ind$0 - 2 | 0,
-                   (str_ind_3 - str_ind$0 | 0) + 3 | 0),
-               formatting_lit$0 = [0, s, width, 0],
-               next_ind = str_ind_3 + 1 | 0;
+                   (str_ind_5 - str_ind$0 | 0) + 3 | 0),
+               formatting_lit$0 = [0, s$0, width, offset],
+               next_ind = str_ind_5 + 1 | 0;
               break a;
              }
+              /*<<camlinternalFormat.ml:2711:21>>*/ exn =
+              caml_maybe_attach_backtrace(Stdlib[8], 1);
+             break b;
             }
-            else if(1 < _W_ - 1 >>> 0){
-              /*<<camlinternalFormat.ml:2706:40>>*/ _W_ =
-              parse_integer(str_ind_3, end_ind);
-             var
-              offset =  /*<<camlinternalFormat.ml:2706:71>>*/ _W_[2],
-              str_ind_4 = _W_[1],
-              str_ind_5 =
-                 /*<<camlinternalFormat.ml:2707:32>>*/ parse_spaces
-                 (str_ind_4, end_ind);
-              /*<<camlinternalFormat.ml:2708:19>>*/ if
-              (62 !== caml_string_get(str, str_ind_5))
-               /*<<camlinternalFormat.ml:2708:47>>*/ caml_raise_exn(Stdlib[8]);
-             var
-              s$0 =
-                 /*<<camlinternalFormat.ml:2709:24>>*/ Stdlib_String[21]
-                 (str, str_ind$0 - 2 | 0, (str_ind_5 - str_ind$0 | 0) + 3 | 0),
-              formatting_lit$0 = [0, s$0, width, offset],
-              next_ind = str_ind_5 + 1 | 0;
-             break a;
-            }
-             /*<<camlinternalFormat.ml:2711:21>>*/ caml_raise_exn(Stdlib[8]);
+             /*<<camlinternalFormat.ml:2713:15>>*/ exn =
+             caml_maybe_attach_backtrace(Stdlib[8], 1);
+            break b;
            }
-            /*<<camlinternalFormat.ml:2713:15>>*/ caml_raise_exn(Stdlib[8]);
-          }
-          catch(exn$0){
-           var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-           if(exn === Stdlib[8]){
+           catch(exn$0){exn = caml_wrap_exception(exn$0);}
+            /*<<?>>*/ if(exn === Stdlib[8]){
             formatting_lit$0 = formatting_lit;
             next_ind = str_ind$0;
            }
            else{
-            if(exn[1] !== Stdlib[7]) caml_reraise_exn(exn);
+            if(exn[1] !== Stdlib[7])
+             return caml_raise_sentinel(caml_maybe_attach_backtrace(exn, 0));
             formatting_lit$0 = formatting_lit;
             next_ind = str_ind$0;
            }
           }
-          var
-           fmt_rest$10 =
-              /*<<camlinternalFormat.ml:2717:27>>*/ parse(next_ind, end_ind)
-              [1];
+           /*<<camlinternalFormat.ml:2717:27>>*/ _Y_ =
+           parse(next_ind, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$10 =  /*<<camlinternalFormat.ml:2717:49>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2718:4>>*/ return [0,
                   [17, formatting_lit$0, fmt_rest$10]];
          case 28:
           var
            str_ind$1 =  /*<<camlinternalFormat.ml:2651:8>>*/ str_ind + 1 | 0;
-           /*<<camlinternalFormat.ml:2723:4>>*/ try{
-           var
-            str_ind_1$0 =
-               /*<<camlinternalFormat.ml:2725:24>>*/ parse_spaces
-               (str_ind$1, end_ind),
-            _W_ =
-               /*<<camlinternalFormat.ml:2726:14>>*/ caml_string_get
-               (str, str_ind_1$0);
-           a:
-           {
-            b:
-            {
-              /*<<camlinternalFormat.ml:2726:29>>*/ if(48 <= _W_){
-              if(58 <= _W_) break b;
-             }
-             else if(45 !== _W_) break b;
-              /*<<camlinternalFormat.ml:2728:32>>*/ _W_ =
-              parse_integer(str_ind_1$0, end_ind);
-             var
-              size =  /*<<camlinternalFormat.ml:2728:63>>*/ _W_[2],
-              str_ind_2$0 = _W_[1],
-              str_ind_3$0 =
-                 /*<<camlinternalFormat.ml:2729:26>>*/ parse_spaces
-                 (str_ind_2$0, end_ind);
-              /*<<camlinternalFormat.ml:2730:13>>*/ if
-              (62 !== caml_string_get(str, str_ind_3$0))
-               /*<<camlinternalFormat.ml:2730:41>>*/ caml_raise_exn(Stdlib[8]);
-             var
-              s$1 =
-                 /*<<camlinternalFormat.ml:2731:18>>*/ Stdlib_String[21]
-                 (str,
-                  str_ind$1 - 2 | 0,
-                  (str_ind_3$0 - str_ind$1 | 0) + 3 | 0),
-              _W_ =
-                 /*<<camlinternalFormat.ml:2732:10>>*/ [0,
-                 [0, str_ind_3$0 + 1 | 0, [1, s$1, size]]];
-             break a;
+          a:
+          {
+           b:
+            /*<<camlinternalFormat.ml:2723:4>>*/ try{
+            var
+             str_ind_1$0 =
+                /*<<camlinternalFormat.ml:2725:24>>*/ parse_spaces
+                (str_ind$1, end_ind);
+            if(str_ind_1$0 === caml_exn_sentinel){
+             var exn$0 = caml_take_exn();
+             break b;
             }
-             /*<<camlinternalFormat.ml:2733:15>>*/ _W_ = 0;
+             /*<<camlinternalFormat.ml:2726:14>>*/ _Y_ =
+             caml_string_get(str, str_ind_1$0);
+            c:
+            {
+             d:
+             {
+               /*<<camlinternalFormat.ml:2726:29>>*/ if(48 <= _Y_){
+               if(58 <= _Y_) break d;
+              }
+              else if(45 !== _Y_) break d;
+               /*<<camlinternalFormat.ml:2728:32>>*/ _Y_ =
+               parse_integer(str_ind_1$0, end_ind);
+              if(_Y_ === caml_exn_sentinel){exn$0 = caml_take_exn(); break b;}
+              var
+               size =  /*<<camlinternalFormat.ml:2728:63>>*/ _Y_[2],
+               str_ind_2$0 = _Y_[1],
+               str_ind_3$0 =
+                  /*<<camlinternalFormat.ml:2729:26>>*/ parse_spaces
+                  (str_ind_2$0, end_ind);
+              if(str_ind_3$0 === caml_exn_sentinel){exn$0 = caml_take_exn(); break b;}
+               /*<<camlinternalFormat.ml:2730:13>>*/ if
+               (62 !== caml_string_get(str, str_ind_3$0)){
+                /*<<camlinternalFormat.ml:2730:41>>*/ exn$0 =
+                caml_maybe_attach_backtrace(Stdlib[8], 1);
+               break b;
+              }
+              var
+               s$1 =
+                  /*<<camlinternalFormat.ml:2731:18>>*/ Stdlib_String[21]
+                  (str,
+                   str_ind$1 - 2 | 0,
+                   (str_ind_3$0 - str_ind$1 | 0) + 3 | 0),
+               _Y_ =
+                  /*<<camlinternalFormat.ml:2732:10>>*/ [0,
+                  [0, str_ind_3$0 + 1 | 0, [1, s$1, size]]];
+              break c;
+             }
+              /*<<camlinternalFormat.ml:2733:15>>*/ _Y_ = 0;
+            }
+            break a;
            }
+           catch(exn){exn$0 = caml_wrap_exception(exn);}
+            /*<<?>>*/ if(exn$0 !== Stdlib[8] && exn$0[1] !== Stdlib[7])
+            return caml_raise_sentinel(caml_maybe_attach_backtrace(exn$0, 0));
+            /*<<camlinternalFormat.ml:2735:8>>*/ _Y_ = 0;
           }
-          catch(exn){
-           var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-           if(exn$0 !== Stdlib[8] && exn$0[1] !== Stdlib[7])
-            caml_reraise_exn(exn$0);
-            /*<<camlinternalFormat.ml:2735:8>>*/ _W_ = 0;
-          }
-           /*<<camlinternalFormat.ml:2723:4>>*/ if(_W_){
-           _W_ = _W_[1];
+           /*<<camlinternalFormat.ml:2723:4>>*/ if(_Y_){
+           _Y_ = _Y_[1];
            var
-            formatting_lit$1 = _W_[2],
-            next_ind$0 = _W_[1],
-            fmt_rest$11 =
+            formatting_lit$1 = _Y_[2],
+            next_ind$0 = _Y_[1],
+            _Y_ =
                /*<<camlinternalFormat.ml:2738:29>>*/ parse
-                (next_ind$0, end_ind)
-               [1];
+               (next_ind$0, end_ind);
+           if(_Y_ === caml_exn_sentinel) return _Y_;
+           var fmt_rest$11 =  /*<<camlinternalFormat.ml:2738:51>>*/ _Y_[1];
             /*<<camlinternalFormat.ml:2739:6>>*/ return [0,
                    [17, formatting_lit$1, fmt_rest$11]];
           }
-          var
-           fmt_rest$12 =
-              /*<<camlinternalFormat.ml:2741:29>>*/ parse(str_ind$1, end_ind)
-              [1];
+           /*<<camlinternalFormat.ml:2741:29>>*/ _Y_ =
+           parse(str_ind$1, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$12 =  /*<<camlinternalFormat.ml:2741:50>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2742:6>>*/ return [0,
                   [17, _O_, fmt_rest$12]];
          case 31:
-          var
-           fmt_rest$8 =
-              /*<<camlinternalFormat.ml:2642:31>>*/ parse
-               (str_ind + 1 | 0, end_ind)
-              [1];
+           /*<<camlinternalFormat.ml:2642:31>>*/ _Y_ =
+           parse(str_ind + 1 | 0, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$8 =  /*<<camlinternalFormat.ml:2642:58>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2643:8>>*/ return [0,
                   [17, 2, fmt_rest$8]];
          case 32:
-          var
-           fmt_rest$9 =
-              /*<<camlinternalFormat.ml:2653:31>>*/ parse
-               (str_ind + 1 | 0, end_ind)
-              [1];
+           /*<<camlinternalFormat.ml:2653:31>>*/ _Y_ =
+           parse(str_ind + 1 | 0, end_ind);
+          if(_Y_ === caml_exn_sentinel) return _Y_;
+          var fmt_rest$9 =  /*<<camlinternalFormat.ml:2653:58>>*/ _Y_[1];
            /*<<camlinternalFormat.ml:2654:8>>*/ return [0,
                   [17, 5, fmt_rest$9]];
        }
      }
-     var
-      fmt_rest =
-         /*<<camlinternalFormat.ml:2662:31>>*/ parse(str_ind + 1 | 0, end_ind)
-         [1];
+      /*<<camlinternalFormat.ml:2662:31>>*/ _Y_ =
+      parse(str_ind + 1 | 0, end_ind);
+     if(_Y_ === caml_exn_sentinel) return _Y_;
+     var fmt_rest =  /*<<camlinternalFormat.ml:2662:58>>*/ _Y_[1];
       /*<<camlinternalFormat.ml:2663:8>>*/ return [0, [17, [2, c], fmt_rest]];
      /*<<camlinternalFormat.ml:2663:57>>*/ }
     function parse_tag(is_open_tag, str_ind, end_ind){
+     a:
       /*<<camlinternalFormat.ml:2668:4>>*/ try{
-      if(str_ind === end_ind)
-        /*<<camlinternalFormat.ml:2669:32>>*/ caml_raise_exn(Stdlib[8]);
+      if(str_ind === end_ind){
+       var
+        exn =
+           /*<<camlinternalFormat.ml:2669:32>>*/ caml_maybe_attach_backtrace
+           (Stdlib[8], 1);
+       break a;
+      }
        /*<<camlinternalFormat.ml:2670:12>>*/ if
-       (60 !== caml_string_get(str, str_ind))
-        /*<<camlinternalFormat.ml:2682:8>>*/ caml_raise_exn(Stdlib[8]);
+       (60 !== caml_string_get(str, str_ind)){
+        /*<<camlinternalFormat.ml:2682:8>>*/ exn =
+        caml_maybe_attach_backtrace(Stdlib[8], 1);
+       break a;
+      }
       var
        ind =
           /*<<camlinternalFormat.ml:2672:18>>*/ Stdlib_String[57]
           (str, str_ind + 1 | 0, 62);
-       /*<<camlinternalFormat.ml:2673:8>>*/ if(end_ind <= ind)
-        /*<<camlinternalFormat.ml:2673:31>>*/ caml_raise_exn(Stdlib[8]);
+       /*<<camlinternalFormat.ml:2673:8>>*/ if(end_ind <= ind){
+        /*<<camlinternalFormat.ml:2673:31>>*/ exn =
+        caml_maybe_attach_backtrace(Stdlib[8], 1);
+       break a;
+      }
       var
        sub_str =
           /*<<camlinternalFormat.ml:2674:22>>*/ Stdlib_String[21]
           (str, str_ind, (ind - str_ind | 0) + 1 | 0),
-       fmt_rest$0 =
-          /*<<camlinternalFormat.ml:2675:31>>*/ parse(ind + 1 | 0, end_ind)[1],
-       sub_fmt =
-          /*<<camlinternalFormat.ml:2676:30>>*/ parse(str_ind, ind + 1 | 0)[1],
+       _Y_ =
+          /*<<camlinternalFormat.ml:2675:31>>*/ parse(ind + 1 | 0, end_ind);
+      if(_Y_ === caml_exn_sentinel){exn = caml_take_exn(); break a;}
+      var
+       fmt_rest$0 =  /*<<camlinternalFormat.ml:2675:54>>*/ _Y_[1],
+       _Y_ =
+          /*<<camlinternalFormat.ml:2676:30>>*/ parse(str_ind, ind + 1 | 0);
+      if(_Y_ === caml_exn_sentinel){exn = caml_take_exn(); break a;}
+      var
+       sub_fmt =  /*<<camlinternalFormat.ml:2676:53>>*/ _Y_[1],
        sub_format$0 =
           /*<<camlinternalFormat.ml:2677:8>>*/ [0, sub_fmt, sub_str],
        formatting$0 =
@@ -21950,24 +22398,28 @@
           : [1, sub_format$0];
       return [0, [18, formatting$0, fmt_rest$0]];
      }
-     catch(exn$0){
-      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn !== Stdlib[8]) caml_reraise_exn(exn);
-      var
-       fmt_rest =
-          /*<<camlinternalFormat.ml:2684:29>>*/ parse(str_ind, end_ind)[1],
-       formatting =
-          /*<<camlinternalFormat.ml:2686:6>>*/ is_open_tag
-          ? [0, sub_format]
-          : [1, sub_format];
-       /*<<camlinternalFormat.ml:2688:6>>*/ return [0,
-              [18, formatting, fmt_rest]];
-     }
+     catch(exn$0){exn = caml_wrap_exception(exn$0);}
+      /*<<?>>*/ if(exn !== Stdlib[8])
+      return caml_raise_sentinel(caml_maybe_attach_backtrace(exn, 0));
+      /*<<camlinternalFormat.ml:2684:29>>*/ _Y_ = parse(str_ind, end_ind);
+     if(_Y_ === caml_exn_sentinel) return _Y_;
+     var
+      fmt_rest =  /*<<camlinternalFormat.ml:2684:50>>*/ _Y_[1],
+      formatting =
+         /*<<camlinternalFormat.ml:2686:6>>*/ is_open_tag
+         ? [0, sub_format]
+         : [1, sub_format];
+      /*<<camlinternalFormat.ml:2688:6>>*/ return [0,
+             [18, formatting, fmt_rest]];
      /*<<camlinternalFormat.ml:2688:53>>*/ }
     function parse_char_set(str_ind, end_ind){
-      /*<<camlinternalFormat.ml:2746:4>>*/ if(str_ind === end_ind)
-       /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-       (end_ind, cst_unexpected_end_of_format);
+      /*<<camlinternalFormat.ml:2746:4>>*/ if(str_ind === end_ind){
+      var
+       _Y_ =
+          /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
+          (end_ind, cst_unexpected_end_of_format);
+      if(_Y_ === caml_exn_sentinel) return _Y_;
+     }
      var char_set =  /*<<camlinternalFormat.ml:2748:19>>*/ create_char_set(0);
      function add_range(c$0, c){
        /*<<camlinternalFormat.ml:2753:6>>*/ if(c >= c$0){
@@ -21981,27 +22433,31 @@
       }
       /*<<camlinternalFormat.ml:2755:10>>*/ }
      function fail_single_percent(str_ind){
-       /*<<camlinternalFormat.ml:2759:6>>*/ return caml_call2
-              (failwith_message(_P_), str, str_ind) /*<<camlinternalFormat.ml:2761:54>>*/ ;
+      var _Y_ =  /*<<camlinternalFormat.ml:2759:6>>*/ failwith_message(_P_);
+      return _Y_ === caml_exn_sentinel ? _Y_ : caml_call2(_Y_, str, str_ind) /*<<camlinternalFormat.ml:2761:54>>*/ ;
      }
      function parse_char_set_content(counter, str_ind$1, end_ind){
       var str_ind =  /*<<camlinternalFormat.ml:2772:6>>*/ str_ind$1;
       for(;;){
-       if(str_ind === end_ind)
-         /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-         (end_ind, cst_unexpected_end_of_format);
+       if(str_ind === end_ind){
+        var
+         _Y_ =
+            /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
+            (end_ind, cst_unexpected_end_of_format);
+        if(_Y_ === caml_exn_sentinel) return _Y_;
+       }
        var
         c =
            /*<<camlinternalFormat.ml:2773:12>>*/ caml_string_get(str, str_ind);
         /*<<camlinternalFormat.ml:2773:25>>*/ if(45 !== c){
         if(93 === c)
           /*<<camlinternalFormat.ml:2775:8>>*/ return str_ind + 1 | 0;
-        var _W_ =  /*<<camlinternalFormat.ml:2780:8>>*/ str_ind + 1 | 0;
+         /*<<camlinternalFormat.ml:2780:8>>*/ _Y_ = str_ind + 1 | 0;
         return counter < 50
                 ? parse_char_set_after_char$0
-                  (counter + 1 | 0, _W_, end_ind, c)
+                  (counter + 1 | 0, _Y_, end_ind, c)
                 : caml_trampoline_return
-                  (parse_char_set_after_char$0, [0, _W_, end_ind, c]) /*<<camlinternalFormat.ml:2780:57>>*/ ;
+                  (parse_char_set_after_char$0, [0, _Y_, end_ind, c]) /*<<camlinternalFormat.ml:2780:57>>*/ ;
        }
         /*<<camlinternalFormat.ml:2750:6>>*/ add_in_char_set(char_set, 45);
        var str_ind$0 =  /*<<camlinternalFormat.ml:2777:20>>*/ str_ind + 1 | 0;
@@ -22011,9 +22467,13 @@
      function parse_char_set_after_char$0(counter, str_ind$2, end_ind, c$3){
       var str_ind =  /*<<camlinternalFormat.ml:2784:6>>*/ str_ind$2, c = c$3;
       for(;;){
-       if(str_ind === end_ind)
-         /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-         (end_ind, cst_unexpected_end_of_format);
+       if(str_ind === end_ind){
+        var
+         _Y_ =
+            /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
+            (end_ind, cst_unexpected_end_of_format);
+        if(_Y_ === caml_exn_sentinel) return _Y_;
+       }
        var
         c$0 =
            /*<<camlinternalFormat.ml:2785:12>>*/ caml_string_get(str, str_ind);
@@ -22032,67 +22492,76 @@
         }
          /*<<camlinternalFormat.ml:2791:31>>*/ if(37 === c){
           /*<<camlinternalFormat.ml:2750:6>>*/ add_in_char_set(char_set, c$0);
-         var _W_ =  /*<<camlinternalFormat.ml:2792:19>>*/ str_ind + 1 | 0;
+          /*<<camlinternalFormat.ml:2792:19>>*/ _Y_ = str_ind + 1 | 0;
          return counter < 50
-                 ? parse_char_set_content(counter + 1 | 0, _W_, end_ind)
+                 ? parse_char_set_content(counter + 1 | 0, _Y_, end_ind)
                  : caml_trampoline_return
-                   (parse_char_set_content, [0, _W_, end_ind]) /*<<camlinternalFormat.ml:2800:58>>*/ ;
+                   (parse_char_set_content, [0, _Y_, end_ind]) /*<<camlinternalFormat.ml:2800:58>>*/ ;
         }
        }
-        /*<<camlinternalFormat.ml:2795:8>>*/ if(37 === c)
-         /*<<camlinternalFormat.ml:2795:24>>*/ fail_single_percent(str_ind);
+        /*<<camlinternalFormat.ml:2795:8>>*/ if(37 === c){
+         /*<<camlinternalFormat.ml:2795:24>>*/ _Y_ =
+         fail_single_percent(str_ind);
+        if(_Y_ === caml_exn_sentinel) return _Y_;
+       }
         /*<<camlinternalFormat.ml:2750:6>>*/ add_in_char_set(char_set, c);
        var str_ind$0 =  /*<<camlinternalFormat.ml:2799:18>>*/ str_ind + 1 | 0;
        str_ind = str_ind$0;
        c = c$0;
       }
       var str_ind$1 =  /*<<camlinternalFormat.ml:2790:8>>*/ str_ind + 1 | 0;
-       /*<<camlinternalFormat.ml:2804:6>>*/ if(str_ind$1 === end_ind)
-        /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-        (end_ind, cst_unexpected_end_of_format);
+       /*<<camlinternalFormat.ml:2804:6>>*/ if(str_ind$1 === end_ind){
+        /*<<camlinternalFormat.ml:2121:4>>*/ _Y_ =
+        invalid_format_message(end_ind, cst_unexpected_end_of_format);
+       if(_Y_ === caml_exn_sentinel) return _Y_;
+      }
       var
        c$1 =
           /*<<camlinternalFormat.ml:2805:12>>*/ caml_string_get
           (str, str_ind$1);
-       /*<<camlinternalFormat.ml:2805:25>>*/ if(37 === c$1){
-        /*<<camlinternalFormat.ml:2811:8>>*/ if
-        ((str_ind$1 + 1 | 0) === end_ind)
-         /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-         (end_ind, cst_unexpected_end_of_format);
-       var
-        c$2 =
-           /*<<camlinternalFormat.ml:2812:20>>*/ caml_string_get
-           (str, str_ind$1 + 1 | 0);
-        /*<<camlinternalFormat.ml:2812:37>>*/ if(37 !== c$2 && 64 !== c$2)
-         /*<<camlinternalFormat.ml:2816:17>>*/ return fail_single_percent
-                (str_ind$1) /*<<camlinternalFormat.ml:2800:58>>*/ ;
-        /*<<camlinternalFormat.ml:2814:12>>*/ add_range(c, c$2);
-        /*<<camlinternalFormat.ml:2814:26>>*/ _W_ = str_ind$1 + 2 | 0;
+       /*<<camlinternalFormat.ml:2805:25>>*/ if(37 !== c$1){
+       if(93 === c$1){
+         /*<<camlinternalFormat.ml:2750:6>>*/ add_in_char_set(char_set, c);
+        add_in_char_set(char_set, 45);
+         /*<<camlinternalFormat.ml:2808:20>>*/ return str_ind$1 + 1 | 0;
+       }
+        /*<<camlinternalFormat.ml:2819:8>>*/ add_range(c, c$1);
+        /*<<camlinternalFormat.ml:2819:22>>*/ _Y_ = str_ind$1 + 1 | 0;
        return counter < 50
-               ? parse_char_set_content(counter + 1 | 0, _W_, end_ind)
+               ? parse_char_set_content(counter + 1 | 0, _Y_, end_ind)
                : caml_trampoline_return
-                 (parse_char_set_content, [0, _W_, end_ind]) /*<<camlinternalFormat.ml:2800:58>>*/ ;
+                 (parse_char_set_content, [0, _Y_, end_ind]) /*<<camlinternalFormat.ml:2800:58>>*/ ;
       }
-       /*<<camlinternalFormat.ml:2805:25>>*/ if(93 === c$1){
-        /*<<camlinternalFormat.ml:2750:6>>*/ add_in_char_set(char_set, c);
-       add_in_char_set(char_set, 45);
-        /*<<camlinternalFormat.ml:2808:20>>*/ return str_ind$1 + 1 | 0;
+       /*<<camlinternalFormat.ml:2811:8>>*/ if
+       ((str_ind$1 + 1 | 0) === end_ind){
+        /*<<camlinternalFormat.ml:2121:4>>*/ _Y_ =
+        invalid_format_message(end_ind, cst_unexpected_end_of_format);
+       if(_Y_ === caml_exn_sentinel) return _Y_;
       }
-       /*<<camlinternalFormat.ml:2819:8>>*/ add_range(c, c$1);
-       /*<<camlinternalFormat.ml:2819:22>>*/ _W_ = str_ind$1 + 1 | 0;
+      var
+       c$2 =
+          /*<<camlinternalFormat.ml:2812:20>>*/ caml_string_get
+          (str, str_ind$1 + 1 | 0);
+       /*<<camlinternalFormat.ml:2812:37>>*/ if(37 !== c$2 && 64 !== c$2)
+        /*<<camlinternalFormat.ml:2816:17>>*/ return fail_single_percent
+               (str_ind$1) /*<<camlinternalFormat.ml:2800:58>>*/ ;
+       /*<<camlinternalFormat.ml:2814:12>>*/ add_range(c, c$2);
+       /*<<camlinternalFormat.ml:2814:26>>*/ _Y_ = str_ind$1 + 2 | 0;
       return counter < 50
-              ? parse_char_set_content(counter + 1 | 0, _W_, end_ind)
+              ? parse_char_set_content(counter + 1 | 0, _Y_, end_ind)
               : caml_trampoline_return
-                (parse_char_set_content, [0, _W_, end_ind]) /*<<camlinternalFormat.ml:2800:58>>*/ ;
+                (parse_char_set_content, [0, _Y_, end_ind]) /*<<camlinternalFormat.ml:2800:58>>*/ ;
      }
      function parse_char_set_after_char(str_ind, end_ind, c){
        /*<<camlinternalFormat.ml:2784:6>>*/ return  /*<<?>>*/ caml_trampoline
               ( /*<<camlinternalFormat.ml:2784:6>>*/ parse_char_set_after_char$0
                 (0, str_ind, end_ind, c)) /*<<camlinternalFormat.ml:2800:58>>*/ ;
      }
-      /*<<camlinternalFormat.ml:2822:4>>*/ if(str_ind === end_ind)
-       /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-       (end_ind, cst_unexpected_end_of_format);
+      /*<<camlinternalFormat.ml:2822:4>>*/ if(str_ind === end_ind){
+       /*<<camlinternalFormat.ml:2121:4>>*/ _Y_ =
+       invalid_format_message(end_ind, cst_unexpected_end_of_format);
+      if(_Y_ === caml_exn_sentinel) return _Y_;
+     }
       /*<<camlinternalFormat.ml:2824:12>>*/ if
       (94 === caml_string_get(str, str_ind))
       var
@@ -22103,29 +22572,37 @@
        /*<<camlinternalFormat.ml:2826:15>>*/ reverse = 0;
       str_ind$1 = str_ind;
      }
-      /*<<camlinternalFormat.ml:2766:6>>*/ if(str_ind$1 === end_ind)
-       /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-       (end_ind, cst_unexpected_end_of_format);
+      /*<<camlinternalFormat.ml:2766:6>>*/ if(str_ind$1 === end_ind){
+       /*<<camlinternalFormat.ml:2121:4>>*/ _Y_ =
+       invalid_format_message(end_ind, cst_unexpected_end_of_format);
+      if(_Y_ === caml_exn_sentinel) return _Y_;
+     }
      var
       c =
          /*<<camlinternalFormat.ml:2767:14>>*/ caml_string_get(str, str_ind$1),
       next_ind =
          /*<<camlinternalFormat.ml:2768:6>>*/ parse_char_set_after_char
-         (str_ind$1 + 1 | 0, end_ind, c),
+         (str_ind$1 + 1 | 0, end_ind, c);
+     if(next_ind === caml_exn_sentinel) return next_ind;
+     var
       char_set$0 =
          /*<<camlinternalFormat.ml:2828:19>>*/ freeze_char_set(char_set),
-      _W_ =
+      _Y_ =
          /*<<camlinternalFormat.ml:2829:4>>*/ reverse
          ?  /*<<camlinternalFormat.ml:2829:31>>*/ rev_char_set(char_set$0)
          : char_set$0;
-      /*<<camlinternalFormat.ml:2829:4>>*/ return [0, next_ind, _W_];
+      /*<<camlinternalFormat.ml:2829:4>>*/ return [0, next_ind, _Y_];
      /*<<camlinternalFormat.ml:2829:67>>*/ }
     function parse_spaces(str_ind$1, end_ind){
      var str_ind =  /*<<camlinternalFormat.ml:2833:4>>*/ str_ind$1;
      for(;;){
-      if(str_ind === end_ind)
-        /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-        (end_ind, cst_unexpected_end_of_format);
+      if(str_ind === end_ind){
+       var
+        _Y_ =
+           /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
+           (end_ind, cst_unexpected_end_of_format);
+       if(_Y_ === caml_exn_sentinel) return _Y_;
+      }
        /*<<camlinternalFormat.ml:2834:7>>*/ if
        (32 !== caml_string_get(str, str_ind))
         /*<<camlinternalFormat.ml:2834:72>>*/ return str_ind;
@@ -22138,9 +22615,13 @@
       str_ind =  /*<<camlinternalFormat.ml:2839:4>>*/ str_ind$1,
       acc = acc$0;
      for(;;){
-      if(str_ind === end_ind)
-        /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-        (end_ind, cst_unexpected_end_of_format);
+      if(str_ind === end_ind){
+       var
+        _X_ =
+           /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
+           (end_ind, cst_unexpected_end_of_format);
+       if(_X_ === caml_exn_sentinel) return _X_;
+      }
       var
        c =
           /*<<camlinternalFormat.ml:2840:10>>*/ caml_string_get(str, str_ind);
@@ -22151,8 +22632,11 @@
           /*<<camlinternalFormat.ml:2842:6>>*/ (acc * 10 | 0) + (c - 48 | 0)
          | 0;
        /*<<camlinternalFormat.ml:2843:6>>*/ if(Stdlib_Sys[14] < new_acc){
-       var _W_ =  /*<<camlinternalFormat.ml:2844:8>>*/ Stdlib_Sys[14];
-       return caml_call3(failwith_message(_Q_), str, new_acc, _W_) /*<<camlinternalFormat.ml:2849:23>>*/ ;
+        /*<<camlinternalFormat.ml:2844:8>>*/ _X_ = Stdlib_Sys[14];
+       var _Y_ = failwith_message(_Q_);
+       return _Y_ === caml_exn_sentinel
+               ? _Y_
+               : caml_call3(_Y_, str, new_acc, _X_) /*<<camlinternalFormat.ml:2849:23>>*/ ;
       }
       var str_ind$0 =  /*<<camlinternalFormat.ml:2848:8>>*/ str_ind + 1 | 0;
       str_ind = str_ind$0;
@@ -22160,21 +22644,26 @@
      }
      /*<<camlinternalFormat.ml:2849:23>>*/ }
     function parse_integer(str_ind, end_ind){
-      /*<<camlinternalFormat.ml:2854:4>>*/ if(str_ind === end_ind)
-       /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-       (end_ind, cst_unexpected_end_of_format);
-     var
-      _W_ =
-         /*<<camlinternalFormat.ml:2855:10>>*/ caml_string_get(str, str_ind);
-      /*<<camlinternalFormat.ml:2855:23>>*/ if(48 <= _W_){
-      if(58 > _W_)
+      /*<<camlinternalFormat.ml:2854:4>>*/ if(str_ind === end_ind){
+      var
+       _X_ =
+          /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
+          (end_ind, cst_unexpected_end_of_format);
+      if(_X_ === caml_exn_sentinel) return _X_;
+     }
+      /*<<camlinternalFormat.ml:2855:10>>*/ _X_ =
+      caml_string_get(str, str_ind);
+      /*<<camlinternalFormat.ml:2855:23>>*/ if(48 <= _X_){
+      if(58 > _X_)
         /*<<camlinternalFormat.ml:2856:20>>*/ return parse_positive
                (str_ind, end_ind, 0) /*<<camlinternalFormat.ml:2866:23>>*/ ;
      }
-     else if(45 === _W_){
-       /*<<camlinternalFormat.ml:2857:13>>*/ if((str_ind + 1 | 0) === end_ind)
-        /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-        (end_ind, cst_unexpected_end_of_format);
+     else if(45 === _X_){
+       /*<<camlinternalFormat.ml:2857:13>>*/ if((str_ind + 1 | 0) === end_ind){
+        /*<<camlinternalFormat.ml:2121:4>>*/ _X_ =
+        invalid_format_message(end_ind, cst_unexpected_end_of_format);
+       if(_X_ === caml_exn_sentinel) return _X_;
+      }
       var
        c =
           /*<<camlinternalFormat.ml:2859:12>>*/ caml_string_get
@@ -22182,15 +22671,16 @@
        /*<<camlinternalFormat.ml:2859:29>>*/ if(9 < c - 48 >>> 0)
         /*<<camlinternalFormat.ml:2864:8>>*/ return expected_character
                (str_ind + 1 | 0, "digit", c) /*<<camlinternalFormat.ml:2866:23>>*/ ;
-       /*<<camlinternalFormat.ml:2861:26>>*/ _W_ =
+       /*<<camlinternalFormat.ml:2861:26>>*/ _X_ =
        parse_positive(str_ind + 1 | 0, end_ind, 0);
+      if(_X_ === caml_exn_sentinel) return _X_;
       var
-       n =  /*<<camlinternalFormat.ml:2861:64>>*/ _W_[2],
-       next_ind = _W_[1];
+       n =  /*<<camlinternalFormat.ml:2861:64>>*/ _X_[2],
+       next_ind = _X_[1];
        /*<<camlinternalFormat.ml:2862:8>>*/ return [0, next_ind, - n | 0];
      }
-      /*<<camlinternalFormat.ml:2866:11>>*/ caml_raise_exn_with_arg
-      (Assert_failure, _R_);
+      /*<<camlinternalFormat.ml:2866:11>>*/ return caml_raise_sentinel
+             (caml_maybe_attach_backtrace([0, Assert_failure, _R_], 1));
      /*<<camlinternalFormat.ml:2866:23>>*/ }
     function add_literal(lit_start, str_ind, fmt){
      var
@@ -22213,30 +22703,34 @@
     function search_subformat_end(str_ind$7, end_ind, c){
      var str_ind =  /*<<camlinternalFormat.ml:2880:4>>*/ str_ind$7;
      for(;;){
-      if(str_ind === end_ind)
-        /*<<camlinternalFormat.ml:2881:6>>*/ caml_call3
-        (failwith_message(_S_), str, c, end_ind);
+      if(str_ind === end_ind){
+       var _X_ =  /*<<camlinternalFormat.ml:2881:6>>*/ failwith_message(_S_);
+       if(_X_ === caml_exn_sentinel) return _X_;
+       caml_call3(_X_, str, c, end_ind);
+      }
        /*<<camlinternalFormat.ml:2884:10>>*/ if
        (37 === caml_string_get(str, str_ind)){
-        /*<<camlinternalFormat.ml:2886:6>>*/ if((str_ind + 1 | 0) === end_ind)
-         /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-         (end_ind, cst_unexpected_end_of_format);
+        /*<<camlinternalFormat.ml:2886:6>>*/ if((str_ind + 1 | 0) === end_ind){
+         /*<<camlinternalFormat.ml:2121:4>>*/ _X_ =
+         invalid_format_message(end_ind, cst_unexpected_end_of_format);
+        if(_X_ === caml_exn_sentinel) return _X_;
+       }
         /*<<camlinternalFormat.ml:2887:9>>*/ if
         (caml_string_get(str, str_ind + 1 | 0) === c)
          /*<<camlinternalFormat.ml:2887:62>>*/ return str_ind;
-       var
-        _W_ =
-           /*<<camlinternalFormat.ml:2888:20>>*/ caml_string_get
-           (str, str_ind + 1 | 0);
-        /*<<camlinternalFormat.ml:2888:37>>*/ if(95 <= _W_){
-        if(123 <= _W_){
-         if(126 > _W_)
-          switch(_W_ - 123 | 0){
+        /*<<camlinternalFormat.ml:2888:20>>*/ _X_ =
+        caml_string_get(str, str_ind + 1 | 0);
+        /*<<camlinternalFormat.ml:2888:37>>*/ if(95 <= _X_){
+        if(123 <= _X_){
+         if(126 > _X_)
+          switch(_X_ - 123 | 0){
             case 0:
              var
               sub_end =
                  /*<<camlinternalFormat.ml:2903:24>>*/ search_subformat_end
-                 (str_ind + 2 | 0, end_ind, 125),
+                 (str_ind + 2 | 0, end_ind, 125);
+             if(sub_end === caml_exn_sentinel) return sub_end;
+             var
               str_ind$1 =
                  /*<<camlinternalFormat.ml:2904:10>>*/ sub_end + 2 | 0;
              str_ind = str_ind$1;
@@ -22246,50 +22740,57 @@
                      (str_ind + 1 | 0, "character ')'", 125) /*<<camlinternalFormat.ml:2918:55>>*/ ;
           }
         }
-        else if(96 > _W_){
+        else if(96 > _X_){
           /*<<camlinternalFormat.ml:2891:10>>*/ if
-          ((str_ind + 2 | 0) === end_ind)
-           /*<<camlinternalFormat.ml:2121:4>>*/ invalid_format_message
-           (end_ind, cst_unexpected_end_of_format);
-          /*<<camlinternalFormat.ml:2892:22>>*/ _W_ =
+          ((str_ind + 2 | 0) === end_ind){
+           /*<<camlinternalFormat.ml:2121:4>>*/ _X_ =
+           invalid_format_message(end_ind, cst_unexpected_end_of_format);
+          if(_X_ === caml_exn_sentinel) return _X_;
+         }
+          /*<<camlinternalFormat.ml:2892:22>>*/ _X_ =
           caml_string_get(str, str_ind + 2 | 0);
-          /*<<camlinternalFormat.ml:2892:39>>*/ if(40 === _W_){
+          /*<<camlinternalFormat.ml:2892:39>>*/ if(40 === _X_){
           var
            sub_end$0 =
               /*<<camlinternalFormat.ml:2897:26>>*/ search_subformat_end
-              (str_ind + 3 | 0, end_ind, 41),
+              (str_ind + 3 | 0, end_ind, 41);
+          if(sub_end$0 === caml_exn_sentinel) return sub_end$0;
+          var
            str_ind$2 =
               /*<<camlinternalFormat.ml:2898:12>>*/ sub_end$0 + 2 | 0;
           str_ind = str_ind$2;
           continue;
          }
-          /*<<camlinternalFormat.ml:2892:39>>*/ if(123 === _W_){
+          /*<<camlinternalFormat.ml:2892:39>>*/ if(123 !== _X_){
           var
-           sub_end$1 =
-              /*<<camlinternalFormat.ml:2894:26>>*/ search_subformat_end
-              (str_ind + 3 | 0, end_ind, 125),
-           str_ind$3 =
-              /*<<camlinternalFormat.ml:2895:12>>*/ sub_end$1 + 2 | 0;
-          str_ind = str_ind$3;
+           str_ind$4 =  /*<<camlinternalFormat.ml:2899:17>>*/ str_ind + 3 | 0;
+          str_ind = str_ind$4;
           continue;
          }
          var
-          str_ind$4 =  /*<<camlinternalFormat.ml:2899:17>>*/ str_ind + 3 | 0;
-         str_ind = str_ind$4;
+          sub_end$1 =
+             /*<<camlinternalFormat.ml:2894:26>>*/ search_subformat_end
+             (str_ind + 3 | 0, end_ind, 125);
+         if(sub_end$1 === caml_exn_sentinel) return sub_end$1;
+         var
+          str_ind$3 =  /*<<camlinternalFormat.ml:2895:12>>*/ sub_end$1 + 2 | 0;
+         str_ind = str_ind$3;
          continue;
         }
        }
        else{
-         /*<<camlinternalFormat.ml:2888:37>>*/ if(40 === _W_){
+         /*<<camlinternalFormat.ml:2888:37>>*/ if(40 === _X_){
          var
           sub_end$2 =
              /*<<camlinternalFormat.ml:2907:24>>*/ search_subformat_end
-             (str_ind + 2 | 0, end_ind, 41),
+             (str_ind + 2 | 0, end_ind, 41);
+         if(sub_end$2 === caml_exn_sentinel) return sub_end$2;
+         var
           str_ind$5 =  /*<<camlinternalFormat.ml:2908:10>>*/ sub_end$2 + 2 | 0;
          str_ind = str_ind$5;
          continue;
         }
-         /*<<camlinternalFormat.ml:2888:37>>*/ if(41 === _W_)
+         /*<<camlinternalFormat.ml:2888:37>>*/ if(41 === _X_)
           /*<<camlinternalFormat.ml:2914:10>>*/ return expected_character
                  (str_ind + 1 | 0, "character '}'", 41) /*<<camlinternalFormat.ml:2918:55>>*/ ;
        }
@@ -22327,9 +22828,9 @@
             /*<<camlinternalFormat.ml:2934:71>>*/ return 5;
           break a;
          }
-         var _W_ =  /*<<camlinternalFormat.ml:2932:4>>*/ symb - 88 | 0;
-         if(32 < _W_ >>> 0) break a;
-         switch(_W_){
+         var _X_ =  /*<<camlinternalFormat.ml:2932:4>>*/ symb - 88 | 0;
+         if(32 < _X_ >>> 0) break a;
+         switch(_X_){
            case 0:
              /*<<camlinternalFormat.ml:2936:71>>*/ return 8;
            case 12:
@@ -22346,9 +22847,9 @@
          }
         }
          /*<<camlinternalFormat.ml:2932:4>>*/ if(! space){
-         _W_ = symb - 88 | 0;
-         if(32 >= _W_ >>> 0)
-          switch(_W_){
+         _X_ = symb - 88 | 0;
+         if(32 >= _X_ >>> 0)
+          switch(_X_){
             case 0:
               /*<<camlinternalFormat.ml:2937:71>>*/ return 9;
             case 12:
@@ -22364,9 +22865,9 @@
           }
         }
        }
-        /*<<camlinternalFormat.ml:2932:4>>*/ _W_ = symb - 88 | 0;
-       if(32 >= _W_ >>> 0)
-        switch(_W_){
+        /*<<camlinternalFormat.ml:2932:4>>*/ _X_ = symb - 88 | 0;
+       if(32 >= _X_ >>> 0)
+        switch(_X_){
           case 0:
             /*<<camlinternalFormat.ml:2945:27>>*/ if(legacy_behavior$0)
              /*<<camlinternalFormat.ml:2945:46>>*/ return 9;
@@ -22404,8 +22905,8 @@
        }
       else{
         /*<<camlinternalFormat.ml:2932:4>>*/ if(! space)
-         /*<<camlinternalFormat.ml:2964:28>>*/ caml_raise_exn_with_arg
-         (Assert_failure, _U_);
+         /*<<camlinternalFormat.ml:2964:28>>*/ return caml_raise_sentinel
+                (caml_maybe_attach_backtrace([0, Assert_failure, _U_], 1));
         /*<<camlinternalFormat.ml:2957:6>>*/ if(! legacy_behavior$0)
          /*<<camlinternalFormat.ml:2959:11>>*/ return incompatible_flag
                 (pct_ind, str_ind, symb, cst$1) /*<<camlinternalFormat.ml:2964:40>>*/ ;
@@ -22417,12 +22918,18 @@
      var
       subfmt =
          /*<<camlinternalFormat.ml:2992:19>>*/ Stdlib_String[21]
-         (str, pct_ind, str_ind - pct_ind | 0);
-      /*<<camlinternalFormat.ml:2993:6>>*/ return caml_call5
-             (failwith_message(_W_), str, pct_ind, option, symb, subfmt) /*<<camlinternalFormat.ml:2996:38>>*/ ;
+         (str, pct_ind, str_ind - pct_ind | 0),
+      _X_ =  /*<<camlinternalFormat.ml:2993:6>>*/ failwith_message(_W_);
+     return _X_ === caml_exn_sentinel
+             ? _X_
+             : caml_call5(_X_, str, pct_ind, option, symb, subfmt) /*<<camlinternalFormat.ml:2996:38>>*/ ;
     }
-     /*<<camlinternalFormat.ml:2998:5>>*/ return parse
-            (0, caml_ml_string_length(str));
+    var
+     _X_ =
+        /*<<camlinternalFormat.ml:2998:5>>*/ parse
+        (0, caml_ml_string_length(str));
+    if(_X_ === caml_exn_sentinel) caml_raise_pending_exn();
+    return _X_;
    }
    var
     _d_ =
@@ -22434,39 +22941,38 @@
    function format_of_string_fmtty(str, fmtty){
     var
      fmt =  /*<<camlinternalFormat.ml:3006:20>>*/ fmt_ebb_of_string(0, str)[1];
+    a:
      /*<<camlinternalFormat.ml:3007:2>>*/ try{
-      /*<<camlinternalFormat.ml:3007:14>>*/ return [0,
-             type_format(fmt, fmtty),
-             str];
+     var
+      _W_ =  /*<<camlinternalFormat.ml:3007:14>>*/ type_format$0(fmt, fmtty);
+     if(_W_ === caml_exn_sentinel){var exn = caml_take_exn(); break a;}
+     return [0, _W_, str];
     }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn !== Type_mismatch) caml_reraise_exn(exn);
-     var _W_ =  /*<<camlinternalFormat.ml:3011:10>>*/ string_of_fmtty(fmtty);
-      /*<<camlinternalFormat.ml:3011:33>>*/ return caml_call2
-             (failwith_message(_d_), str, _W_);
-    }
+    catch(exn$0){exn = caml_wrap_exception(exn$0);}
+     /*<<?>>*/ if(exn !== Type_mismatch) caml_reraise_exn(exn);
+     /*<<camlinternalFormat.ml:3011:10>>*/ _W_ = string_of_fmtty(fmtty);
+     /*<<camlinternalFormat.ml:3011:33>>*/ return caml_call2
+            (failwith_message$0(_d_), str, _W_);
    }
-   function format_of_string_format(str, param){
+   function format_of_string_format(str, _W_){
     var
-     str$0 =  /*<<camlinternalFormat.ml:3015:28>>*/ param[2],
-     fmt = param[1],
+     str$0 =  /*<<camlinternalFormat.ml:3015:28>>*/ _W_[2],
+     fmt = _W_[1],
      fmt$0 =
         /*<<camlinternalFormat.ml:3016:20>>*/ fmt_ebb_of_string(0, str)[1];
+    a:
      /*<<camlinternalFormat.ml:3017:2>>*/ try{
-      /*<<camlinternalFormat.ml:3017:30>>*/ return [0,
-              /*<<camlinternalFormat.ml:3017:14>>*/ type_format
-              (fmt$0,
-                /*<<camlinternalFormat.ml:3017:30>>*/ fmtty_of_fmt(fmt)),
-             str];
+      /*<<camlinternalFormat.ml:3017:30>>*/ _W_ =
+       /*<<camlinternalFormat.ml:3017:14>>*/ type_format$0
+       (fmt$0,  /*<<camlinternalFormat.ml:3017:30>>*/ fmtty_of_fmt(fmt));
+     if(_W_ === caml_exn_sentinel){var exn = caml_take_exn(); break a;}
+     return [0, _W_, str];
     }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn === Type_mismatch)
-       /*<<camlinternalFormat.ml:3019:4>>*/ return caml_call2
-              (failwith_message(_d_), str, str$0) /*<<camlinternalFormat.ml:3020:66>>*/ ;
-      /*<<?>>*/ caml_reraise_exn(exn);
-    }
+    catch(exn$0){exn = caml_wrap_exception(exn$0);}
+     /*<<?>>*/ if(exn === Type_mismatch)
+      /*<<camlinternalFormat.ml:3019:4>>*/ return caml_call2
+             (failwith_message$0(_d_), str, str$0) /*<<camlinternalFormat.ml:3020:66>>*/ ;
+     /*<<?>>*/ caml_reraise_exn(exn);
     /*<<camlinternalFormat.ml:3020:66>>*/ }
     /*<<?>>*/ runtime.caml_register_global
     ([0,
@@ -22653,15 +23159,17 @@
     runtime = globalThis.jsoo_runtime,
     caml_check_bound = runtime.caml_check_bound,
     caml_equal = runtime.caml_equal,
+    caml_exn_sentinel = runtime.caml_exn_sentinel,
     caml_fresh_oo_id = runtime.caml_fresh_oo_id,
     caml_get_global = runtime.caml_get_global,
     caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_string_length = runtime.caml_ml_string_length,
-    caml_raise_exn = runtime.caml_raise_exn,
-    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_raise_pending_exn = runtime.caml_raise_pending_exn,
+    caml_raise_sentinel = runtime.caml_raise_sentinel,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_get = runtime.caml_string_get,
     caml_sys_argv = runtime.caml_sys_argv,
+    caml_take_exn = runtime.caml_take_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -22696,30 +23204,31 @@
     Stop = [248, "Stdlib.Arg.Stop", caml_fresh_oo_id(0)];
    function assoc3(x, l$0){
     var l =  /*<<arg.ml:64:2>>*/ l$0;
-    for(;;){
-     if(! l)  /*<<arg.ml:65:10>>*/ caml_raise_exn(Stdlib[8]);
-     var match =  /*<<arg.ml:64:2>>*/ l[1], y2 = match[2], y1 = match[1];
+    while(l){
+     var match = l[1], y2 = match[2], y1 = match[1];
       /*<<arg.ml:66:26>>*/ if(caml_equal(y1, x))
        /*<<arg.ml:66:36>>*/ return y2;
      var t =  /*<<arg.ml:66:32>>*/ l[2];
       /*<<arg.ml:67:14>>*/ l = t;
     }
+     /*<<arg.ml:65:10>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace(Stdlib[8], 1));
     /*<<arg.ml:67:24>>*/ }
    function make_symlist(prefix, sep, suffix, l){
      /*<<arg.ml:77:2>>*/ if(! l)  /*<<arg.ml:78:10>>*/ return "<none>";
     var
      t =  /*<<arg.ml:77:2>>*/ l[2],
      h = l[1],
-     _p_ =  /*<<arg.ml:79:53>>*/ Stdlib[28](prefix, h),
-     _p_ =
+     _r_ =  /*<<arg.ml:79:53>>*/ Stdlib[28](prefix, h),
+     _r_ =
         /*<<arg.ml:79:12>>*/ Stdlib_List[30]
         (function(x, y){
-          var _p_ =  /*<<arg.ml:79:44>>*/ Stdlib[28](sep, y);
-           /*<<arg.ml:79:51>>*/ return Stdlib[28](x, _p_);
+          var _r_ =  /*<<arg.ml:79:44>>*/ Stdlib[28](sep, y);
+           /*<<arg.ml:79:51>>*/ return Stdlib[28](x, _r_);
          },
-         _p_,
+         _r_,
          t);
-     /*<<arg.ml:79:68>>*/ return Stdlib[28](_p_, suffix) /*<<arg.ml:79:77>>*/ ;
+     /*<<arg.ml:79:68>>*/ return Stdlib[28](_r_, suffix) /*<<arg.ml:79:77>>*/ ;
    }
    var cst_help$0 =  /*<<?>>*/ "-help", _c_ = [0, cst_help$0];
    function help_action(param){
@@ -22727,25 +23236,39 @@
     /*<<arg.ml:91:51>>*/ }
    var cst_help =  /*<<?>>*/ "--help";
    function add_help(speclist){
-    var _p_ = " Display this list of options", _o_ = cst_help$0;
-     /*<<arg.ml:94:2>>*/ try{
-      /*<<arg.ml:95:15>>*/ assoc3(_o_, speclist);
-     var add1 = 0;
+    var _q_ = " Display this list of options";
+    a:
+    {
+     var _p_ = cst_help$0;
+     b:
+      /*<<arg.ml:94:2>>*/ try{
+      var _r_ =  /*<<arg.ml:95:15>>*/ assoc3(_p_, speclist);
+      if(_r_ === caml_exn_sentinel){var exn = caml_take_exn(); break b;}
+      var add1 = 0;
+      break a;
+     }
+     catch(exn$0){exn = caml_wrap_exception(exn$0);}
+      /*<<?>>*/ if(exn !== Stdlib[8])
+      return caml_raise_sentinel(caml_maybe_attach_backtrace(exn, 0));
+      /*<<arg.ml:97:12>>*/ add1 = [0, [0, _p_, [0, help_action], _q_], 0];
     }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn !== Stdlib[8]) caml_reraise_exn(exn);
-      /*<<arg.ml:97:12>>*/ add1 = [0, [0, _o_, [0, help_action], _p_], 0];
+    a:
+    {
+      /*<<arg.ml:94:2>>*/ _p_ = cst_help;
+     b:
+     try{
+       /*<<arg.ml:99:15>>*/ _r_ = assoc3(_p_, speclist);
+      if(_r_ === caml_exn_sentinel){var exn$0 = caml_take_exn(); break b;}
+      var add2 = 0;
+      break a;
+     }
+     catch(exn){exn$0 = caml_wrap_exception(exn);}
+      /*<<?>>*/ if(exn$0 !== Stdlib[8])
+      return caml_raise_sentinel(caml_maybe_attach_backtrace(exn$0, 0));
+      /*<<arg.ml:101:12>>*/ add2 = [0, [0, _p_, [0, help_action], _q_], 0];
     }
-     /*<<arg.ml:94:2>>*/ _o_ = cst_help;
-    try{ /*<<arg.ml:99:15>>*/ assoc3(_o_, speclist); var add2 = 0;}
-    catch(exn){
-     var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-     if(exn$0 !== Stdlib[8]) caml_reraise_exn(exn$0);
-      /*<<arg.ml:101:12>>*/ add2 = [0, [0, _o_, [0, help_action], _p_], 0];
-    }
-     /*<<arg.ml:103:13>>*/ _p_ = Stdlib[37](add1, add2);
-     /*<<arg.ml:103:26>>*/ return Stdlib[37](speclist, _p_);
+     /*<<arg.ml:103:13>>*/ _q_ = Stdlib[37](add1, add2);
+     /*<<arg.ml:103:26>>*/ return Stdlib[37](speclist, _q_);
    }
    var
     _b_ =  /*<<?>>*/ "  ",
@@ -22757,35 +23280,40 @@
     _f_ = [0, [2, 0, [12, 10, 0]], "%s\n"];
    function usage_b(buf, speclist, errmsg){
      /*<<arg.ml:107:2>>*/ caml_call1(Stdlib_Printf[5](buf, _f_), errmsg);
-    var _o_ =  /*<<arg.ml:108:29>>*/ add_help(speclist);
-     /*<<arg.ml:108:28>>*/ return Stdlib_List[19]
-            (function(_o_){
-              var
-               doc =  /*<<arg.ml:82:15>>*/ _o_[3],
-               spec = _o_[2],
-               key = _o_[1];
-               /*<<arg.ml:83:2>>*/ if(0 >= caml_ml_string_length(doc))
-               return 0;
-               /*<<arg.ml:84:4>>*/ if(11 !== spec[0])
-                /*<<arg.ml:88:8>>*/ return caml_call2
-                       (Stdlib_Printf[5](buf, _d_), key, doc);
-              var
-               l =  /*<<arg.ml:84:4>>*/ spec[1],
-               _o_ =  /*<<arg.ml:86:38>>*/ make_symlist("{", "|", "}", l);
-               /*<<arg.ml:86:66>>*/ return caml_call3
-                      (Stdlib_Printf[5](buf, _e_), key, _o_, doc);
-             },
-             _o_) /*<<arg.ml:108:48>>*/ ;
+    var _p_ =  /*<<arg.ml:108:29>>*/ add_help(speclist);
+    return _p_ === caml_exn_sentinel
+            ? _p_
+            :  /*<<arg.ml:108:28>>*/ Stdlib_List
+               [19]
+              (function(_p_){
+                var
+                 doc =  /*<<arg.ml:82:15>>*/ _p_[3],
+                 spec = _p_[2],
+                 key = _p_[1];
+                 /*<<arg.ml:83:2>>*/ if(0 >= caml_ml_string_length(doc))
+                 return 0;
+                 /*<<arg.ml:84:4>>*/ if(11 !== spec[0])
+                  /*<<arg.ml:88:8>>*/ return caml_call2
+                         (Stdlib_Printf[5](buf, _d_), key, doc);
+                var
+                 l =  /*<<arg.ml:84:4>>*/ spec[1],
+                 _p_ =  /*<<arg.ml:86:38>>*/ make_symlist("{", "|", "}", l);
+                 /*<<arg.ml:86:66>>*/ return caml_call3
+                        (Stdlib_Printf[5](buf, _e_), key, _p_, doc);
+               },
+               _p_) /*<<arg.ml:108:48>>*/ ;
    }
    function usage_string(speclist, errmsg){
-    var b =  /*<<arg.ml:112:10>>*/ Stdlib_Buffer[1](200);
-     /*<<arg.ml:113:2>>*/ usage_b(b, speclist, errmsg);
+    var
+     b =  /*<<arg.ml:112:10>>*/ Stdlib_Buffer[1](200),
+     _p_ =  /*<<arg.ml:113:2>>*/ usage_b(b, speclist, errmsg);
+    if(_p_ === caml_exn_sentinel) throw caml_take_exn();
      /*<<arg.ml:113:27>>*/ return Stdlib_Buffer[2](b) /*<<arg.ml:114:19>>*/ ;
    }
    var _a_ =  /*<<?>>*/ [0, [2, 0, 0], "%s"];
    function usage(speclist, errmsg){
-    var _o_ =  /*<<arg.ml:118:15>>*/ usage_string(speclist, errmsg);
-     /*<<arg.ml:118:45>>*/ return caml_call1(Stdlib_Printf[3](_a_), _o_);
+    var _p_ =  /*<<arg.ml:118:15>>*/ usage_string(speclist, errmsg);
+     /*<<arg.ml:118:45>>*/ return caml_call1(Stdlib_Printf[3](_a_), _p_);
    }
    var
     _b_ =  /*<<?>>*/ 0,
@@ -22850,321 +23378,420 @@
          /*<<arg.ml:145:10>>*/ caml_call2
          (Stdlib_Printf[5](b, _k_), progname, s$1);
      }
-      /*<<arg.ml:147:4>>*/ usage_b(b, speclist[1], errmsg);
-      /*<<arg.ml:148:7>>*/ return !
-             caml_equal(error, _c_)
-             && !  /*<<arg.ml:148:34>>*/ caml_equal(error, _h_)
-             ? [0, Bad,  /*<<arg.ml:150:13>>*/ Stdlib_Buffer[2](b)]
-             : [0, Help,  /*<<arg.ml:149:14>>*/ Stdlib_Buffer[2](b)] /*<<arg.ml:149:33>>*/ ;
+     var _p_ =  /*<<arg.ml:147:4>>*/ usage_b(b, speclist[1], errmsg);
+     return _p_ === caml_exn_sentinel
+             ? _p_
+             : !
+                /*<<arg.ml:148:7>>*/ caml_equal(error, _c_)
+               && !  /*<<arg.ml:148:34>>*/ caml_equal(error, _h_)
+               ? [0, Bad,  /*<<arg.ml:150:13>>*/ Stdlib_Buffer[2](b)]
+               : [0, Help,  /*<<arg.ml:149:14>>*/ Stdlib_Buffer[2](b)] /*<<arg.ml:149:33>>*/ ;
      /*<<arg.ml:150:32>>*/ }
      /*<<arg.ml:152:2>>*/ current[1]++;
      /*<<arg.ml:153:2>>*/ while(current[1] < argv[1].length - 1){
-     try{
-      var
-       _n_ = current[1],
-       s =  /*<<arg.ml:155:14>>*/ caml_check_bound(argv[1], _n_)[_n_ + 1];
-       /*<<arg.ml:156:9>>*/ if(Stdlib_String[15]("-", s)){
-        /*<<arg.ml:156:41>>*/ try{
-        var
-         follow = 0,
-         action =  /*<<arg.ml:158:14>>*/ assoc3(s, speclist[1]);
-       }
-       catch(exn){
-        var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-        if(exn$0 !== Stdlib[8]) caml_reraise_exn(exn$0);
-        try{
-         var
-          i =  /*<<arg.ml:71:10>>*/ Stdlib_String[61](s, 61),
-          len =  /*<<arg.ml:72:2>>*/ caml_ml_string_length(s),
-          arg =
-             /*<<arg.ml:73:20>>*/ Stdlib_String[21]
-             (s, i + 1 | 0, len - (i + 1 | 0) | 0),
-          keyword =  /*<<arg.ml:73:2>>*/ Stdlib_String[21](s, 0, i),
-          follow = [0, arg],
-          action =  /*<<arg.ml:162:12>>*/ assoc3(keyword, speclist[1]);
-        }
-        catch(exn){
-         var exn$1 =  /*<<?>>*/ caml_wrap_exception(exn);
-         if(exn$1 === Stdlib[8])
-           /*<<arg.ml:163:28>>*/ caml_raise_exn_with_arg(Stop, [0, s]);
-          /*<<?>>*/ caml_reraise_exn(exn$1);
-        }
-       }
-       let s$0 =  /*<<arg.ml:181:8>>*/ s, follow$0 = follow;
+     a:
+     {
+      b:
+      try{
        var
-        no_arg =
-           /*<<arg.ml:165:8>>*/ function(param){
-            /*<<arg.ml:166:10>>*/ if(! follow$0)
-             /*<<arg.ml:167:20>>*/ return;
-           var arg =  /*<<arg.ml:166:10>>*/ follow$0[1];
-            /*<<arg.ml:168:24>>*/ caml_raise_exn_with_arg
-            (Stop, [1, s$0, arg, "no argument"]);
-           /*<<arg.ml:168:68>>*/ },
-        get_arg =
-           /*<<arg.ml:169:8>>*/ function(_o_){
-            /*<<arg.ml:170:10>>*/ if(follow$0){
-            var arg = follow$0[1];
-             /*<<arg.ml:174:24>>*/ return arg;
+        _n_ = current[1],
+        s =  /*<<arg.ml:155:14>>*/ caml_check_bound(argv[1], _n_)[_n_ + 1];
+        /*<<arg.ml:156:9>>*/ if(Stdlib_String[15]("-", s)){
+        c:
+        {
+         d:
+          /*<<arg.ml:156:41>>*/ try{
+           /*<<arg.ml:158:14>>*/ _n_ = assoc3(s, speclist[1]);
+          if(_n_ === caml_exn_sentinel){var exn$0 = caml_take_exn(); break d;}
+          var follow = 0, action = _n_;
+          break c;
+         }
+         catch(exn){exn$0 = caml_wrap_exception(exn);}
+          /*<<?>>*/ if(exn$0 !== Stdlib[8]){
+          var exn = caml_maybe_attach_backtrace(exn$0, 0);
+          break b;
+         }
+         d:
+         {
+          e:
+          try{
+           var
+            i =  /*<<arg.ml:71:10>>*/ Stdlib_String[61](s, 61),
+            len =  /*<<arg.ml:72:2>>*/ caml_ml_string_length(s),
+            arg =
+               /*<<arg.ml:73:20>>*/ Stdlib_String[21]
+               (s, i + 1 | 0, len - (i + 1 | 0) | 0),
+            keyword =  /*<<arg.ml:73:2>>*/ Stdlib_String[21](s, 0, i),
+            _n_ =  /*<<arg.ml:162:12>>*/ assoc3(keyword, speclist[1]);
+           if(_n_ === caml_exn_sentinel){
+            var exn$1 = caml_take_exn();
+            break e;
            }
-            /*<<arg.ml:172:14>>*/ if
-            ((current[1] + 1 | 0) >= argv[1].length - 1)
-             /*<<arg.ml:173:19>>*/ caml_raise_exn_with_arg(Stop, [2, s$0]);
-            /*<<arg.ml:172:58>>*/ _o_ = current[1] + 1 | 0;
-           return caml_check_bound(argv[1], _o_)[_o_ + 1] /*<<arg.ml:172:78>>*/ ;
-           /*<<arg.ml:174:27>>*/ },
-        consume_arg =
-           /*<<arg.ml:176:8>>*/ function(param){
-            /*<<arg.ml:177:10>>*/ return follow$0 ? 0 : (current[1]++, 0) /*<<arg.ml:179:24>>*/ ;
-          },
-        treat_action =
-           /*<<arg.ml:181:8>>*/ function(_n_){
-           var cst_an_integer =  /*<<?>>*/ "an integer", _o_ = "a float";
-            /*<<arg.ml:181:31>>*/ switch(_n_[0]){
-             case 0:
-              var f = _n_[1];
-               /*<<arg.ml:182:20>>*/ no_arg$0(0);
-               /*<<arg.ml:182:29>>*/ return caml_call1(f, 0) /*<<arg.ml:264:54>>*/ ;
-             case 1:
-              var
-               f$0 =  /*<<arg.ml:181:31>>*/ _n_[1],
-               arg =  /*<<arg.ml:184:22>>*/ get_arg$0(0),
-               _o_ =  /*<<arg.ml:185:24>>*/ Stdlib[31](arg);
-               /*<<arg.ml:185:46>>*/ if(! _o_)
-                /*<<arg.ml:186:22>>*/ caml_raise_exn_with_arg
-                (Stop, [1, s$0, arg, "a boolean"]);
-              var s =  /*<<arg.ml:185:46>>*/ _o_[1];
-               /*<<arg.ml:187:24>>*/ caml_call1(f$0, s);
-               /*<<arg.ml:189:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
-             case 2:
-              var r =  /*<<arg.ml:181:31>>*/ _n_[1];
-               /*<<arg.ml:190:19>>*/ no_arg$0(0);
-               /*<<arg.ml:190:28>>*/ r[1] = 1;
-              return 0;
-             case 3:
-              var r$0 =  /*<<arg.ml:181:31>>*/ _n_[1];
-               /*<<arg.ml:191:21>>*/ no_arg$0(0);
-               /*<<arg.ml:191:30>>*/ r$0[1] = 0;
-              return 0;
-             case 4:
-              var
-               f$1 =  /*<<arg.ml:181:31>>*/ _n_[1],
-               arg$0 =  /*<<arg.ml:193:22>>*/ get_arg$0(0);
-               /*<<arg.ml:194:12>>*/ caml_call1(f$1, arg$0);
-               /*<<arg.ml:194:17>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
-             case 5:
-              var r$1 =  /*<<arg.ml:181:31>>*/ _n_[1];
-               /*<<arg.ml:206:17>>*/ r$1[1] = get_arg$0(0);
-               /*<<arg.ml:207:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
-             case 6:
-              var
-               f$2 =  /*<<arg.ml:181:31>>*/ _n_[1],
-               arg$1 =  /*<<arg.ml:209:22>>*/ get_arg$0(0),
-               _n_ =  /*<<arg.ml:210:24>>*/ Stdlib[34](arg$1);
-               /*<<arg.ml:210:45>>*/ if(! _n_)
-                /*<<arg.ml:211:22>>*/ caml_raise_exn_with_arg
-                (Stop, [1, s$0, arg$1, cst_an_integer]);
-              var x =  /*<<arg.ml:210:45>>*/ _n_[1];
-               /*<<arg.ml:212:24>>*/ caml_call1(f$2, x);
-               /*<<arg.ml:214:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
-             case 7:
-              var
-               r$2 =  /*<<arg.ml:181:31>>*/ _n_[1],
-               arg$2 =  /*<<arg.ml:216:22>>*/ get_arg$0(0),
-               _o_ =  /*<<arg.ml:217:24>>*/ Stdlib[34](arg$2);
-               /*<<arg.ml:217:45>>*/ if(! _o_)
-                /*<<arg.ml:218:22>>*/ caml_raise_exn_with_arg
-                (Stop, [1, s$0, arg$2, cst_an_integer]);
-              var x$0 =  /*<<arg.ml:217:45>>*/ _o_[1];
-               /*<<arg.ml:219:24>>*/ r$2[1] = x$0;
-               /*<<arg.ml:221:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
-             case 8:
-              var
-               f$3 =  /*<<arg.ml:181:31>>*/ _n_[1],
-               arg$3 =  /*<<arg.ml:223:22>>*/ get_arg$0(0),
-               _n_ =  /*<<arg.ml:224:24>>*/ Stdlib[36](arg$3);
-               /*<<arg.ml:224:47>>*/ if(! _n_)
-                /*<<arg.ml:225:22>>*/ caml_raise_exn_with_arg
-                (Stop, [1, s$0, arg$3, _o_]);
-              var x$1 =  /*<<arg.ml:224:47>>*/ _n_[1];
-               /*<<arg.ml:226:24>>*/ caml_call1(f$3, x$1);
-               /*<<arg.ml:228:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
-             case 9:
-              var
-               r$3 =  /*<<arg.ml:181:31>>*/ _n_[1],
-               arg$4 =  /*<<arg.ml:230:22>>*/ get_arg$0(0),
-               _n_ =  /*<<arg.ml:231:24>>*/ Stdlib[36](arg$4);
-               /*<<arg.ml:231:47>>*/ if(! _n_)
-                /*<<arg.ml:232:22>>*/ caml_raise_exn_with_arg
-                (Stop, [1, s$0, arg$4, _o_]);
-              var x$2 =  /*<<arg.ml:231:47>>*/ _n_[1];
-               /*<<arg.ml:233:24>>*/ r$3[1] = x$2;
-               /*<<arg.ml:235:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
-             case 10:
-              var specs =  /*<<arg.ml:181:31>>*/ _n_[1];
-               /*<<arg.ml:237:12>>*/ no_arg$0(0);
-               /*<<arg.ml:237:21>>*/ return Stdlib_List[19]
-                      (treat_action$0, specs) /*<<arg.ml:264:54>>*/ ;
-             case 11:
-              var
-               f$4 =  /*<<arg.ml:181:31>>*/ _n_[2],
-               symb = _n_[1],
-               arg$5 =  /*<<arg.ml:197:22>>*/ get_arg$0(0);
-               /*<<arg.ml:198:15>>*/ if(Stdlib_List[41](arg$5, symb)){
-                /*<<arg.ml:199:14>>*/ caml_call1(f$4, arg$5);
-                /*<<arg.ml:199:19>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
-              }
-               /*<<arg.ml:203:44>>*/ _o_ = cst;
-              _o_ = make_symlist(_o_, " ", _o_, symb);
-               /*<<arg.ml:202:42>>*/ caml_raise_exn_with_arg
-               (Stop, [1, s$0, arg$5, Stdlib[28]("one of: ", _o_)]);
-             case 12:
-              var f$5 =  /*<<arg.ml:181:31>>*/ _n_[1];
-               /*<<arg.ml:240:12>>*/ no_arg$0(0);
-               /*<<arg.ml:240:21>>*/ while
-              (current[1] < (argv[1].length - 2 | 0)){
-                /*<<arg.ml:242:14>>*/ _n_ = current[1] + 1 | 0;
-                /*<<arg.ml:242:16>>*/  /*<<arg.ml:242:14>>*/ caml_call1
-                (f$5,
-                  /*<<arg.ml:242:16>>*/ caml_check_bound(argv[1], _n_)
-                  [_n_ + 1]);
-                /*<<arg.ml:243:14>>*/ consume_arg$0(0);
-              }
-               /*<<arg.ml:240:21>>*/ return 0;
-              break;
-             case 13:
-              var f$6 =  /*<<arg.ml:181:31>>*/ _n_[1];
-               /*<<arg.ml:246:12>>*/ no_arg$0(0);
-              var acc =  /*<<arg.ml:248:12>>*/ 0;
-              while(current[1] < (argv[1].length - 2 | 0)){
-                /*<<arg.ml:249:14>>*/ _n_ = current[1] + 1 | 0;
-                /*<<arg.ml:249:21>>*/ _n_ =
-                [0, caml_check_bound(argv[1], _n_)[_n_ + 1], acc];
-                /*<<arg.ml:250:14>>*/ consume_arg$0(0);
-                /*<<arg.ml:250:28>>*/ acc = _n_;
-              }
-               /*<<arg.ml:252:14>>*/ return  /*<<arg.ml:252:29>>*/ caml_call1
-                      (f$6,  /*<<arg.ml:252:14>>*/ Stdlib_List[11](acc)) /*<<arg.ml:264:54>>*/ ;
-              break;
-             default:
-              var f$7 =  /*<<arg.ml:181:31>>*/ _n_[1];
-               /*<<arg.ml:254:12>>*/ if(! allow_expand)
-                /*<<arg.ml:255:14>>*/ caml_raise_exn_with_arg
-                (Stdlib[6],
-                 "Arg.Expand is only allowed with Arg.parse_and_expand_argv_dynamic");
-              var
-               arg$6 =  /*<<arg.ml:257:22>>*/ get_arg$0(0),
-               newarg =  /*<<arg.ml:258:25>>*/ caml_call1(f$7, arg$6);
-               /*<<arg.ml:259:12>>*/ consume_arg$0(0);
-              var
-               before =
-                  /*<<arg.ml:260:25>>*/ Stdlib_Array[6]
-                  (argv[1], 0, current[1] + 1 | 0),
-               after =
-                  /*<<arg.ml:262:14>>*/ Stdlib_Array[6]
-                  (argv[1],
-                   current[1] + 1 | 0,
-                   (argv[1].length - 1 - current[1] | 0) - 1 | 0);
-               /*<<arg.ml:264:19>>*/ argv[1] =
-               Stdlib_Array[5]([0, before, [0, newarg, [0, after, 0]]]);
-               /*<<arg.ml:264:53>>*/ return 0;
-           }
-           /*<<arg.ml:264:54>>*/ };
-       let
-        no_arg$0 = no_arg,
-        get_arg$0 = get_arg,
-        consume_arg$0 = consume_arg,
-        treat_action$0 = treat_action;
-        /*<<arg.ml:266:8>>*/ treat_action(action);
+           follow = [0, arg];
+           action = _n_;
+           break d;
+          }
+          catch(exn){exn$1 = caml_wrap_exception(exn);}
+           /*<<?>>*/ if(exn$1 === Stdlib[8]){
+            /*<<arg.ml:163:28>>*/ exn =
+            caml_maybe_attach_backtrace([0, Stop, [0, s]], 1);
+           break b;
+          }
+           /*<<?>>*/ exn = caml_maybe_attach_backtrace(exn$1, 0);
+          break b;
+         }
+        }
+        let s$0 =  /*<<arg.ml:181:8>>*/ s, follow$0 = follow;
+        var
+         no_arg =
+            /*<<arg.ml:165:8>>*/ function(param){
+             /*<<arg.ml:166:10>>*/ if(! follow$0)
+              /*<<arg.ml:167:20>>*/ return;
+            var arg =  /*<<arg.ml:166:10>>*/ follow$0[1];
+             /*<<arg.ml:168:24>>*/ return caml_raise_sentinel
+                    (caml_maybe_attach_backtrace
+                      ([0, Stop, [1, s$0, arg, "no argument"]], 1));
+            /*<<arg.ml:168:68>>*/ },
+         get_arg =
+            /*<<arg.ml:169:8>>*/ function(_p_){
+             /*<<arg.ml:170:10>>*/ if(follow$0){
+             var arg = follow$0[1];
+              /*<<arg.ml:174:24>>*/ return arg;
+            }
+             /*<<arg.ml:172:14>>*/ if
+             ((current[1] + 1 | 0) >= argv[1].length - 1)
+              /*<<arg.ml:173:19>>*/ return caml_raise_sentinel
+                     (caml_maybe_attach_backtrace([0, Stop, [2, s$0]], 1));
+             /*<<arg.ml:172:58>>*/ _p_ = current[1] + 1 | 0;
+            return caml_check_bound(argv[1], _p_)[_p_ + 1] /*<<arg.ml:172:78>>*/ ;
+            /*<<arg.ml:174:27>>*/ },
+         consume_arg =
+            /*<<arg.ml:176:8>>*/ function(param){
+             /*<<arg.ml:177:10>>*/ return follow$0 ? 0 : (current[1]++, 0) /*<<arg.ml:179:24>>*/ ;
+           },
+         treat_action$0 =
+            /*<<arg.ml:181:8>>*/ function(_n_){
+            var _p_ =  /*<<?>>*/ "an integer", _o_ = "a float";
+             /*<<arg.ml:181:31>>*/ switch(_n_[0]){
+              case 0:
+               var f = _n_[1], _o_ =  /*<<arg.ml:182:20>>*/ no_arg$0(0);
+               return _o_ === caml_exn_sentinel
+                       ? _o_
+                       :  /*<<arg.ml:182:29>>*/ caml_call1(f, 0) /*<<arg.ml:264:54>>*/ ;
+              case 1:
+               var
+                f$0 =  /*<<arg.ml:181:31>>*/ _n_[1],
+                arg =  /*<<arg.ml:184:22>>*/ get_arg$0(0);
+               if(arg === caml_exn_sentinel) return arg;
+                /*<<arg.ml:185:24>>*/ _p_ = Stdlib[31](arg);
+                /*<<arg.ml:185:46>>*/ if(! _p_)
+                 /*<<arg.ml:186:22>>*/ return caml_raise_sentinel
+                        (caml_maybe_attach_backtrace
+                          ([0, Stop, [1, s$0, arg, "a boolean"]], 1));
+               var s =  /*<<arg.ml:185:46>>*/ _p_[1];
+                /*<<arg.ml:187:24>>*/ caml_call1(f$0, s);
+                /*<<arg.ml:189:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
+              case 2:
+               var
+                r =  /*<<arg.ml:181:31>>*/ _n_[1],
+                _o_ =  /*<<arg.ml:190:19>>*/ no_arg$0(0);
+               if(_o_ === caml_exn_sentinel) return _o_;
+                /*<<arg.ml:190:28>>*/ r[1] = 1;
+               return 0;
+              case 3:
+               var
+                r$0 =  /*<<arg.ml:181:31>>*/ _n_[1],
+                _o_ =  /*<<arg.ml:191:21>>*/ no_arg$0(0);
+               if(_o_ === caml_exn_sentinel) return _o_;
+                /*<<arg.ml:191:30>>*/ r$0[1] = 0;
+               return 0;
+              case 4:
+               var
+                f$1 =  /*<<arg.ml:181:31>>*/ _n_[1],
+                arg$0 =  /*<<arg.ml:193:22>>*/ get_arg$0(0);
+               if(arg$0 === caml_exn_sentinel) return arg$0;
+                /*<<arg.ml:194:12>>*/ caml_call1(f$1, arg$0);
+                /*<<arg.ml:194:17>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
+              case 5:
+               var
+                r$1 =  /*<<arg.ml:181:31>>*/ _n_[1],
+                _o_ =  /*<<arg.ml:206:17>>*/ get_arg$0(0);
+               if(_o_ === caml_exn_sentinel) return _o_;
+                /*<<arg.ml:206:27>>*/ r$1[1] = _o_;
+                /*<<arg.ml:207:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
+              case 6:
+               var
+                f$2 =  /*<<arg.ml:181:31>>*/ _n_[1],
+                arg$1 =  /*<<arg.ml:209:22>>*/ get_arg$0(0);
+               if(arg$1 === caml_exn_sentinel) return arg$1;
+                /*<<arg.ml:210:24>>*/ _o_ = Stdlib[34](arg$1);
+                /*<<arg.ml:210:45>>*/ if(! _o_)
+                 /*<<arg.ml:211:22>>*/ return caml_raise_sentinel
+                        (caml_maybe_attach_backtrace
+                          ([0, Stop, [1, s$0, arg$1, _p_]], 1));
+               var x =  /*<<arg.ml:210:45>>*/ _o_[1];
+                /*<<arg.ml:212:24>>*/ caml_call1(f$2, x);
+                /*<<arg.ml:214:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
+              case 7:
+               var
+                r$2 =  /*<<arg.ml:181:31>>*/ _n_[1],
+                arg$2 =  /*<<arg.ml:216:22>>*/ get_arg$0(0);
+               if(arg$2 === caml_exn_sentinel) return arg$2;
+                /*<<arg.ml:217:24>>*/ _o_ = Stdlib[34](arg$2);
+                /*<<arg.ml:217:45>>*/ if(! _o_)
+                 /*<<arg.ml:218:22>>*/ return caml_raise_sentinel
+                        (caml_maybe_attach_backtrace
+                          ([0, Stop, [1, s$0, arg$2, _p_]], 1));
+               var x$0 =  /*<<arg.ml:217:45>>*/ _o_[1];
+                /*<<arg.ml:219:24>>*/ r$2[1] = x$0;
+                /*<<arg.ml:221:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
+              case 8:
+               var
+                f$3 =  /*<<arg.ml:181:31>>*/ _n_[1],
+                arg$3 =  /*<<arg.ml:223:22>>*/ get_arg$0(0);
+               if(arg$3 === caml_exn_sentinel) return arg$3;
+                /*<<arg.ml:224:24>>*/ _n_ = Stdlib[36](arg$3);
+                /*<<arg.ml:224:47>>*/ if(! _n_)
+                 /*<<arg.ml:225:22>>*/ return caml_raise_sentinel
+                        (caml_maybe_attach_backtrace
+                          ([0, Stop, [1, s$0, arg$3, _o_]], 1));
+               var x$1 =  /*<<arg.ml:224:47>>*/ _n_[1];
+                /*<<arg.ml:226:24>>*/ caml_call1(f$3, x$1);
+                /*<<arg.ml:228:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
+              case 9:
+               var
+                r$3 =  /*<<arg.ml:181:31>>*/ _n_[1],
+                arg$4 =  /*<<arg.ml:230:22>>*/ get_arg$0(0);
+               if(arg$4 === caml_exn_sentinel) return arg$4;
+                /*<<arg.ml:231:24>>*/ _n_ = Stdlib[36](arg$4);
+                /*<<arg.ml:231:47>>*/ if(! _n_)
+                 /*<<arg.ml:232:22>>*/ return caml_raise_sentinel
+                        (caml_maybe_attach_backtrace
+                          ([0, Stop, [1, s$0, arg$4, _o_]], 1));
+               var x$2 =  /*<<arg.ml:231:47>>*/ _n_[1];
+                /*<<arg.ml:233:24>>*/ r$3[1] = x$2;
+                /*<<arg.ml:235:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
+              case 10:
+               var
+                specs =  /*<<arg.ml:181:31>>*/ _n_[1],
+                _n_ =  /*<<arg.ml:237:12>>*/ no_arg$0(0);
+               return _n_ === caml_exn_sentinel
+                       ? _n_
+                       :  /*<<arg.ml:237:21>>*/ Stdlib_List
+                          [19]
+                         (treat_action$1, specs) /*<<arg.ml:264:54>>*/ ;
+              case 11:
+               var
+                f$4 =  /*<<arg.ml:181:31>>*/ _n_[2],
+                symb = _n_[1],
+                arg$5 =  /*<<arg.ml:197:22>>*/ get_arg$0(0);
+               if(arg$5 === caml_exn_sentinel) return arg$5;
+                /*<<arg.ml:198:15>>*/ if(Stdlib_List[41](arg$5, symb)){
+                 /*<<arg.ml:199:14>>*/ caml_call1(f$4, arg$5);
+                 /*<<arg.ml:199:19>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
+               }
+                /*<<arg.ml:203:44>>*/ _n_ = cst;
+               _n_ = make_symlist(_n_, " ", _n_, symb);
+                /*<<arg.ml:202:42>>*/ return caml_raise_sentinel
+                       (caml_maybe_attach_backtrace
+                         ([0, Stop, [1, s$0, arg$5, Stdlib[28]("one of: ", _n_)]], 1));
+              case 12:
+               var
+                f$5 =  /*<<arg.ml:181:31>>*/ _n_[1],
+                _n_ =  /*<<arg.ml:240:12>>*/ no_arg$0(0);
+               if(_n_ === caml_exn_sentinel) return _n_;
+                /*<<arg.ml:240:21>>*/ while
+               (current[1] < (argv[1].length - 2 | 0)){
+                 /*<<arg.ml:242:14>>*/ _n_ = current[1] + 1 | 0;
+                 /*<<arg.ml:242:16>>*/  /*<<arg.ml:242:14>>*/ caml_call1
+                 (f$5,
+                   /*<<arg.ml:242:16>>*/ caml_check_bound(argv[1], _n_)
+                   [_n_ + 1]);
+                 /*<<arg.ml:243:14>>*/ consume_arg$0(0);
+               }
+                /*<<arg.ml:240:21>>*/ return 0;
+               break;
+              case 13:
+               var
+                f$6 =  /*<<arg.ml:181:31>>*/ _n_[1],
+                _n_ =  /*<<arg.ml:246:12>>*/ no_arg$0(0);
+               if(_n_ === caml_exn_sentinel) return _n_;
+               var acc =  /*<<arg.ml:248:12>>*/ 0;
+               while(current[1] < (argv[1].length - 2 | 0)){
+                 /*<<arg.ml:249:14>>*/ _n_ = current[1] + 1 | 0;
+                 /*<<arg.ml:249:21>>*/ _n_ =
+                 [0, caml_check_bound(argv[1], _n_)[_n_ + 1], acc];
+                 /*<<arg.ml:250:14>>*/ consume_arg$0(0);
+                 /*<<arg.ml:250:28>>*/ acc = _n_;
+               }
+                /*<<arg.ml:252:14>>*/ return  /*<<arg.ml:252:29>>*/ caml_call1
+                       (f$6,  /*<<arg.ml:252:14>>*/ Stdlib_List[11](acc)) /*<<arg.ml:264:54>>*/ ;
+               break;
+              default:
+               var f$7 =  /*<<arg.ml:181:31>>*/ _n_[1];
+                /*<<arg.ml:254:12>>*/ if(! allow_expand)
+                 /*<<arg.ml:255:14>>*/ return caml_raise_sentinel
+                        (caml_maybe_attach_backtrace
+                          ([0,
+                            Stdlib[6],
+                            "Arg.Expand is only allowed with Arg.parse_and_expand_argv_dynamic"],
+                           1));
+               var arg$6 =  /*<<arg.ml:257:22>>*/ get_arg$0(0);
+               if(arg$6 === caml_exn_sentinel) return arg$6;
+               var newarg =  /*<<arg.ml:258:25>>*/ caml_call1(f$7, arg$6);
+                /*<<arg.ml:259:12>>*/ consume_arg$0(0);
+               var
+                before =
+                   /*<<arg.ml:260:25>>*/ Stdlib_Array[6]
+                   (argv[1], 0, current[1] + 1 | 0),
+                after =
+                   /*<<arg.ml:262:14>>*/ Stdlib_Array[6]
+                   (argv[1],
+                    current[1] + 1 | 0,
+                    (argv[1].length - 1 - current[1] | 0) - 1 | 0);
+                /*<<arg.ml:264:19>>*/ argv[1] =
+                Stdlib_Array[5]([0, before, [0, newarg, [0, after, 0]]]);
+                /*<<arg.ml:264:53>>*/ return 0;
+            }
+            /*<<arg.ml:264:54>>*/ },
+         treat_action =
+            /*<<arg.ml:181:8>>*/ function(_n_){
+             /*<<?>>*/ _n_ = treat_action$2(_n_);
+            if(_n_ === caml_exn_sentinel) throw caml_take_exn();
+            return _n_;
+            /*<<arg.ml:264:54>>*/ };
+        let
+         no_arg$0 = no_arg,
+         get_arg$0 = get_arg,
+         consume_arg$0 = consume_arg,
+         treat_action$2 = treat_action$0,
+         treat_action$1 = treat_action;
+         /*<<arg.ml:266:8>>*/ _n_ = treat_action$0(action);
+        if(_n_ === caml_exn_sentinel){exn = caml_take_exn(); break b;}
+       }
+       else
+         /*<<arg.ml:267:11>>*/ caml_call1(anonfun, s);
+       break a;
       }
-      else
-        /*<<arg.ml:267:11>>*/ caml_call1(anonfun, s);
-     }
-     catch(exn$0){
-      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn[1] === Bad){
-       var m = exn[2];
-        /*<<arg.ml:268:26>>*/ caml_raise_exn(convert_error([3, m]));
+      catch(exn$0){exn = caml_wrap_exception(exn$0);}
+       /*<<?>>*/ if(exn[1] === Bad){
+       var m = exn[2], _n_ =  /*<<arg.ml:268:26>>*/ convert_error([3, m]);
+       return _n_ === caml_exn_sentinel
+               ? _n_
+               :  /*<<arg.ml:268:53>>*/ caml_raise_sentinel
+                 (caml_maybe_attach_backtrace(_n_, 1));
       }
-       /*<<?>>*/ if(exn[1] !== Stop) caml_reraise_exn(exn);
-      var e = exn[2];
-       /*<<arg.ml:269:27>>*/ caml_raise_exn(convert_error(e));
+       /*<<?>>*/ if(exn[1] !== Stop)
+       return caml_raise_sentinel(caml_maybe_attach_backtrace(exn, 0));
+      var e = exn[2], _n_ =  /*<<arg.ml:269:27>>*/ convert_error(e);
+      return _n_ === caml_exn_sentinel
+              ? _n_
+              :  /*<<arg.ml:269:44>>*/ caml_raise_sentinel
+                (caml_maybe_attach_backtrace(_n_, 1));
      }
       /*<<arg.ml:271:4>>*/ current[1]++;
     }
      /*<<arg.ml:153:2>>*/ return 0;
     /*<<arg.ml:272:6>>*/ }
-   function parse_and_expand_argv_dynamic
+   function parse_and_expand_argv_dynamic$0
    (current, argv, speclist, anonfun, errmsg){
      /*<<arg.ml:275:2>>*/ return parse_and_expand_argv_dynamic_
             (1, current, argv, speclist, anonfun, errmsg) /*<<arg.ml:275:77>>*/ ;
    }
+   function parse_and_expand_argv_dynamic
+   (current, argv, speclist, anonfun, errmsg){
+    var
+     _n_ =
+        /*<<?>>*/ parse_and_expand_argv_dynamic$0
+        (current, argv, speclist, anonfun, errmsg);
+    if(_n_ === caml_exn_sentinel) throw caml_take_exn();
+    return _n_;
+    /*<<arg.ml:275:77>>*/ }
    var current =  /*<<?>>*/ [0, 0];
-   function parse_argv_dynamic(opt, argv, speclist, anonfun, errmsg){
+   function parse_argv_dynamic$0(opt, argv, speclist, anonfun, errmsg){
     var current$0 =  /*<<arg.ml:277:23>>*/ opt ? opt[1] : current;
      /*<<arg.ml:278:2>>*/ return parse_and_expand_argv_dynamic_
             (0, current$0, [0, argv], speclist, anonfun, errmsg) /*<<arg.ml:279:10>>*/ ;
    }
-   function parse_argv(opt, argv, speclist, anonfun, errmsg){
+   function parse_argv_dynamic(_n_, argv, speclist, anonfun, errmsg){
+     /*<<?>>*/ _n_ =
+     parse_argv_dynamic$0(_n_, argv, speclist, anonfun, errmsg);
+    if(_n_ === caml_exn_sentinel) throw caml_take_exn();
+    return _n_;
+    /*<<arg.ml:279:10>>*/ }
+   function parse_argv$0(opt, argv, speclist, anonfun, errmsg){
     var current$0 =  /*<<arg.ml:282:15>>*/ opt ? opt[1] : current;
-     /*<<arg.ml:283:2>>*/ return parse_argv_dynamic
+     /*<<arg.ml:283:2>>*/ return parse_argv_dynamic$0
             ([0, current$0], argv, [0, speclist], anonfun, errmsg) /*<<arg.ml:283:72>>*/ ;
    }
+   function parse_argv(_n_, argv, speclist, anonfun, errmsg){
+     /*<<?>>*/ _n_ = parse_argv$0(_n_, argv, speclist, anonfun, errmsg);
+    if(_n_ === caml_exn_sentinel) throw caml_take_exn();
+    return _n_;
+    /*<<arg.ml:283:72>>*/ }
    function parse(l, f, msg){
+    a:
      /*<<arg.ml:287:2>>*/ try{
-     return  /*<<arg.ml:288:4>>*/ parse_argv(0, caml_sys_argv(0), l, f, msg) /*<<arg.ml:291:39>>*/ ;
+     var
+      _n_ =  /*<<arg.ml:288:4>>*/ parse_argv$0(0, caml_sys_argv(0), l, f, msg);
+     if(_n_ === caml_exn_sentinel){var exn = caml_take_exn(); break a;}
+     return _n_;
     }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn[1] === Bad){
-      var msg$0 = exn[2];
-       /*<<arg.ml:290:15>>*/ caml_call1(Stdlib_Printf[3](_a_), msg$0);
-       /*<<arg.ml:290:31>>*/ return Stdlib[99](2) /*<<arg.ml:291:39>>*/ ;
-     }
-      /*<<?>>*/ if(exn[1] !== Help) caml_reraise_exn(exn);
-     var msg$1 = exn[2];
-      /*<<arg.ml:291:16>>*/ caml_call1(Stdlib_Printf[2](_a_), msg$1);
-      /*<<arg.ml:291:31>>*/ return Stdlib[99](0) /*<<arg.ml:291:39>>*/ ;
+    catch(exn$0){exn = caml_wrap_exception(exn$0);}
+     /*<<?>>*/ if(exn[1] === Bad){
+     var msg$0 = exn[2];
+      /*<<arg.ml:290:15>>*/ caml_call1(Stdlib_Printf[3](_a_), msg$0);
+      /*<<arg.ml:290:31>>*/ return Stdlib[99](2) /*<<arg.ml:291:39>>*/ ;
     }
+     /*<<?>>*/ if(exn[1] !== Help) caml_reraise_exn(exn);
+    var msg$1 = exn[2];
+     /*<<arg.ml:291:16>>*/ caml_call1(Stdlib_Printf[2](_a_), msg$1);
+     /*<<arg.ml:291:31>>*/ return Stdlib[99](0) /*<<arg.ml:291:39>>*/ ;
    }
    function parse_dynamic(l, f, msg){
+    a:
      /*<<arg.ml:295:2>>*/ try{
-     return  /*<<arg.ml:296:4>>*/ parse_argv_dynamic
-             (0, caml_sys_argv(0), l, f, msg) /*<<arg.ml:299:39>>*/ ;
+     var
+      _n_ =
+         /*<<arg.ml:296:4>>*/ parse_argv_dynamic$0
+         (0, caml_sys_argv(0), l, f, msg);
+     if(_n_ === caml_exn_sentinel){var exn = caml_take_exn(); break a;}
+     return _n_;
     }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn[1] === Bad){
-      var msg$0 = exn[2];
-       /*<<arg.ml:298:15>>*/ caml_call1(Stdlib_Printf[3](_a_), msg$0);
-       /*<<arg.ml:298:31>>*/ return Stdlib[99](2) /*<<arg.ml:299:39>>*/ ;
-     }
-      /*<<?>>*/ if(exn[1] !== Help) caml_reraise_exn(exn);
-     var msg$1 = exn[2];
-      /*<<arg.ml:299:16>>*/ caml_call1(Stdlib_Printf[2](_a_), msg$1);
-      /*<<arg.ml:299:31>>*/ return Stdlib[99](0) /*<<arg.ml:299:39>>*/ ;
+    catch(exn$0){exn = caml_wrap_exception(exn$0);}
+     /*<<?>>*/ if(exn[1] === Bad){
+     var msg$0 = exn[2];
+      /*<<arg.ml:298:15>>*/ caml_call1(Stdlib_Printf[3](_a_), msg$0);
+      /*<<arg.ml:298:31>>*/ return Stdlib[99](2) /*<<arg.ml:299:39>>*/ ;
     }
+     /*<<?>>*/ if(exn[1] !== Help) caml_reraise_exn(exn);
+    var msg$1 = exn[2];
+     /*<<arg.ml:299:16>>*/ caml_call1(Stdlib_Printf[2](_a_), msg$1);
+     /*<<arg.ml:299:31>>*/ return Stdlib[99](0) /*<<arg.ml:299:39>>*/ ;
    }
    function parse_expand(l, f, msg){
+    a:
      /*<<arg.ml:302:2>>*/ try{
      var
       argv = [0, caml_sys_argv(0)],
       spec =  /*<<arg.ml:304:4>>*/ [0, l],
-      current$0 =  /*<<arg.ml:305:4>>*/ [0, current[1]];
-      /*<<arg.ml:306:4>>*/ return parse_and_expand_argv_dynamic
-             (current$0, argv, spec, f, msg) /*<<arg.ml:309:39>>*/ ;
+      current$0 =  /*<<arg.ml:305:4>>*/ [0, current[1]],
+      _n_ =
+         /*<<arg.ml:306:4>>*/ parse_and_expand_argv_dynamic$0
+         (current$0, argv, spec, f, msg);
+     if(_n_ === caml_exn_sentinel){var exn = caml_take_exn(); break a;}
+     return _n_;
     }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn[1] === Bad){
-      var msg$0 = exn[2];
-       /*<<arg.ml:308:15>>*/ caml_call1(Stdlib_Printf[3](_a_), msg$0);
-       /*<<arg.ml:308:31>>*/ return Stdlib[99](2) /*<<arg.ml:309:39>>*/ ;
-     }
-      /*<<?>>*/ if(exn[1] !== Help) caml_reraise_exn(exn);
-     var msg$1 = exn[2];
-      /*<<arg.ml:309:16>>*/ caml_call1(Stdlib_Printf[2](_a_), msg$1);
-      /*<<arg.ml:309:31>>*/ return Stdlib[99](0) /*<<arg.ml:309:39>>*/ ;
+    catch(exn$0){exn = caml_wrap_exception(exn$0);}
+     /*<<?>>*/ if(exn[1] === Bad){
+     var msg$0 = exn[2];
+      /*<<arg.ml:308:15>>*/ caml_call1(Stdlib_Printf[3](_a_), msg$0);
+      /*<<arg.ml:308:31>>*/ return Stdlib[99](2) /*<<arg.ml:309:39>>*/ ;
     }
+     /*<<?>>*/ if(exn[1] !== Help) caml_reraise_exn(exn);
+    var msg$1 = exn[2];
+     /*<<arg.ml:309:16>>*/ caml_call1(Stdlib_Printf[2](_a_), msg$1);
+     /*<<arg.ml:309:31>>*/ return Stdlib[99](0) /*<<arg.ml:309:39>>*/ ;
    }
    function second_word(s){
     var len =  /*<<arg.ml:313:2>>*/ caml_ml_string_length(s);
@@ -23218,7 +23845,9 @@
    function align(opt, speclist){
     var
      limit =  /*<<arg.ml:361:10>>*/ opt ? opt[1] : Stdlib[19],
-     completed =  /*<<arg.ml:362:18>>*/ add_help(speclist),
+     completed =  /*<<arg.ml:362:18>>*/ add_help(speclist);
+    if(completed === caml_exn_sentinel) caml_raise_pending_exn();
+    var
      len =  /*<<arg.ml:363:12>>*/ Stdlib_List[30](max_arg_len, 0, completed),
      len$0 =  /*<<arg.ml:364:12>>*/ Stdlib_Int[14](len, limit);
      /*<<arg.ml:365:28>>*/ return Stdlib_List[21]
@@ -23367,6 +23996,7 @@
     caml_check_bound = runtime.caml_check_bound,
     caml_get_exception_raw_backtra = runtime.caml_get_exception_raw_backtrace,
     caml_get_global = runtime.caml_get_global,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_obj_tag = runtime.caml_obj_tag,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
@@ -23823,6 +24453,7 @@
         [2, 0, [12, 10, 0]]],
        "Fatal error in uncaught exception handler: exception %s\n"];
    function handle_uncaught_exception(exn$1, debugger_in_use){
+    a:
      /*<<printexc.ml:368:2>>*/ try{
       /*<<printexc.ml:340:2>>*/ try{
       var
@@ -23860,13 +24491,14 @@
      }
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn !== Stdlib[9]) caml_reraise_exn(exn);
+      if(exn !== Stdlib[9]){caml_maybe_attach_backtrace(exn, 0); break a;}
        /*<<printexc.ml:362:8>>*/ _p_ =
        Stdlib[53]("Fatal error: out of memory in uncaught exception handler");
      }
      return _p_;
     }
-    catch(exn){ /*<<printexc.ml:372:4>>*/ return 0;}
+    catch(exn){}
+     /*<<printexc.ml:372:4>>*/ return 0;
     /*<<printexc.ml:372:6>>*/ }
     /*<<printexc.ml:378:2>>*/ runtime.caml_register_named_value
     ("Printexc.handle_uncaught_exception", handle_uncaught_exception);
@@ -23920,10 +24552,14 @@
     caml_array_make = runtime.caml_array_make,
     caml_check_bound = runtime.caml_check_bound,
     caml_domain_dls_get = runtime.caml_domain_dls_get,
+    caml_exn_sentinel = runtime.caml_exn_sentinel,
     caml_get_global = runtime.caml_get_global,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_domain_id = runtime.caml_ml_domain_id,
     caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_raise_sentinel = runtime.caml_raise_sentinel,
     caml_reraise_exn = runtime.caml_reraise_exn,
+    caml_take_exn = runtime.caml_take_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -24004,7 +24640,7 @@
             : 0 /*<<domain.ml:159:16>>*/ ;
    }
    var _a_ =  /*<<domain.ml:104:59>>*/ [0, "domain.ml", 187, 13];
-   function get(param){
+   function get$0(param){
     var
      init =  /*<<domain.ml:161:10>>*/ param[2],
      idx = param[1],
@@ -24021,9 +24657,15 @@
     var
      updated_obj =
         /*<<domain.ml:184:26>>*/ caml_check_bound(st$0, idx)[idx + 1];
-     /*<<domain.ml:185:38>>*/ if(updated_obj !== none)
-      /*<<domain.ml:78:25>>*/ return updated_obj;
-     /*<<domain.ml:187:13>>*/ caml_raise_exn_with_arg(Assert_failure, _a_);
+     /*<<domain.ml:185:38>>*/ return updated_obj !== none
+            ? updated_obj
+            :  /*<<domain.ml:187:13>>*/ caml_raise_sentinel
+              (caml_maybe_attach_backtrace([0, Assert_failure, _a_], 1)) /*<<domain.ml:189:7>>*/ ;
+   }
+   function get(_a_){
+     /*<<?>>*/ _a_ = get$0(_a_);
+    if(_a_ === caml_exn_sentinel) throw caml_take_exn();
+    return _a_;
     /*<<domain.ml:189:7>>*/ }
    function set_initial_keys(l){
      /*<<domain.ml:199:4>>*/ return Stdlib_List[19]
@@ -24076,10 +24718,17 @@
     }
      /*<<domain.ml:244:2>>*/ return set(at_exit_key, new_exit) /*<<domain.ml:244:30>>*/ ;
    }
-   function do_at_exit(param){
-    var f =  /*<<domain.ml:247:25>>*/ get(at_exit_key);
-     /*<<domain.ml:248:2>>*/ return caml_call1(f, 0) /*<<domain.ml:248:6>>*/ ;
+   function do_at_exit$0(param){
+    var f =  /*<<domain.ml:247:25>>*/ get$0(at_exit_key);
+    return f === caml_exn_sentinel
+            ? f
+            :  /*<<domain.ml:248:2>>*/ caml_call1(f, 0) /*<<domain.ml:248:6>>*/ ;
    }
+   function do_at_exit(_a_){
+     /*<<?>>*/ _a_ = do_at_exit$0(_a_);
+    if(_a_ === caml_exn_sentinel) throw caml_take_exn();
+    return _a_;
+    /*<<domain.ml:248:6>>*/ }
     /*<<domain.ml:237:56>>*/ Stdlib[104][1] = do_at_exit;
    function spawn(f){
      /*<<domain.ml:230:9>>*/ if(! Stdlib_Atomic[3](first_domain_spawned)){
@@ -24104,7 +24753,7 @@
          _a_),
      _a_ =  /*<<domain.ml:263:17>>*/ Stdlib_Condition[1](0),
      term_sync =  /*<<domain.ml:262:16>>*/ [0, 0, Stdlib_Mutex[1](0), _a_];
-    function body(param){
+    function body(_a_){
       /*<<domain.ml:267:4>>*/ try{
        /*<<domain.ml:268:6>>*/ create_dls(0);
        /*<<domain.ml:269:6>>*/ set_initial_keys(pk);
@@ -24112,7 +24761,14 @@
      }
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      try{ /*<<domain.ml:285:13>>*/ do_at_exit(0);}catch(exn){}
+      a:
+      b:
+      try{
+        /*<<domain.ml:285:13>>*/ _a_ = do_at_exit$0(0);
+       if(_a_ === caml_exn_sentinel){caml_take_exn(); break b;}
+       break a;
+      }
+      catch(exn){}
        /*<<domain.ml:286:8>>*/ caml_reraise_exn(exn);
      }
       /*<<domain.ml:279:8>>*/ do_at_exit(0);
@@ -27902,13 +28558,16 @@
    var
     runtime = globalThis.jsoo_runtime,
     caml_bytes_get = runtime.caml_bytes_get,
+    caml_exn_sentinel = runtime.caml_exn_sentinel,
     caml_get_global = runtime.caml_get_global,
     caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_string_length = runtime.caml_ml_string_length,
     caml_raise_exn = runtime.caml_raise_exn,
-    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_raise_pending_exn = runtime.caml_raise_pending_exn,
+    caml_raise_sentinel = runtime.caml_raise_sentinel,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_get = runtime.caml_string_get,
+    caml_take_exn = runtime.caml_take_exn,
     caml_trampoline = runtime.caml_trampoline,
     caml_trampoline_return = runtime.caml_trampoline_return,
     caml_wrap_exception = runtime.caml_wrap_exception;
@@ -27950,27 +28609,44 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn !== Stdlib[12]) caml_reraise_exn(exn);
-      /*<<scanf.ml:174:6>>*/ ib[2] = null_char;
-      /*<<scanf.ml:175:6>>*/ ib[3] = 0;
-      /*<<scanf.ml:176:6>>*/ ib[1] = 1;
-      /*<<scanf.ml:177:6>>*/ return null_char;
+     return exn === Stdlib[12]
+             ? (ib[2] = null_char, ib[3] = 0, ib[1] = 1, null_char)
+             : caml_raise_sentinel(caml_maybe_attach_backtrace(exn, 0)) /*<<scanf.ml:177:7>>*/ ;
     }
-    /*<<scanf.ml:177:7>>*/ }
+   }
    function peek_char(ib){
      /*<<scanf.ml:181:4>>*/ return ib[3]
             ? ib[2]
             :  /*<<scanf.ml:183:9>>*/ next_char(ib) /*<<scanf.ml:183:21>>*/ ;
    }
+   function peek_char$0(ib){
+    var _w_ =  /*<<?>>*/ peek_char(ib);
+    if(_w_ === caml_exn_sentinel) throw caml_take_exn();
+    return _w_;
+    /*<<scanf.ml:183:21>>*/ }
    function checked_peek_char(ib){
     var c =  /*<<scanf.ml:192:12>>*/ peek_char(ib);
-     /*<<scanf.ml:193:4>>*/ if(ib[1])
-      /*<<scanf.ml:193:22>>*/ caml_raise_exn(Stdlib[12]);
-     /*<<scanf.ml:194:4>>*/ return c;
+    return c === caml_exn_sentinel
+            ? c
+            : ib
+               [1]
+              ?  /*<<scanf.ml:193:22>>*/ caml_raise_sentinel
+                (caml_maybe_attach_backtrace(Stdlib[12], 1))
+              : c /*<<scanf.ml:194:5>>*/ ;
+   }
+   function checked_peek_char$0(ib){
+    var _w_ =  /*<<?>>*/ checked_peek_char(ib);
+    if(_w_ === caml_exn_sentinel) throw caml_take_exn();
+    return _w_;
     /*<<scanf.ml:194:5>>*/ }
+   function end_of_input$0(ib){
+    var _w_ =  /*<<scanf.ml:198:11>>*/ peek_char(ib);
+    return _w_ === caml_exn_sentinel ? _w_ : ib[1] /*<<scanf.ml:199:4>>*/ ;
+    /*<<scanf.ml:199:13>>*/ }
    function end_of_input(ib){
-     /*<<scanf.ml:198:11>>*/ peek_char(ib);
-     /*<<scanf.ml:199:4>>*/ return ib[1];
+    var _w_ =  /*<<?>>*/ end_of_input$0(ib);
+    if(_w_ === caml_exn_sentinel) throw caml_take_exn();
+    return _w_;
     /*<<scanf.ml:199:13>>*/ }
    function beginning_of_input(ib){
      /*<<scanf.ml:204:30>>*/ return 0 === ib[4] ? 1 : 0;
@@ -28104,8 +28780,13 @@
        "Stdlib.Scanf.Scan_failure",
        runtime.caml_fresh_oo_id(0)];
    function bad_input(s){
-     /*<<scanf.ml:405:18>>*/ throw caml_maybe_attach_backtrace
-           ([0, Scan_failure, s], 1);
+     /*<<scanf.ml:405:18>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace([0, Scan_failure, s], 1));
+    /*<<scanf.ml:405:40>>*/ }
+   function bad_input$0(s){
+    var _w_ =  /*<<?>>*/ bad_input(s);
+    if(_w_ === caml_exn_sentinel) throw caml_take_exn();
+    return _w_;
     /*<<scanf.ml:405:40>>*/ }
    var
     _d_ =
@@ -28135,7 +28816,7 @@
     cst_not_a_valid_float_in_hexad =
        /*<<?>>*/ "not a valid float in hexadecimal notation";
    function bad_hex_float(param){
-     /*<<scanf.ml:432:2>>*/ return bad_input(cst_not_a_valid_float_in_hexad) /*<<scanf.ml:432:55>>*/ ;
+     /*<<scanf.ml:432:2>>*/ return bad_input$0(cst_not_a_valid_float_in_hexad) /*<<scanf.ml:432:55>>*/ ;
    }
    var
     _g_ =
@@ -28149,19 +28830,23 @@
    function check_char(ib, c$0){
      /*<<scanf.ml:468:2>>*/ if(10 === c$0){
      var ci =  /*<<scanf.ml:479:11>>*/ checked_peek_char(ib);
-      /*<<scanf.ml:480:2>>*/ return 10 === ci
-             ?  /*<<scanf.ml:481:12>>*/ invalidate_current_char(ib)
-             : 13
+     return ci === caml_exn_sentinel
+             ? ci
+             : 10
                === ci
-               ? ( /*<<scanf.ml:482:12>>*/ invalidate_current_char
-                  (ib),
-                  /*<<scanf.ml:482:47>>*/ check_this_char(ib, 10))
-               :  /*<<scanf.ml:483:9>>*/ character_mismatch(10, ci) /*<<scanf.ml:471:29>>*/ ;
+               ?  /*<<scanf.ml:481:12>>*/ invalidate_current_char(ib)
+               : 13
+                 === ci
+                 ? ( /*<<scanf.ml:482:12>>*/ invalidate_current_char
+                    (ib),
+                    /*<<scanf.ml:482:47>>*/ check_this_char(ib, 10))
+                 :  /*<<scanf.ml:483:9>>*/ character_mismatch(10, ci) /*<<scanf.ml:471:29>>*/ ;
     }
      /*<<scanf.ml:468:2>>*/ if(32 !== c$0)
       /*<<scanf.ml:471:9>>*/ return check_this_char(ib, c$0) /*<<scanf.ml:471:29>>*/ ;
      /*<<scanf.ml:468:2>>*/ for(;;){
      var c =  /*<<scanf.ml:444:10>>*/ peek_char(ib);
+     if(c === caml_exn_sentinel) return c;
       /*<<scanf.ml:445:26>>*/ if(ib[1]) return 0;
      var _w_ =  /*<<scanf.ml:445:32>>*/ c - 9 | 0;
      a:
@@ -28178,9 +28863,12 @@
     /*<<scanf.ml:471:29>>*/ }
    function check_this_char(ib, c){
     var ci =  /*<<scanf.ml:474:11>>*/ checked_peek_char(ib);
-     /*<<scanf.ml:475:2>>*/ return ci === c
-            ?  /*<<scanf.ml:475:17>>*/ invalidate_current_char(ib)
-            :  /*<<scanf.ml:476:2>>*/ character_mismatch(c, ci) /*<<scanf.ml:476:25>>*/ ;
+    return ci === caml_exn_sentinel
+            ? ci
+            : ci
+              === c
+              ?  /*<<scanf.ml:475:17>>*/ invalidate_current_char(ib)
+              :  /*<<scanf.ml:476:2>>*/ character_mismatch(c, ci) /*<<scanf.ml:476:25>>*/ ;
    }
    function token_char(ib){
      /*<<scanf.ml:488:20>>*/ return caml_string_get(token_string(ib), 0) /*<<scanf.ml:488:43>>*/ ;
@@ -28195,7 +28883,7 @@
      /*<<scanf.ml:493:25>>*/ return s !== "false"
             ? s
               !== "true"
-              ?  /*<<scanf.ml:496:60>>*/ bad_input
+              ?  /*<<scanf.ml:496:60>>*/ bad_input$0
                 ( /*<<scanf.ml:496:19>>*/ caml_call1(Stdlib_Printf[4](_h_), s))
               : 1
             : 0 /*<<scanf.ml:496:60>>*/ ;
@@ -28221,7 +28909,8 @@
        case 32:
          /*<<scanf.ml:515:17>>*/ return 5;
      }
-     /*<<scanf.ml:516:9>>*/ caml_raise_exn_with_arg(Assert_failure, _i_);
+     /*<<scanf.ml:516:9>>*/ return caml_raise_sentinel
+            (caml_maybe_attach_backtrace([0, Assert_failure, _i_], 1));
     /*<<scanf.ml:516:21>>*/ }
    function token_int_literal(conv, ib){
      /*<<scanf.ml:523:2>>*/ switch(conv){
@@ -28264,7 +28953,7 @@
    function scan_decimal_digit_star(width$2, ib){
     var width =  /*<<scanf.ml:575:2>>*/ width$2;
     while(0 !== width){
-     var c =  /*<<scanf.ml:576:10>>*/ peek_char(ib);
+     var c =  /*<<scanf.ml:576:10>>*/ peek_char$0(ib);
       /*<<scanf.ml:577:20>>*/ if(ib[1])  /*<<scanf.ml:577:26>>*/ return width;
       /*<<scanf.ml:578:2>>*/ if(58 <= c){
       if(95 === c){
@@ -28289,11 +28978,14 @@
        [11, cst_character, [1, [11, " is not a decimal digit", 0]]],
        "character %C is not a decimal digit"];
    function scan_decimal_digit_plus(width, ib){
-     /*<<scanf.ml:589:2>>*/ if(0 === width)
-      /*<<scanf.ml:589:20>>*/ return bad_token_length("decimal digits") /*<<scanf.ml:596:70>>*/ ;
-    var c =  /*<<scanf.ml:590:10>>*/ checked_peek_char(ib);
+     /*<<scanf.ml:589:2>>*/ if(0 === width){
+     var _w_ =  /*<<scanf.ml:589:20>>*/ bad_token_length("decimal digits");
+     if(_w_ === caml_exn_sentinel) caml_raise_pending_exn();
+     return _w_;
+    }
+    var c =  /*<<scanf.ml:590:10>>*/ checked_peek_char$0(ib);
      /*<<scanf.ml:591:2>>*/ if(9 < c - 48 >>> 0)
-      /*<<scanf.ml:596:14>>*/ return  /*<<scanf.ml:596:70>>*/ bad_input
+      /*<<scanf.ml:596:14>>*/ return  /*<<scanf.ml:596:70>>*/ bad_input$0
              ( /*<<scanf.ml:596:14>>*/ caml_call1(Stdlib_Printf[4](_j_), c)) /*<<scanf.ml:596:70>>*/ ;
     var width$0 =  /*<<scanf.ml:593:16>>*/ store_char(width, ib, c);
      /*<<scanf.ml:594:4>>*/ return scan_decimal_digit_star(width$0, ib) /*<<scanf.ml:596:70>>*/ ;
@@ -28306,18 +28998,21 @@
         [1, [11, " is not a valid ", [2, 0, [11, " digit", 0]]]]],
        "character %C is not a valid %s digit"];
    function scan_digit_plus(basis, digitp, width$2, ib){
-     /*<<scanf.ml:620:2>>*/ if(0 === width$2)
-      /*<<scanf.ml:620:20>>*/ return bad_token_length("digits") /*<<scanf.ml:626:77>>*/ ;
-    var c$0 =  /*<<scanf.ml:621:10>>*/ checked_peek_char(ib);
+     /*<<scanf.ml:620:2>>*/ if(0 === width$2){
+     var _w_ =  /*<<scanf.ml:620:20>>*/ bad_token_length("digits");
+     if(_w_ === caml_exn_sentinel) caml_raise_pending_exn();
+     return _w_;
+    }
+    var c$0 =  /*<<scanf.ml:621:10>>*/ checked_peek_char$0(ib);
      /*<<scanf.ml:622:5>>*/ if(! caml_call1(digitp, c$0))
-      /*<<scanf.ml:626:14>>*/ return  /*<<scanf.ml:626:77>>*/ bad_input
+      /*<<scanf.ml:626:14>>*/ return  /*<<scanf.ml:626:77>>*/ bad_input$0
              ( /*<<scanf.ml:626:14>>*/ caml_call2
                (Stdlib_Printf[4](_k_), c$0, basis)) /*<<scanf.ml:626:77>>*/ ;
     var
      width$3 =  /*<<scanf.ml:623:16>>*/ store_char(width$2, ib, c$0),
      width =  /*<<scanf.ml:614:2>>*/ width$3;
     while(0 !== width){
-     var c =  /*<<scanf.ml:604:12>>*/ peek_char(ib);
+     var c =  /*<<scanf.ml:604:12>>*/ peek_char$0(ib);
       /*<<scanf.ml:605:22>>*/ if(ib[1])  /*<<scanf.ml:605:28>>*/ return width;
       /*<<scanf.ml:607:13>>*/ if(caml_call1(digitp, c)){
       var width$0 =  /*<<scanf.ml:608:18>>*/ store_char(width, ib, c);
@@ -28352,7 +29047,7 @@
     /*<<scanf.ml:645:14>>*/ }
    function scan_sign(width, ib){
     var
-     c =  /*<<scanf.ml:654:10>>*/ checked_peek_char(ib),
+     c =  /*<<scanf.ml:654:10>>*/ checked_peek_char$0(ib),
      switcher =  /*<<scanf.ml:655:2>>*/ c - 43 | 0;
     return 2 >= switcher >>> 0 && 1 !== switcher
             ? store_char(width, ib, c)
@@ -28375,13 +29070,13 @@
       case 2:
        var
         width$0 =  /*<<scanf.ml:686:14>>*/ scan_sign(width$1, ib),
-        c =  /*<<scanf.ml:671:8>>*/ checked_peek_char(ib);
+        c =  /*<<scanf.ml:671:8>>*/ checked_peek_char$0(ib);
         /*<<scanf.ml:671:37>>*/ if(48 !== c)
          /*<<scanf.ml:682:9>>*/ return scan_decimal_digit_plus(width$0, ib) /*<<scanf.ml:697:49>>*/ ;
        var width =  /*<<scanf.ml:673:16>>*/ store_char(width$0, ib, c);
         /*<<scanf.ml:674:4>>*/ if(0 === width)
          /*<<scanf.ml:674:22>>*/ return width;
-       var c$0 =  /*<<scanf.ml:675:12>>*/ peek_char(ib);
+       var c$0 =  /*<<scanf.ml:675:12>>*/ peek_char$0(ib);
         /*<<scanf.ml:676:22>>*/ if(ib[1])
          /*<<scanf.ml:676:28>>*/ return width;
        a:
@@ -28424,7 +29119,7 @@
    function scan_fractional_part(width, ib){
      /*<<scanf.ml:704:2>>*/ if(0 === width)
       /*<<scanf.ml:704:20>>*/ return width;
-    var c =  /*<<scanf.ml:705:10>>*/ peek_char(ib);
+    var c =  /*<<scanf.ml:705:10>>*/ peek_char$0(ib);
      /*<<scanf.ml:706:20>>*/ return ib[1]
             ? width
             : 9
@@ -28436,7 +29131,7 @@
    function scan_exponent_part(width, ib){
      /*<<scanf.ml:715:2>>*/ if(0 === width)
       /*<<scanf.ml:715:20>>*/ return width;
-    var c =  /*<<scanf.ml:716:10>>*/ peek_char(ib);
+    var c =  /*<<scanf.ml:716:10>>*/ peek_char$0(ib);
      /*<<scanf.ml:717:20>>*/ return ib[1]
             ? width
             : 69
@@ -28452,7 +29147,7 @@
      width$0 =  /*<<scanf.ml:730:2>>*/ scan_decimal_digit_star(width, ib);
      /*<<scanf.ml:766:2>>*/ if(0 === width$0)
       /*<<scanf.ml:766:20>>*/ return [0, width$0, precision];
-    var c =  /*<<scanf.ml:767:10>>*/ peek_char(ib);
+    var c =  /*<<scanf.ml:767:10>>*/ peek_char$0(ib);
      /*<<scanf.ml:768:20>>*/ if(ib[1])
       /*<<scanf.ml:768:26>>*/ return [0, width$0, precision];
      /*<<scanf.ml:769:2>>*/ if(46 !== c)
@@ -28485,7 +29180,7 @@
      var width$0 = width, i = 0;
      for(;;){
       var
-       c =  /*<<scanf.ml:788:12>>*/ peek_char(ib),
+       c =  /*<<scanf.ml:788:12>>*/ peek_char$0(ib),
        _v_ =
           /*<<scanf.ml:789:32>>*/  /*<<scanf.ml:789:22>>*/ lowercase
           ( /*<<scanf.ml:789:32>>*/ caml_string_get(str, i));
@@ -28508,7 +29203,7 @@
         ?  /*<<scanf.ml:797:18>>*/ end_of_input(ib)
         : 1;
      /*<<scanf.ml:797:2>>*/ if(_v_)
-      /*<<scanf.ml:432:2>>*/ bad_input(cst_not_a_valid_float_in_hexad);
+      /*<<scanf.ml:432:2>>*/ bad_input$0(cst_not_a_valid_float_in_hexad);
     var
      width$0 =  /*<<scanf.ml:798:14>>*/ scan_sign(width, ib),
      _v_ =
@@ -28516,8 +29211,8 @@
         ?  /*<<scanf.ml:799:18>>*/ end_of_input(ib)
         : 1;
      /*<<scanf.ml:799:2>>*/ if(_v_)
-      /*<<scanf.ml:432:2>>*/ bad_input(cst_not_a_valid_float_in_hexad);
-    var c =  /*<<scanf.ml:800:8>>*/ peek_char(ib);
+      /*<<scanf.ml:432:2>>*/ bad_input$0(cst_not_a_valid_float_in_hexad);
+    var c =  /*<<scanf.ml:800:8>>*/ peek_char$0(ib);
     a:
     {
       /*<<scanf.ml:800:29>>*/ if(78 <= c){
@@ -28531,7 +29226,7 @@
            ?  /*<<scanf.ml:831:20>>*/ end_of_input(ib)
            : 1;
         /*<<scanf.ml:831:4>>*/ if(_v_)
-         /*<<scanf.ml:432:2>>*/ bad_input(cst_not_a_valid_float_in_hexad);
+         /*<<scanf.ml:432:2>>*/ bad_input$0(cst_not_a_valid_float_in_hexad);
         /*<<scanf.ml:832:4>>*/ return check_case_insensitive_string
                (width$1, ib, bad_hex_float, "an") /*<<scanf.ml:837:25>>*/ ;
       }
@@ -28546,14 +29241,14 @@
            ?  /*<<scanf.ml:803:20>>*/ end_of_input(ib)
            : 1;
         /*<<scanf.ml:803:4>>*/ if(_v_)
-         /*<<scanf.ml:432:2>>*/ bad_input(cst_not_a_valid_float_in_hexad);
+         /*<<scanf.ml:432:2>>*/ bad_input$0(cst_not_a_valid_float_in_hexad);
        var
         width$4 =
            /*<<scanf.ml:804:16>>*/ check_case_insensitive_string
            (width$3, ib, bad_hex_float, "x");
         /*<<scanf.ml:805:4>>*/ if
         (0 !== width$4 && !  /*<<scanf.ml:805:20>>*/ end_of_input(ib)){
-         /*<<scanf.ml:806:24>>*/ _v_ = peek_char(ib) - 46 | 0;
+         /*<<scanf.ml:806:24>>*/ _v_ = peek_char$0(ib) - 46 | 0;
         b:
         {
           /*<<scanf.ml:806:45>>*/ if(34 < _v_ >>> 0){
@@ -28566,7 +29261,7 @@
         }
          /*<<scanf.ml:809:6>>*/ if
          (0 !== width$5 && !  /*<<scanf.ml:809:22>>*/ end_of_input(ib)){
-         var c$0 =  /*<<scanf.ml:810:26>>*/ peek_char(ib);
+         var c$0 =  /*<<scanf.ml:810:26>>*/ peek_char$0(ib);
           /*<<scanf.ml:810:47>>*/ if(46 === c$0){
           var width$6 =  /*<<scanf.ml:812:24>>*/ store_char(width$5, ib, c$0);
            /*<<scanf.ml:813:12>>*/ if(0 === width$6)
@@ -28574,7 +29269,7 @@
           else if( /*<<scanf.ml:813:28>>*/ end_of_input(ib))
             /*<<scanf.ml:813:52>>*/ width$7 = width$6;
           else{
-            /*<<scanf.ml:814:20>>*/ _v_ = peek_char(ib);
+            /*<<scanf.ml:814:20>>*/ _v_ = peek_char$0(ib);
             /*<<scanf.ml:814:41>>*/ if(80 === _v_ || 112 === _v_)
             width$7 = width$6;
            else
@@ -28596,7 +29291,7 @@
            /*<<scanf.ml:810:47>>*/ width$7 = width$5;
           /*<<scanf.ml:821:8>>*/ if
           (0 !== width$7 && !  /*<<scanf.ml:821:24>>*/ end_of_input(ib)){
-          var c$1 =  /*<<scanf.ml:822:16>>*/ peek_char(ib);
+          var c$1 =  /*<<scanf.ml:822:16>>*/ peek_char$0(ib);
            /*<<scanf.ml:822:37>>*/ if(80 !== c$1 && 112 !== c$1)
             /*<<scanf.ml:827:17>>*/ return width$7;
           var
@@ -28606,7 +29301,7 @@
               ?  /*<<scanf.ml:825:28>>*/ end_of_input(ib)
               : 1;
            /*<<scanf.ml:825:12>>*/ if(_v_)
-            /*<<scanf.ml:432:2>>*/ bad_input(cst_not_a_valid_float_in_hexad);
+            /*<<scanf.ml:432:2>>*/ bad_input$0(cst_not_a_valid_float_in_hexad);
            /*<<scanf.ml:826:12>>*/ return scan_optionally_signed_decimal
                   (width$8, ib) /*<<scanf.ml:837:25>>*/ ;
          }
@@ -28625,11 +29320,11 @@
          ?  /*<<scanf.ml:835:20>>*/ end_of_input(ib)
          : 1;
       /*<<scanf.ml:835:4>>*/ if(_v_)
-       /*<<scanf.ml:432:2>>*/ bad_input(cst_not_a_valid_float_in_hexad);
+       /*<<scanf.ml:432:2>>*/ bad_input$0(cst_not_a_valid_float_in_hexad);
       /*<<scanf.ml:836:4>>*/ return check_case_insensitive_string
              (width$2, ib, bad_hex_float, "nfinity") /*<<scanf.ml:837:25>>*/ ;
     }
-     /*<<scanf.ml:432:2>>*/ return bad_input(cst_not_a_valid_float_in_hexad) /*<<scanf.ml:837:25>>*/ ;
+     /*<<scanf.ml:432:2>>*/ return bad_input$0(cst_not_a_valid_float_in_hexad) /*<<scanf.ml:837:25>>*/ ;
    }
    var
     cst_no_dot_or_exponent_part_fo =
@@ -28641,7 +29336,7 @@
         ?  /*<<scanf.ml:841:18>>*/ end_of_input(ib)
         : 1;
      /*<<scanf.ml:841:2>>*/ if(_v_)
-      /*<<scanf.ml:428:2>>*/ bad_input(cst_no_dot_or_exponent_part_fo);
+      /*<<scanf.ml:428:2>>*/ bad_input$0(cst_no_dot_or_exponent_part_fo);
     var
      width$0 =  /*<<scanf.ml:842:14>>*/ scan_decimal_digit_star(width, ib),
      _v_ =
@@ -28649,9 +29344,9 @@
         ?  /*<<scanf.ml:843:18>>*/ end_of_input(ib)
         : 1;
      /*<<scanf.ml:843:2>>*/ if(_v_)
-      /*<<scanf.ml:428:2>>*/ bad_input(cst_no_dot_or_exponent_part_fo);
+      /*<<scanf.ml:428:2>>*/ bad_input$0(cst_no_dot_or_exponent_part_fo);
     var
-     c =  /*<<scanf.ml:844:10>>*/ peek_char(ib),
+     c =  /*<<scanf.ml:844:10>>*/ peek_char$0(ib),
      _v_ =  /*<<scanf.ml:845:2>>*/ c - 69 | 0;
     if(32 < _v_ >>> 0){
      if(-23 === _v_){
@@ -28668,7 +29363,7 @@
     }
     else if(30 < _v_ - 1 >>> 0)
       /*<<scanf.ml:861:4>>*/ return scan_exponent_part(width$0, ib) /*<<scanf.ml:862:21>>*/ ;
-     /*<<scanf.ml:428:2>>*/ return bad_input(cst_no_dot_or_exponent_part_fo) /*<<scanf.ml:862:21>>*/ ;
+     /*<<scanf.ml:428:2>>*/ return bad_input$0(cst_no_dot_or_exponent_part_fo) /*<<scanf.ml:862:21>>*/ ;
    }
    function scan_caml_float(width, precision, ib){
     var
@@ -28677,7 +29372,7 @@
         ?  /*<<scanf.ml:866:18>>*/ end_of_input(ib)
         : 1;
      /*<<scanf.ml:866:2>>*/ if(_v_)
-      /*<<scanf.ml:428:2>>*/ bad_input(cst_no_dot_or_exponent_part_fo);
+      /*<<scanf.ml:428:2>>*/ bad_input$0(cst_no_dot_or_exponent_part_fo);
     var
      width$0 =  /*<<scanf.ml:867:14>>*/ scan_sign(width, ib),
      _v_ =
@@ -28685,8 +29380,8 @@
         ?  /*<<scanf.ml:868:18>>*/ end_of_input(ib)
         : 1;
      /*<<scanf.ml:868:2>>*/ if(_v_)
-      /*<<scanf.ml:428:2>>*/ bad_input(cst_no_dot_or_exponent_part_fo);
-    var c =  /*<<scanf.ml:869:8>>*/ peek_char(ib);
+      /*<<scanf.ml:428:2>>*/ bad_input$0(cst_no_dot_or_exponent_part_fo);
+    var c =  /*<<scanf.ml:869:8>>*/ peek_char$0(ib);
      /*<<scanf.ml:869:29>>*/ if(49 <= c){
      if(58 > c){
       var
@@ -28696,7 +29391,7 @@
           ?  /*<<scanf.ml:904:20>>*/ end_of_input(ib)
           : 1;
        /*<<scanf.ml:904:4>>*/ if(_v_)
-        /*<<scanf.ml:428:2>>*/ bad_input(cst_no_dot_or_exponent_part_fo);
+        /*<<scanf.ml:428:2>>*/ bad_input$0(cst_no_dot_or_exponent_part_fo);
        /*<<scanf.ml:905:4>>*/ return scan_caml_float_rest
               (width$1, precision, ib) /*<<scanf.ml:910:21>>*/ ;
      }
@@ -28709,8 +29404,8 @@
          ?  /*<<scanf.ml:872:20>>*/ end_of_input(ib)
          : 1;
       /*<<scanf.ml:872:4>>*/ if(_v_)
-       /*<<scanf.ml:428:2>>*/ bad_input(cst_no_dot_or_exponent_part_fo);
-     var c$0 =  /*<<scanf.ml:873:10>>*/ peek_char(ib);
+       /*<<scanf.ml:428:2>>*/ bad_input$0(cst_no_dot_or_exponent_part_fo);
+     var c$0 =  /*<<scanf.ml:873:10>>*/ peek_char$0(ib);
       /*<<scanf.ml:873:31>>*/ if(88 !== c$0 && 120 !== c$0)
        /*<<scanf.ml:900:6>>*/ return scan_caml_float_rest
               (width$2, precision, ib) /*<<scanf.ml:910:21>>*/ ;
@@ -28721,7 +29416,7 @@
          ?  /*<<scanf.ml:876:22>>*/ end_of_input(ib)
          : 1;
       /*<<scanf.ml:876:6>>*/ if(_v_)
-       /*<<scanf.ml:428:2>>*/ bad_input(cst_no_dot_or_exponent_part_fo);
+       /*<<scanf.ml:428:2>>*/ bad_input$0(cst_no_dot_or_exponent_part_fo);
      var
       width$7 =
          /*<<scanf.ml:648:27>>*/ scan_digit_plus
@@ -28731,9 +29426,9 @@
          ?  /*<<scanf.ml:878:22>>*/ end_of_input(ib)
          : 1;
       /*<<scanf.ml:878:6>>*/ if(_v_)
-       /*<<scanf.ml:428:2>>*/ bad_input(cst_no_dot_or_exponent_part_fo);
+       /*<<scanf.ml:428:2>>*/ bad_input$0(cst_no_dot_or_exponent_part_fo);
      var
-      c$1 =  /*<<scanf.ml:879:24>>*/ peek_char(ib),
+      c$1 =  /*<<scanf.ml:879:24>>*/ peek_char$0(ib),
       _v_ =  /*<<scanf.ml:879:45>>*/ c$1 - 80 | 0;
      a:
      {
@@ -28748,7 +29443,7 @@
           /*<<scanf.ml:882:50>>*/ width$5 = width$4;
          break a;
         }
-         /*<<scanf.ml:883:18>>*/ _v_ = peek_char(ib);
+         /*<<scanf.ml:883:18>>*/ _v_ = peek_char$0(ib);
          /*<<scanf.ml:883:39>>*/ if(80 === _v_){width$5 = width$4; break a;}
         if(112 === _v_){width$5 = width$4; break a;}
         var
@@ -28771,11 +29466,11 @@
        break a;
       }
        /*<<scanf.ml:890:27>>*/ width$5 =
-        /*<<scanf.ml:428:2>>*/ bad_input(cst_no_dot_or_exponent_part_fo);
+        /*<<scanf.ml:428:2>>*/ bad_input$0(cst_no_dot_or_exponent_part_fo);
      }
       /*<<scanf.ml:891:6>>*/ if
       (0 !== width$5 && !  /*<<scanf.ml:891:22>>*/ end_of_input(ib)){
-      var c$2 =  /*<<scanf.ml:892:14>>*/ peek_char(ib);
+      var c$2 =  /*<<scanf.ml:892:14>>*/ peek_char$0(ib);
        /*<<scanf.ml:892:35>>*/ if(80 !== c$2 && 112 !== c$2)
         /*<<scanf.ml:897:15>>*/ return width$5;
       var
@@ -28785,18 +29480,18 @@
           ?  /*<<scanf.ml:895:26>>*/ end_of_input(ib)
           : 1;
        /*<<scanf.ml:895:10>>*/ if(_v_)
-        /*<<scanf.ml:432:2>>*/ bad_input(cst_not_a_valid_float_in_hexad);
+        /*<<scanf.ml:432:2>>*/ bad_input$0(cst_not_a_valid_float_in_hexad);
        /*<<scanf.ml:896:10>>*/ return scan_optionally_signed_decimal
               (width$6, ib) /*<<scanf.ml:910:21>>*/ ;
      }
       /*<<scanf.ml:891:52>>*/ return width$5;
     }
-     /*<<scanf.ml:428:2>>*/ return bad_input(cst_no_dot_or_exponent_part_fo) /*<<scanf.ml:910:21>>*/ ;
+     /*<<scanf.ml:428:2>>*/ return bad_input$0(cst_no_dot_or_exponent_part_fo) /*<<scanf.ml:910:21>>*/ ;
    }
    function scan_string(stp, width, ib){
     var width$0 =  /*<<scanf.ml:931:2>>*/ width;
     while(0 !== width$0){
-     var c =  /*<<scanf.ml:922:12>>*/ peek_char(ib);
+     var c =  /*<<scanf.ml:922:12>>*/ peek_char$0(ib);
       /*<<scanf.ml:923:22>>*/ if(ib[1])
        /*<<scanf.ml:923:28>>*/ return width$0;
       /*<<scanf.ml:924:6>>*/ if(stp){
@@ -28844,11 +29539,14 @@
      /*<<scanf.ml:995:2>>*/ if(0 === width)
       /*<<scanf.ml:995:20>>*/ return bad_token_length(message) /*<<scanf.ml:998:3>>*/ ;
     var c =  /*<<scanf.ml:996:10>>*/ peek_char(ib);
-     /*<<scanf.ml:997:20>>*/ return ib[1]
-            ?  /*<<scanf.ml:424:15>>*/ bad_input
-              ( /*<<scanf.ml:421:4>>*/ caml_call1
-                (Stdlib_Printf[4](_f_), message))
-            : c /*<<scanf.ml:998:3>>*/ ;
+    return c === caml_exn_sentinel
+            ? c
+            : ib
+               [1]
+              ?  /*<<scanf.ml:424:15>>*/ bad_input
+                ( /*<<scanf.ml:421:4>>*/ caml_call1
+                  (Stdlib_Printf[4](_f_), message))
+              : c /*<<scanf.ml:998:3>>*/ ;
    }
    var
     cst_a_Char =  /*<<?>>*/ "a Char",
@@ -28862,6 +29560,7 @@
        "bad character hexadecimal encoding \\%c%c"];
    function scan_backslash_char(width, ib){
     var c0 =  /*<<scanf.ml:1001:31>>*/ check_next_char(cst_a_Char, width, ib);
+    if(c0 === caml_exn_sentinel) return c0;
     a:
     {
       /*<<scanf.ml:1005:41>>*/ if(40 <= c0){
@@ -28871,24 +29570,33 @@
         get_digit$0 =
            /*<<scanf.ml:1009:4>>*/ function(param){
            var c =  /*<<scanf.ml:1010:14>>*/ next_char(ib);
-            /*<<scanf.ml:1011:6>>*/ return 9 < c - 48 >>> 0
-                   ?  /*<<scanf.ml:1013:13>>*/ bad_input_escape(c)
-                   : c /*<<scanf.ml:1013:31>>*/ ;
+           return c === caml_exn_sentinel
+                   ? c
+                   : 9
+                     < c - 48 >>> 0
+                     ?  /*<<scanf.ml:1013:13>>*/ bad_input_escape(c)
+                     : c /*<<scanf.ml:1013:31>>*/ ;
           },
-        c1$0 =  /*<<scanf.ml:1015:13>>*/ get_digit$0(0),
-        c2$0 =  /*<<scanf.ml:1016:13>>*/ get_digit$0(0),
+        c1$0 =  /*<<scanf.ml:1015:13>>*/ get_digit$0(0);
+       if(c1$0 === caml_exn_sentinel) return c1$0;
+       var c2$0 =  /*<<scanf.ml:1016:13>>*/ get_digit$0(0);
+       if(c2$0 === caml_exn_sentinel) return c2$0;
+       var
         c =
            /*<<scanf.ml:956:34>>*/ ((100 * (c0 - 48 | 0) | 0)
           + (10 * (c1$0 - 48 | 0) | 0)
           | 0)
           + (c2$0 - 48 | 0)
-          | 0,
-        _v_ =
-           /*<<scanf.ml:959:2>>*/ 0 <= c && 255 >= c
-           ?  /*<<scanf.ml:963:2>>*/ Stdlib[29](c)
-           :  /*<<scanf.ml:962:60>>*/ bad_input
-             ( /*<<scanf.ml:961:6>>*/ caml_call3
-               (Stdlib_Printf[4](_l_), c0, c1$0, c2$0));
+          | 0;
+        /*<<scanf.ml:959:2>>*/ if(0 <= c && 255 >= c)
+        var _v_ =  /*<<scanf.ml:963:2>>*/ Stdlib[29](c);
+       else{
+         /*<<scanf.ml:961:6>>*/ _v_ =
+          /*<<scanf.ml:962:60>>*/ bad_input
+          ( /*<<scanf.ml:961:6>>*/ caml_call3
+            (Stdlib_Printf[4](_l_), c0, c1$0, c2$0));
+        if(_v_ === caml_exn_sentinel) return _v_;
+       }
         /*<<scanf.ml:1017:71>>*/ return store_char(width - 2 | 0, ib, _v_) /*<<scanf.ml:1028:22>>*/ ;
       }
        /*<<scanf.ml:1005:41>>*/ _v_ = c0 - 92 | 0;
@@ -28898,9 +29606,9 @@
          var
           get_digit =
              /*<<scanf.ml:1019:4>>*/ function(_v_){
-             var
-              c =  /*<<scanf.ml:1020:14>>*/ next_char(ib),
-              _v_ =  /*<<scanf.ml:1021:6>>*/ c - 48 | 0;
+             var c =  /*<<scanf.ml:1020:14>>*/ next_char(ib);
+             if(c === caml_exn_sentinel) return c;
+              /*<<scanf.ml:1021:6>>*/ _v_ = c - 48 | 0;
              a:
              {
               if(22 < _v_ >>> 0){
@@ -28911,19 +29619,24 @@
              }
               /*<<scanf.ml:1023:13>>*/ return bad_input_escape(c) /*<<scanf.ml:1023:31>>*/ ;
             },
-          c1 =  /*<<scanf.ml:1024:13>>*/ get_digit(0),
-          c2 =  /*<<scanf.ml:1025:13>>*/ get_digit(0),
-          _v_ =  /*<<scanf.ml:985:9>>*/ hexadecimal_value_of_char(c2),
+          c1 =  /*<<scanf.ml:1024:13>>*/ get_digit(0);
+         if(c1 === caml_exn_sentinel) return c1;
+         var c2 =  /*<<scanf.ml:1025:13>>*/ get_digit(0);
+         if(c2 === caml_exn_sentinel) return c2;
+          /*<<scanf.ml:985:9>>*/ _v_ = hexadecimal_value_of_char(c2);
+         var
           c$0 =
              /*<<scanf.ml:984:9>>*/ (16 * hexadecimal_value_of_char(c1) | 0)
             + _v_
-            | 0,
-          _v_ =
-             /*<<scanf.ml:986:2>>*/ 0 <= c$0 && 255 >= c$0
-             ?  /*<<scanf.ml:989:2>>*/ Stdlib[29](c$0)
-             :  /*<<scanf.ml:988:72>>*/ bad_input
-               ( /*<<scanf.ml:988:6>>*/ caml_call2
-                 (Stdlib_Printf[4](_m_), c1, c2));
+            | 0;
+          /*<<scanf.ml:986:2>>*/ if(0 <= c$0 && 255 >= c$0)
+           /*<<scanf.ml:989:2>>*/ _v_ = Stdlib[29](c$0);
+         else{
+           /*<<scanf.ml:988:6>>*/ _v_ =
+            /*<<scanf.ml:988:72>>*/ bad_input
+            ( /*<<scanf.ml:988:6>>*/ caml_call2(Stdlib_Printf[4](_m_), c1, c2));
+          if(_v_ === caml_exn_sentinel) return _v_;
+         }
           /*<<scanf.ml:1026:72>>*/ return store_char(width - 2 | 0, ib, _v_) /*<<scanf.ml:1028:22>>*/ ;
         case 0:
         case 6:
@@ -28959,6 +29672,7 @@
      var width =  /*<<scanf.ml:1002:33>>*/ width$5;
      for(;;){
       var c = check_next_char(cst_a_String, width, ib);
+      if(c === caml_exn_sentinel) return c;
        /*<<scanf.ml:1063:45>>*/ if(34 === c)
         /*<<scanf.ml:1064:14>>*/ return ignore_char(width, ib) /*<<scanf.ml:1066:53>>*/ ;
        /*<<scanf.ml:1063:45>>*/ if(92 === c){
@@ -28966,6 +29680,7 @@
         width$0 =  /*<<scanf.ml:1065:29>>*/ ignore_char(width, ib),
         _v_ =
            /*<<scanf.ml:1002:33>>*/ check_next_char(cst_a_String, width$0, ib);
+       if(_v_ === caml_exn_sentinel) return _v_;
         /*<<scanf.ml:1069:45>>*/ if(10 === _v_){
          /*<<scanf.ml:1071:26>>*/ _v_ = ignore_char(width$0, ib);
          /*<<scanf.ml:1071:57>>*/ return counter < 50
@@ -28973,9 +29688,13 @@
                 : caml_trampoline_return(skip_spaces, [0, _v_]) /*<<scanf.ml:1066:53>>*/ ;
        }
         /*<<scanf.ml:1069:45>>*/ if(13 === _v_){
-        var width$2 =  /*<<scanf.ml:1070:27>>*/ ignore_char(width$0, ib);
-         /*<<scanf.ml:1002:33>>*/ if
-         (10 === check_next_char(cst_a_String, width$2, ib)){
+        var
+         width$2 =  /*<<scanf.ml:1070:27>>*/ ignore_char(width$0, ib),
+         _v_ =
+            /*<<scanf.ml:1002:33>>*/ check_next_char
+            (cst_a_String, width$2, ib);
+        if(_v_ === caml_exn_sentinel) return _v_;
+         /*<<scanf.ml:1075:45>>*/ if(10 === _v_){
           /*<<scanf.ml:1076:26>>*/ _v_ = ignore_char(width$2, ib);
           /*<<scanf.ml:1076:57>>*/ return counter < 50
                  ? skip_spaces(counter + 1 | 0, _v_)
@@ -28987,6 +29706,7 @@
        else{
         var
          width$3 =  /*<<scanf.ml:1072:21>>*/ scan_backslash_char(width$0, ib);
+        if(width$3 === caml_exn_sentinel) return width$3;
          /*<<scanf.ml:1072:51>>*/ width = width$3;
        }
       }
@@ -29002,26 +29722,33 @@
     }
     function skip_spaces(counter, width$1){
      var width =  /*<<scanf.ml:1002:33>>*/ width$1;
-     while(32 === check_next_char(cst_a_String, width, ib)){
+     for(;;){
+      var match = check_next_char(cst_a_String, width, ib);
+      if(match === caml_exn_sentinel) return match;
+       /*<<scanf.ml:1080:45>>*/ if(32 !== match)
+        /*<<scanf.ml:1082:11>>*/ return counter < 50
+               ? find_stop$0(counter + 1 | 0, width)
+               : caml_trampoline_return(find_stop$0, [0, width]) /*<<scanf.ml:1082:26>>*/ ;
       var width$0 =  /*<<scanf.ml:1081:25>>*/ ignore_char(width, ib);
        /*<<scanf.ml:1081:56>>*/ width = width$0;
      }
-      /*<<scanf.ml:1082:11>>*/ return counter < 50
-             ? find_stop$0(counter + 1 | 0, width)
-             : caml_trampoline_return(find_stop$0, [0, width]) /*<<scanf.ml:1082:26>>*/ ;
-    }
+     /*<<scanf.ml:1082:26>>*/ }
     var c =  /*<<scanf.ml:1058:10>>*/ checked_peek_char(ib);
-     /*<<scanf.ml:1058:39>>*/ return 34 === c
-            ?  /*<<scanf.ml:1059:55>>*/ find_stop
-              ( /*<<scanf.ml:1059:24>>*/ ignore_char(width, ib))
-            :  /*<<scanf.ml:1060:11>>*/ character_mismatch(34, c) /*<<scanf.ml:1084:18>>*/ ;
+    return c === caml_exn_sentinel
+            ? c
+            : 34
+              === c
+              ?  /*<<scanf.ml:1059:55>>*/ find_stop
+                ( /*<<scanf.ml:1059:24>>*/ ignore_char(width, ib))
+              :  /*<<scanf.ml:1060:11>>*/ character_mismatch(34, c) /*<<scanf.ml:1084:18>>*/ ;
    }
    function scan_chars_in_char_set(char_set, scan_indic, width, ib){
     function scan_chars(i$1, stp){
      var i =  /*<<scanf.ml:1104:12>>*/ i$1;
      for(;;){
+      var c = peek_char(ib);
+      if(c === caml_exn_sentinel) return c;
       var
-       c = peek_char(ib),
        _v_ =
           /*<<scanf.ml:1105:4>>*/ 0 < i
           ? ib
@@ -29041,13 +29768,18 @@
      /*<<scanf.ml:1109:28>>*/ }
      /*<<scanf.ml:1110:2>>*/ if(! scan_indic)
       /*<<scanf.ml:1111:12>>*/ return scan_chars(width, -1) /*<<scanf.ml:1118:34>>*/ ;
-    var c =  /*<<scanf.ml:1110:2>>*/ scan_indic[1];
-     /*<<scanf.ml:1113:4>>*/ scan_chars(width, c);
+    var
+     c =  /*<<scanf.ml:1110:2>>*/ scan_indic[1],
+     _v_ =  /*<<scanf.ml:1113:4>>*/ scan_chars(width, c);
+    if(_v_ === caml_exn_sentinel) return _v_;
      /*<<scanf.ml:1114:28>>*/ if(ib[1]) return;
     var ci =  /*<<scanf.ml:1115:15>>*/ peek_char(ib);
-     /*<<scanf.ml:1116:6>>*/ return c === ci
-            ?  /*<<scanf.ml:1117:11>>*/ invalidate_current_char(ib)
-            :  /*<<scanf.ml:1118:11>>*/ character_mismatch(c, ci) /*<<scanf.ml:1118:34>>*/ ;
+    return ci === caml_exn_sentinel
+            ? ci
+            : c
+              === ci
+              ?  /*<<scanf.ml:1117:11>>*/ invalidate_current_char(ib)
+              :  /*<<scanf.ml:1118:11>>*/ character_mismatch(c, ci) /*<<scanf.ml:1118:34>>*/ ;
    }
    var
     _o_ =
@@ -29064,7 +29796,7 @@
       /*<<scanf.ml:1122:20>>*/ s = x[2];
     }
     var i =  /*<<scanf.ml:1124:12>>*/ char_count(ib);
-     /*<<scanf.ml:1125:14>>*/ return  /*<<scanf.ml:1125:75>>*/ bad_input
+     /*<<scanf.ml:1125:14>>*/ return  /*<<scanf.ml:1125:75>>*/ bad_input$0
             ( /*<<scanf.ml:1125:14>>*/ caml_call2(Stdlib_Printf[4](_o_), i, s)) /*<<scanf.ml:1126:16>>*/ ;
    }
    function width_of_pad_opt(pad_opt){
@@ -29275,13 +30007,16 @@
               if(typeof fmt === "number")  /*<<scanf.ml:1418:4>>*/ return 0;
                /*<<scanf.ml:1266:22>>*/ switch(fmt[0]){
                 case 0:
-                 var rest = fmt[1];
-                  /*<<scanf.ml:939:31>>*/  /*<<scanf.ml:939:62>>*/ store_char
-                  (0, ib,  /*<<scanf.ml:939:31>>*/ checked_peek_char(ib));
-                 var c$0 =  /*<<scanf.ml:1269:12>>*/ token_char(ib);
-                  /*<<scanf.ml:1270:13>>*/ return [0,
-                         c$0,
-                         make_scanf(ib, rest, readers)] /*<<scanf.ml:1270:39>>*/ ;
+                 var
+                  rest = fmt[1],
+                  _v_ =  /*<<scanf.ml:939:31>>*/ checked_peek_char(ib);
+                 if(_v_ === caml_exn_sentinel) return _v_;
+                  /*<<scanf.ml:939:62>>*/ store_char(0, ib, _v_);
+                 var
+                  c$0 =  /*<<scanf.ml:1269:12>>*/ token_char(ib),
+                  _v_ =
+                     /*<<scanf.ml:1270:13>>*/ make_scanf(ib, rest, readers);
+                 return _v_ === caml_exn_sentinel ? _v_ : [0, c$0, _v_] /*<<scanf.ml:1270:39>>*/ ;
                 case 1:
                  break a;
                 case 2:
@@ -29340,8 +30075,11 @@
                 case 9:
                  break h;
                 case 10:
-                 var rest$14 =  /*<<scanf.ml:1266:22>>*/ fmt[1];
-                  /*<<scanf.ml:1337:7>>*/ if(! end_of_input(ib))
+                 var
+                  rest$14 =  /*<<scanf.ml:1266:22>>*/ fmt[1],
+                  _u_ =  /*<<scanf.ml:1337:7>>*/ end_of_input$0(ib);
+                 if(_u_ === caml_exn_sentinel) return _u_;
+                  /*<<scanf.ml:1337:31>>*/ if(! _u_)
                    /*<<scanf.ml:1338:9>>*/ return bad_input
                           ("end of input not found") /*<<scanf.ml:1418:7>>*/ ;
                   /*<<scanf.ml:1337:31>>*/ fmt = rest$14;
@@ -29352,23 +30090,30 @@
                   str$0 = fmt[1];
                   /*<<scanf.ml:1341:4>>*/ Stdlib_String[53]
                   (function(_v_){
-                     /*<<scanf.ml:1341:16>>*/ return check_char(ib, _v_);
+                     /*<<scanf.ml:1341:16>>*/ _v_ = check_char(ib, _v_);
+                    if(_v_ === caml_exn_sentinel) throw caml_take_exn();
+                    return _v_;
                    },
                    str$0);
                   /*<<scanf.ml:1341:35>>*/ fmt = rest$15;
                  break;
                 case 12:
-                 var rest$16 =  /*<<scanf.ml:1266:22>>*/ fmt[2], chr = fmt[1];
-                  /*<<scanf.ml:1344:4>>*/ check_char(ib, chr);
+                 var
+                  rest$16 =  /*<<scanf.ml:1266:22>>*/ fmt[2],
+                  chr = fmt[1],
+                  _u_ =  /*<<scanf.ml:1344:4>>*/ check_char(ib, chr);
+                 if(_u_ === caml_exn_sentinel) return _u_;
                   /*<<scanf.ml:1344:21>>*/ fmt = rest$16;
                  break;
                 case 13:
                  var
                   rest$17 =  /*<<scanf.ml:1266:22>>*/ fmt[3],
                   fmtty = fmt[2],
-                  pad_opt = fmt[1];
-                  /*<<scanf.ml:1348:29>>*/  /*<<scanf.ml:1348:12>>*/ scan_caml_string
-                  ( /*<<scanf.ml:1348:29>>*/ width_of_pad_opt(pad_opt), ib);
+                  pad_opt = fmt[1],
+                  _u_ =
+                     /*<<scanf.ml:1348:29>>*/  /*<<scanf.ml:1348:12>>*/ scan_caml_string
+                     ( /*<<scanf.ml:1348:29>>*/ width_of_pad_opt(pad_opt), ib);
+                 if(_u_ === caml_exn_sentinel) return _u_;
                  var s =  /*<<scanf.ml:1349:12>>*/ token_string(ib);
                   /*<<scanf.ml:1350:4>>*/ try{
                   var
@@ -29377,16 +30122,18 @@
                  }
                  catch(exn$0){
                   var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-                  if(exn[1] !== Stdlib[7]) caml_reraise_exn(exn);
+                  if(exn[1] !== Stdlib[7])
+                   return caml_raise_sentinel
+                           (caml_maybe_attach_backtrace(exn, 0));
                   var
                    msg = exn[2],
-                   fmt$2 =
-                      /*<<scanf.ml:1352:39>>*/  /*<<scanf.ml:1352:26>>*/ bad_input
-                      (msg);
+                   _u_ =  /*<<scanf.ml:1352:26>>*/ bad_input(msg);
+                  if(_u_ === caml_exn_sentinel) return _u_;
+                   /*<<scanf.ml:1352:39>>*/ fmt$2 = _u_;
                  }
-                  /*<<scanf.ml:1354:15>>*/ return [0,
-                         fmt$2,
-                         make_scanf(ib, rest$17, readers)] /*<<scanf.ml:1354:41>>*/ ;
+                  /*<<scanf.ml:1354:15>>*/ _u_ =
+                  make_scanf(ib, rest$17, readers);
+                 return _u_ === caml_exn_sentinel ? _u_ : [0, fmt$2, _u_] /*<<scanf.ml:1354:41>>*/ ;
                 case 14:
                  break i;
                 case 15:
@@ -29404,7 +30151,9 @@
                      (formatting_lit);
                   /*<<scanf.ml:1401:4>>*/ Stdlib_String[53]
                   (function(_v_){
-                     /*<<scanf.ml:1401:16>>*/ return check_char(ib, _v_);
+                     /*<<scanf.ml:1401:16>>*/ _v_ = check_char(ib, _v_);
+                    if(_v_ === caml_exn_sentinel) throw caml_take_exn();
+                    return _v_;
                    },
                    _u_);
                   /*<<scanf.ml:1401:73>>*/ fmt = rest$19;
@@ -29412,9 +30161,13 @@
                 case 18:
                   /*<<scanf.ml:1266:22>>*/ _u_ = fmt[1];
                  if(! _u_[0]){
-                  var rest$20 = fmt[2], fmt$8 = _u_[1][1];
-                   /*<<scanf.ml:1404:4>>*/ check_char(ib, 64);
-                   /*<<scanf.ml:1404:23>>*/ check_char(ib, 123);
+                  var
+                   rest$20 = fmt[2],
+                   fmt$8 = _u_[1][1],
+                   _u_ =  /*<<scanf.ml:1404:4>>*/ check_char(ib, 64);
+                  if(_u_ === caml_exn_sentinel) return _u_;
+                   /*<<scanf.ml:1404:23>>*/ _u_ = check_char(ib, 123);
+                  if(_u_ === caml_exn_sentinel) return _u_;
                   var
                    fmt$9 =
                       /*<<scanf.ml:1405:18>>*/ CamlinternalFormatBasics[3]
@@ -29424,9 +30177,11 @@
                  else{
                   var
                    rest$21 =  /*<<scanf.ml:1266:22>>*/ fmt[2],
-                   fmt$10 = _u_[1][1];
-                   /*<<scanf.ml:1407:4>>*/ check_char(ib, 64);
-                   /*<<scanf.ml:1407:23>>*/ check_char(ib, 91);
+                   fmt$10 = _u_[1][1],
+                   _u_ =  /*<<scanf.ml:1407:4>>*/ check_char(ib, 64);
+                  if(_u_ === caml_exn_sentinel) return _u_;
+                   /*<<scanf.ml:1407:23>>*/ _u_ = check_char(ib, 91);
+                  if(_u_ === caml_exn_sentinel) return _u_;
                   var
                    fmt$11 =
                       /*<<scanf.ml:1408:18>>*/ CamlinternalFormatBasics[3]
@@ -29442,10 +30197,11 @@
                  var
                   readers_rest =  /*<<scanf.ml:1329:4>>*/ readers[2],
                   reader = readers[1],
-                  x =  /*<<scanf.ml:1331:16>>*/ caml_call1(reader, ib);
-                  /*<<scanf.ml:1332:17>>*/ return [0,
-                         x,
-                         make_scanf(ib, fmt_rest, readers_rest)] /*<<scanf.ml:1332:52>>*/ ;
+                  x =  /*<<scanf.ml:1331:16>>*/ caml_call1(reader, ib),
+                  _u_ =
+                     /*<<scanf.ml:1332:17>>*/ make_scanf
+                     (ib, fmt_rest, readers_rest);
+                 return _u_ === caml_exn_sentinel ? _u_ : [0, x, _u_] /*<<scanf.ml:1332:52>>*/ ;
                 case 20:
                  break j;
                 case 21:
@@ -29459,16 +30215,17 @@
                      /*<<scanf.ml:1133:20>>*/ count = char_count(ib); break;
                    default:  /*<<scanf.ml:234:23>>*/ count = ib[6];
                  }
-                  /*<<scanf.ml:1395:17>>*/ return [0,
-                         count,
-                         make_scanf(ib, rest$24, readers)] /*<<scanf.ml:1395:43>>*/ ;
+                  /*<<scanf.ml:1395:17>>*/ _u_ =
+                  make_scanf(ib, rest$24, readers);
+                 return _u_ === caml_exn_sentinel ? _u_ : [0, count, _u_] /*<<scanf.ml:1395:43>>*/ ;
                 case 22:
                  var
                   rest$25 =  /*<<scanf.ml:1266:22>>*/ fmt[1],
                   c$2 =  /*<<scanf.ml:1397:12>>*/ checked_peek_char(ib);
-                  /*<<scanf.ml:1398:13>>*/ return [0,
-                         c$2,
-                         make_scanf(ib, rest$25, readers)] /*<<scanf.ml:1398:39>>*/ ;
+                 if(c$2 === caml_exn_sentinel) return c$2;
+                  /*<<scanf.ml:1398:13>>*/ _u_ =
+                  make_scanf(ib, rest$25, readers);
+                 return _u_ === caml_exn_sentinel ? _u_ : [0, c$2, _u_] /*<<scanf.ml:1398:39>>*/ ;
                 case 23:
                  var
                   rest$26 =  /*<<scanf.ml:1266:22>>*/ fmt[2],
@@ -29479,9 +30236,10 @@
                      [1],
                   _u_ =
                      /*<<scanf.ml:1412:16>>*/ make_scanf(ib, fmt$12, readers);
+                 if(_u_ === caml_exn_sentinel) return _u_;
                   /*<<scanf.ml:1412:42>>*/ if(! _u_)
-                   /*<<scanf.ml:1414:13>>*/ caml_raise_exn_with_arg
-                   (Assert_failure, _s_);
+                   /*<<scanf.ml:1414:13>>*/ return caml_raise_sentinel
+                          (caml_maybe_attach_backtrace([0, Assert_failure, _s_], 1));
                  var arg_rest =  /*<<scanf.ml:1412:42>>*/ _u_[2];
                   /*<<scanf.ml:1413:28>>*/ return arg_rest;
                 default:
@@ -29500,31 +30258,39 @@
                   (fmting_lit$0),
                str$1 =  /*<<scanf.ml:1382:55>>*/ _u_[2],
                stp$0 = _u_[1],
-               width$1 =  /*<<scanf.ml:1383:16>>*/ width_of_pad_opt(width_opt);
-               /*<<scanf.ml:1384:4>>*/ scan_chars_in_char_set
-               (char_set$0, [0, stp$0], width$1, ib);
-              var s$2 =  /*<<scanf.ml:1385:12>>*/ token_string(ib);
-               /*<<scanf.ml:1387:13>>*/ return [0,
-                      s$2,
-                      make_scanf(ib, [11, str$1, rest$23], readers)] /*<<scanf.ml:1387:43>>*/ ;
+               width$1 =  /*<<scanf.ml:1383:16>>*/ width_of_pad_opt(width_opt),
+               _u_ =
+                  /*<<scanf.ml:1384:4>>*/ scan_chars_in_char_set
+                  (char_set$0, [0, stp$0], width$1, ib);
+              if(_u_ === caml_exn_sentinel) return _u_;
+              var
+               s$2 =  /*<<scanf.ml:1385:12>>*/ token_string(ib),
+               _u_ =
+                  /*<<scanf.ml:1387:13>>*/ make_scanf
+                  (ib, [11, str$1, rest$23], readers);
+              return _u_ === caml_exn_sentinel ? _u_ : [0, s$2, _u_] /*<<scanf.ml:1387:43>>*/ ;
              }
              var
               rest$22 =  /*<<scanf.ml:1266:22>>*/ fmt[3],
               char_set = fmt[2],
-              width$0 =  /*<<scanf.ml:1389:16>>*/ width_of_pad_opt(width_opt);
-              /*<<scanf.ml:1390:4>>*/ scan_chars_in_char_set
-              (char_set, 0, width$0, ib);
-             var s$1 =  /*<<scanf.ml:1391:12>>*/ token_string(ib);
-              /*<<scanf.ml:1392:13>>*/ return [0,
-                     s$1,
-                     make_scanf(ib, rest$22, readers)] /*<<scanf.ml:1392:39>>*/ ;
+              width$0 =  /*<<scanf.ml:1389:16>>*/ width_of_pad_opt(width_opt),
+              _u_ =
+                 /*<<scanf.ml:1390:4>>*/ scan_chars_in_char_set
+                 (char_set, 0, width$0, ib);
+             if(_u_ === caml_exn_sentinel) return _u_;
+             var
+              s$1 =  /*<<scanf.ml:1391:12>>*/ token_string(ib),
+              _u_ =  /*<<scanf.ml:1392:13>>*/ make_scanf(ib, rest$22, readers);
+             return _u_ === caml_exn_sentinel ? _u_ : [0, s$1, _u_] /*<<scanf.ml:1392:39>>*/ ;
             }
             var
              rest$18 =  /*<<scanf.ml:1266:22>>*/ fmt[3],
              fmtty$0 = fmt[2],
-             pad_opt$0 = fmt[1];
-             /*<<scanf.ml:1356:29>>*/  /*<<scanf.ml:1356:12>>*/ scan_caml_string
-             ( /*<<scanf.ml:1356:29>>*/ width_of_pad_opt(pad_opt$0), ib);
+             pad_opt$0 = fmt[1],
+             _u_ =
+                /*<<scanf.ml:1356:29>>*/  /*<<scanf.ml:1356:12>>*/ scan_caml_string
+                ( /*<<scanf.ml:1356:29>>*/ width_of_pad_opt(pad_opt$0), ib);
+            if(_u_ === caml_exn_sentinel) return _u_;
             var s$0 =  /*<<scanf.ml:1357:12>>*/ token_string(ib);
              /*<<scanf.ml:1358:4>>*/ try{
              var
@@ -29544,20 +30310,23 @@
             }
             catch(exn){
              var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-             if(exn$0[1] !== Stdlib[7]) caml_reraise_exn(exn$0);
+             if(exn$0[1] !== Stdlib[7])
+              return caml_raise_sentinel
+                      (caml_maybe_attach_backtrace(exn$0, 0));
              var
               msg$0 = exn$0[2],
-              _u_ =  /*<<scanf.ml:1376:26>>*/ bad_input(msg$0),
-              fmt$4 = _u_[2],
-              fmt$3 = _u_[1];
+              _u_ =  /*<<scanf.ml:1376:26>>*/ bad_input(msg$0);
+             if(_u_ === caml_exn_sentinel) return _u_;
+             fmt$4 = _u_[2];
+             fmt$3 = _u_[1];
             }
-             /*<<scanf.ml:1379:24>>*/ return [0,
-                    [0, fmt$3, s$0],
-                     /*<<scanf.ml:1379:10>>*/ make_scanf
-                     (ib,
-                       /*<<scanf.ml:1379:24>>*/ CamlinternalFormatBasics[3]
-                       (fmt$4, rest$18),
-                      readers)] /*<<scanf.ml:1379:54>>*/ ;
+             /*<<scanf.ml:1379:24>>*/ _u_ =
+              /*<<scanf.ml:1379:10>>*/ make_scanf
+              (ib,
+                /*<<scanf.ml:1379:24>>*/ CamlinternalFormatBasics[3]
+                (fmt$4, rest$18),
+               readers);
+            return _u_ === caml_exn_sentinel ? _u_ : [0, [0, fmt$3, s$0], _u_] /*<<scanf.ml:1379:54>>*/ ;
            }
            var
             rest$13 =  /*<<scanf.ml:1266:22>>*/ fmt[2],
@@ -29565,14 +30334,14 @@
             scan$8 =
                /*<<scanf.ml:1320:4>>*/ function(_v_, param, ib){
                var
-                c =  /*<<scanf.ml:1089:10>>*/ checked_peek_char(ib),
+                c =  /*<<scanf.ml:1089:10>>*/ checked_peek_char$0(ib),
                 m =
                    /*<<scanf.ml:1090:2>>*/ 102 === c
                    ? 5
                    : 116
                      === c
                      ? 4
-                     :  /*<<scanf.ml:1095:6>>*/ bad_input
+                     :  /*<<scanf.ml:1095:6>>*/ bad_input$0
                        ( /*<<scanf.ml:1096:8>>*/ caml_call1
                          (Stdlib_Printf[4](_n_), c));
                 /*<<scanf.ml:1097:2>>*/ return scan_string(0, m, ib) /*<<scanf.ml:1320:34>>*/ ;
@@ -29587,7 +30356,9 @@
            iconv$2 = fmt[1],
            conv$2 =
               /*<<scanf.ml:1309:39>>*/  /*<<scanf.ml:1309:12>>*/ integer_conversion_of_char
-              ( /*<<scanf.ml:1309:39>>*/ CamlinternalFormat[18](iconv$2)),
+              ( /*<<scanf.ml:1309:39>>*/ CamlinternalFormat[18](iconv$2));
+          if(conv$2 === caml_exn_sentinel) return conv$2;
+          var
            scan$7 =
               /*<<scanf.ml:1310:4>>*/ function(width, param, ib){
                /*<<scanf.ml:1310:26>>*/ return scan_int_conversion
@@ -29612,7 +30383,9 @@
           iconv$1 = fmt[1],
           conv$1 =
              /*<<scanf.ml:1305:39>>*/  /*<<scanf.ml:1305:12>>*/ integer_conversion_of_char
-             ( /*<<scanf.ml:1305:39>>*/ CamlinternalFormat[18](iconv$1)),
+             ( /*<<scanf.ml:1305:39>>*/ CamlinternalFormat[18](iconv$1));
+         if(conv$1 === caml_exn_sentinel) return conv$1;
+         var
           scan$6 =
              /*<<scanf.ml:1306:4>>*/ function(width, param, ib){
               /*<<scanf.ml:1306:26>>*/ return scan_int_conversion
@@ -29637,7 +30410,9 @@
          iconv$0 = fmt[1],
          conv$0 =
             /*<<scanf.ml:1301:39>>*/  /*<<scanf.ml:1301:12>>*/ integer_conversion_of_char
-            ( /*<<scanf.ml:1301:39>>*/ CamlinternalFormat[18](iconv$0)),
+            ( /*<<scanf.ml:1301:39>>*/ CamlinternalFormat[18](iconv$0));
+        if(conv$0 === caml_exn_sentinel) return conv$0;
+        var
          scan$5 =
             /*<<scanf.ml:1302:4>>*/ function(width, param, ib){
              /*<<scanf.ml:1302:26>>*/ return scan_int_conversion
@@ -29662,7 +30437,9 @@
         iconv = fmt[1],
         conv =
            /*<<scanf.ml:1297:39>>*/  /*<<scanf.ml:1297:12>>*/ integer_conversion_of_char
-           ( /*<<scanf.ml:1297:39>>*/ CamlinternalFormat[18](iconv)),
+           ( /*<<scanf.ml:1297:39>>*/ CamlinternalFormat[18](iconv));
+       if(conv === caml_exn_sentinel) return conv;
+       var
         scan$4 =
            /*<<scanf.ml:1298:4>>*/ function(width, param, ib){
             /*<<scanf.ml:1298:26>>*/ return scan_int_conversion
@@ -29684,9 +30461,11 @@
        rest$5 =  /*<<scanf.ml:1266:22>>*/ fmt[2],
        pad$0 = fmt[1],
        scan$3 =
-          /*<<scanf.ml:1294:4>>*/ function(width, param, ib){
-           /*<<scanf.ml:1294:26>>*/ return scan_caml_string(width, ib) /*<<scanf.ml:1294:51>>*/ ;
-         };
+          /*<<scanf.ml:1294:4>>*/ function(width, _v_, ib){
+           /*<<scanf.ml:1294:26>>*/ _v_ = scan_caml_string(width, ib);
+          if(_v_ === caml_exn_sentinel) throw caml_take_exn();
+          return _v_;
+          /*<<scanf.ml:1294:51>>*/ };
        /*<<scanf.ml:1295:4>>*/ return pad_prec_scanf
               (ib, rest$5, readers, pad$0, 0, scan$3, token_string) /*<<scanf.ml:1418:7>>*/ ;
      }
@@ -29762,74 +30541,100 @@
     var rest$0 =  /*<<scanf.ml:1266:22>>*/ fmt[1];
     function find_stop(width){
      var c =  /*<<scanf.ml:1001:31>>*/ check_next_char(cst_a_Char, width, ib);
-      /*<<scanf.ml:1047:43>>*/ return 39 === c
-             ?  /*<<scanf.ml:1048:14>>*/ ignore_char(width, ib)
-             :  /*<<scanf.ml:1049:11>>*/ character_mismatch(39, c) /*<<scanf.ml:1049:36>>*/ ;
+     return c === caml_exn_sentinel
+             ? c
+             : 39
+               === c
+               ?  /*<<scanf.ml:1048:14>>*/ ignore_char(width, ib)
+               :  /*<<scanf.ml:1049:11>>*/ character_mismatch(39, c) /*<<scanf.ml:1049:36>>*/ ;
     }
     var c =  /*<<scanf.ml:1035:10>>*/ checked_peek_char(ib);
+    if(c === caml_exn_sentinel) return c;
      /*<<scanf.ml:1035:39>>*/ if(39 === c){
      var
       width =  /*<<scanf.ml:1036:24>>*/ ignore_char(0, ib),
       c$3 =  /*<<scanf.ml:1001:31>>*/ check_next_char(cst_a_Char, width, ib);
-      /*<<scanf.ml:1040:43>>*/ if(92 === c$3)
-       /*<<scanf.ml:1042:37>>*/  /*<<scanf.ml:1042:72>>*/ find_stop
-       ( /*<<scanf.ml:1042:16>>*/ scan_backslash_char
-         ( /*<<scanf.ml:1042:37>>*/ ignore_char(width, ib), ib));
-     else
-       /*<<scanf.ml:1044:16>>*/  /*<<scanf.ml:1044:48>>*/ find_stop
-       ( /*<<scanf.ml:1044:16>>*/ store_char(width, ib, c$3));
+     if(c$3 === caml_exn_sentinel) return c$3;
+      /*<<scanf.ml:1040:43>>*/ if(92 === c$3){
+       /*<<scanf.ml:1042:37>>*/ _v_ =
+        /*<<scanf.ml:1042:16>>*/ scan_backslash_char
+        ( /*<<scanf.ml:1042:37>>*/ ignore_char(width, ib), ib);
+      if(_v_ === caml_exn_sentinel) return _v_;
+       /*<<scanf.ml:1042:72>>*/ _v_ = find_stop(_v_);
+      if(_v_ === caml_exn_sentinel) return _v_;
+     }
+     else{
+       /*<<scanf.ml:1044:16>>*/ _v_ =
+        /*<<scanf.ml:1044:48>>*/ find_stop
+        ( /*<<scanf.ml:1044:16>>*/ store_char(width, ib, c$3));
+      if(_v_ === caml_exn_sentinel) return _v_;
+     }
     }
-    else
-      /*<<scanf.ml:1037:11>>*/ character_mismatch(39, c);
-    var c$1 =  /*<<scanf.ml:1273:12>>*/ token_char(ib);
-     /*<<scanf.ml:1274:13>>*/ return [0, c$1, make_scanf(ib, rest$0, readers)] /*<<scanf.ml:1274:39>>*/ ;
+    else{
+      /*<<scanf.ml:1037:11>>*/ _v_ = character_mismatch(39, c);
+     if(_v_ === caml_exn_sentinel) return _v_;
+    }
+    var
+     c$1 =  /*<<scanf.ml:1273:12>>*/ token_char(ib),
+     _v_ =  /*<<scanf.ml:1274:13>>*/ make_scanf(ib, rest$0, readers);
+    return _v_ === caml_exn_sentinel ? _v_ : [0, c$1, _v_] /*<<scanf.ml:1274:39>>*/ ;
     /*<<scanf.ml:1418:7>>*/ }
    function pad_prec_scanf(ib, fmt, readers, pad, prec, scan, token){
-    var cst_scanf_bad_conversion =  /*<<?>>*/ 'scanf: bad conversion "%*"';
+    var _u_ =  /*<<?>>*/ 'scanf: bad conversion "%*"';
      /*<<scanf.ml:1429:42>>*/ if(typeof pad === "number"){
-     if(typeof prec !== "number"){
-      var p = prec[1];
-       /*<<scanf.ml:1435:12>>*/ caml_call3(scan, Stdlib[19], p, ib);
-      var x$0 =  /*<<scanf.ml:1436:12>>*/ caml_call1(token, ib);
-       /*<<scanf.ml:1437:13>>*/ return [0, x$0, make_scanf(ib, fmt, readers)] /*<<scanf.ml:1437:38>>*/ ;
+     if(typeof prec === "number"){
+      if(prec)
+        /*<<scanf.ml:1453:4>>*/ return Stdlib[1](_u_) /*<<scanf.ml:1453:46>>*/ ;
+       /*<<scanf.ml:1431:12>>*/ caml_call3(scan, Stdlib[19], Stdlib[19], ib);
+      var
+       x =  /*<<scanf.ml:1432:12>>*/ caml_call1(token, ib),
+       _u_ =  /*<<scanf.ml:1433:13>>*/ make_scanf(ib, fmt, readers);
+      return _u_ === caml_exn_sentinel ? _u_ : [0, x, _u_] /*<<scanf.ml:1433:38>>*/ ;
      }
-      /*<<scanf.ml:1429:42>>*/ if(prec)
-       /*<<scanf.ml:1453:4>>*/ return Stdlib[1](cst_scanf_bad_conversion) /*<<scanf.ml:1453:46>>*/ ;
-      /*<<scanf.ml:1431:12>>*/ caml_call3(scan, Stdlib[19], Stdlib[19], ib);
-     var x =  /*<<scanf.ml:1432:12>>*/ caml_call1(token, ib);
-      /*<<scanf.ml:1433:13>>*/ return [0, x, make_scanf(ib, fmt, readers)] /*<<scanf.ml:1433:38>>*/ ;
+     var p =  /*<<scanf.ml:1429:42>>*/ prec[1];
+      /*<<scanf.ml:1435:12>>*/ caml_call3(scan, Stdlib[19], p, ib);
+     var
+      x$0 =  /*<<scanf.ml:1436:12>>*/ caml_call1(token, ib),
+      _u_ =  /*<<scanf.ml:1437:13>>*/ make_scanf(ib, fmt, readers);
+     return _u_ === caml_exn_sentinel ? _u_ : [0, x$0, _u_] /*<<scanf.ml:1437:38>>*/ ;
     }
      /*<<scanf.ml:1429:42>>*/ if(pad[0])
-      /*<<scanf.ml:1451:4>>*/ return Stdlib[1](cst_scanf_bad_conversion) /*<<scanf.ml:1453:46>>*/ ;
+      /*<<scanf.ml:1451:4>>*/ return Stdlib[1](_u_) /*<<scanf.ml:1453:46>>*/ ;
      /*<<scanf.ml:1429:42>>*/ if(! pad[1])
       /*<<scanf.ml:1447:4>>*/ return Stdlib[1]('scanf: bad conversion "%-"') /*<<scanf.ml:1453:46>>*/ ;
     var w =  /*<<scanf.ml:1429:42>>*/ pad[2];
-    if(typeof prec !== "number"){
-     var p$0 = prec[1];
-      /*<<scanf.ml:1443:12>>*/ caml_call3(scan, w, p$0, ib);
-     var x$2 =  /*<<scanf.ml:1444:12>>*/ caml_call1(token, ib);
-      /*<<scanf.ml:1445:13>>*/ return [0, x$2, make_scanf(ib, fmt, readers)] /*<<scanf.ml:1445:38>>*/ ;
+    if(typeof prec === "number"){
+     if(prec)
+       /*<<scanf.ml:1449:4>>*/ return Stdlib[1](_u_) /*<<scanf.ml:1453:46>>*/ ;
+      /*<<scanf.ml:1439:12>>*/ caml_call3(scan, w, Stdlib[19], ib);
+     var
+      x$1 =  /*<<scanf.ml:1440:12>>*/ caml_call1(token, ib),
+      _u_ =  /*<<scanf.ml:1441:13>>*/ make_scanf(ib, fmt, readers);
+     return _u_ === caml_exn_sentinel ? _u_ : [0, x$1, _u_] /*<<scanf.ml:1441:38>>*/ ;
     }
-     /*<<scanf.ml:1429:42>>*/ if(prec)
-      /*<<scanf.ml:1449:4>>*/ return Stdlib[1](cst_scanf_bad_conversion) /*<<scanf.ml:1453:46>>*/ ;
-     /*<<scanf.ml:1439:12>>*/ caml_call3(scan, w, Stdlib[19], ib);
-    var x$1 =  /*<<scanf.ml:1440:12>>*/ caml_call1(token, ib);
-     /*<<scanf.ml:1441:13>>*/ return [0, x$1, make_scanf(ib, fmt, readers)] /*<<scanf.ml:1441:38>>*/ ;
+    var p$0 =  /*<<scanf.ml:1429:42>>*/ prec[1];
+     /*<<scanf.ml:1443:12>>*/ caml_call3(scan, w, p$0, ib);
+    var
+     x$2 =  /*<<scanf.ml:1444:12>>*/ caml_call1(token, ib),
+     _u_ =  /*<<scanf.ml:1445:13>>*/ make_scanf(ib, fmt, readers);
+    return _u_ === caml_exn_sentinel ? _u_ : [0, x$2, _u_] /*<<scanf.ml:1445:38>>*/ ;
     /*<<scanf.ml:1453:46>>*/ }
    var cst =  /*<<?>>*/ '"';
    function kscanf_gen(ib, ef, af, param){
     var str =  /*<<scanf.ml:1458:15>>*/ param[2], fmt = param[1];
     function k(readers, f$1){
       /*<<scanf.ml:222:23>>*/ Stdlib_Buffer[9](ib[8]);
-      /*<<scanf.ml:1465:27>>*/ try{
-      var
-       args$1 =  /*<<scanf.ml:1466:10>>*/ make_scanf(ib, fmt, readers),
-       f = f$1,
-       args = args$1;
-     }
-     catch(exc$0){
-      var exc =  /*<<?>>*/ caml_wrap_exception(exc$0);
-      if
+     a:
+     {
+      b:
+       /*<<scanf.ml:1465:27>>*/ try{
+       var args$1 =  /*<<scanf.ml:1466:10>>*/ make_scanf(ib, fmt, readers);
+       if(args$1 === caml_exn_sentinel){var exc = caml_take_exn(); break b;}
+       var f = f$1, args = args$1;
+       break a;
+      }
+      catch(exc$0){exc = caml_wrap_exception(exc$0);}
+       /*<<?>>*/ if
        (exc[1] !== Scan_failure && exc[1] !== Stdlib[7] && exc !== Stdlib[12]){
        if(exc[1] !== Stdlib[6]) caml_reraise_exn(exc);
        var
@@ -29899,7 +30704,8 @@
      /*<<scanf.ml:1493:20>>*/ return kscanf_opt(stdin, fmt) /*<<scanf.ml:1493:49>>*/ ;
    }
    function bscanf_format(ib, format, f){
-     /*<<scanf.ml:1502:12>>*/ scan_caml_string(Stdlib[19], ib);
+    var _u_ =  /*<<scanf.ml:1502:12>>*/ scan_caml_string(Stdlib[19], ib);
+    if(_u_ === caml_exn_sentinel) caml_raise_pending_exn();
     var str =  /*<<scanf.ml:1503:14>>*/ token_string(ib);
      /*<<scanf.ml:1504:4>>*/ try{
      var fmt =  /*<<scanf.ml:1505:10>>*/ CamlinternalFormat[17](str, format);
@@ -29909,7 +30715,8 @@
      if(exn[1] !== Stdlib[7]) caml_reraise_exn(exn);
      var
       msg = exn[2],
-      fmt =  /*<<scanf.ml:1506:39>>*/  /*<<scanf.ml:1506:26>>*/ bad_input(msg);
+      fmt =
+         /*<<scanf.ml:1506:39>>*/  /*<<scanf.ml:1506:26>>*/ bad_input$0(msg);
     }
      /*<<scanf.ml:1507:4>>*/ return caml_call1(f, fmt) /*<<scanf.ml:1507:10>>*/ ;
    }
@@ -30961,11 +31768,14 @@
     runtime = globalThis.jsoo_runtime,
     caml_array_make = runtime.caml_array_make,
     caml_check_bound = runtime.caml_check_bound,
+    caml_exn_sentinel = runtime.caml_exn_sentinel,
     caml_get_global = runtime.caml_get_global,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_obj_tag = runtime.caml_obj_tag,
-    caml_raise_exn = runtime.caml_raise_exn,
     caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_raise_sentinel = runtime.caml_raise_sentinel,
     caml_reraise_exn = runtime.caml_reraise_exn,
+    caml_take_exn = runtime.caml_take_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -31347,7 +32157,7 @@
         : v;
      /*<<dynarray.ml:599:56>>*/ return [0, _J_];
    }
-   function pop_last(param){
+   function pop_last$0(param){
     var
      length =  /*<<dynarray.ml:604:2>>*/ param[1],
      arr = param[2],
@@ -31356,7 +32166,8 @@
      /*<<dynarray.ml:514:2>>*/ if(capacity < length)
       /*<<dynarray.ml:515:4>>*/ invalid_length(length, capacity);
      /*<<dynarray.ml:605:31>>*/ if(! length)
-      /*<<dynarray.ml:607:21>>*/ caml_raise_exn(Stdlib[8]);
+      /*<<dynarray.ml:607:21>>*/ return caml_raise_sentinel
+             (caml_maybe_attach_backtrace(Stdlib[8], 1));
     var
      last =  /*<<dynarray.ml:608:2>>*/ length - 1 | 0,
      v$0 =  /*<<dynarray.ml:522:10>>*/ arr[last + 1],
@@ -31368,13 +32179,22 @@
      /*<<dynarray.ml:611:50>>*/ param[1] = last;
      /*<<dynarray.ml:613:2>>*/ return v;
     /*<<dynarray.ml:613:3>>*/ }
+   function pop_last(_J_){
+     /*<<?>>*/ _J_ = pop_last$0(_J_);
+    if(_J_ === caml_exn_sentinel) throw caml_take_exn();
+    return _J_;
+    /*<<dynarray.ml:613:3>>*/ }
    function pop_last_opt(a){
-     /*<<dynarray.ml:616:2>>*/ try{
-     var x =  /*<<dynarray.ml:616:8>>*/ pop_last(a);
-    }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn === Stdlib[8])  /*<<dynarray.ml:617:27>>*/ return 0;
+    a:
+    {
+     b:
+      /*<<dynarray.ml:616:2>>*/ try{
+      var x =  /*<<dynarray.ml:616:8>>*/ pop_last$0(a);
+      if(x === caml_exn_sentinel){var exn = caml_take_exn(); break b;}
+      break a;
+     }
+     catch(exn$0){exn = caml_wrap_exception(exn$0);}
+      /*<<?>>*/ if(exn === Stdlib[8])  /*<<dynarray.ml:617:27>>*/ return 0;
       /*<<?>>*/ caml_reraise_exn(exn);
     }
      /*<<dynarray.ml:618:9>>*/ return [0, x];
@@ -31542,6 +32362,7 @@
      /*<<dynarray.ml:788:2>>*/ check_same_length(_I_, dst, dst_length);
      /*<<dynarray.ml:788:56>>*/ if(dst_length < (dst_pos + blit_length | 0))
       /*<<dynarray.ml:789:45>>*/ dst[1] = dst_pos + blit_length | 0;
+    a:
      /*<<dynarray.ml:792:2>>*/ try{
      var dst_dummy = dst[3], src_dummy = src[3];
       /*<<dynarray.ml:341:6>>*/ if(src_dummy === dst_dummy)
@@ -31572,19 +32393,27 @@
                   < 0
                   ? 1
                   : dst_arr.length - 1 < (dst_pos + blit_length | 0);
-      if(_I_)
-        /*<<dynarray.ml:351:13>>*/ caml_raise_exn_with_arg
-        (Assert_failure, _e_);
-       /*<<dynarray.ml:364:8>>*/ if(src_arr === dst_arr)
-       caml_raise_exn_with_arg(Assert_failure, _f_);
+      if(_I_){
+       var
+        exn =
+           /*<<dynarray.ml:351:13>>*/ caml_maybe_attach_backtrace
+           ([0, Assert_failure, _e_], 1);
+       break a;
+      }
+       /*<<dynarray.ml:364:8>>*/ if(src_arr === dst_arr){
+       exn = caml_maybe_attach_backtrace([0, Assert_failure, _f_], 1);
+       break a;
+      }
        /*<<dynarray.ml:372:8>>*/ _I_ = blit_length - 1 | 0;
       if(_I_ >= 0){
        var i = 0;
        for(;;){
         var v =  /*<<dynarray.ml:373:18>>*/ src_arr[(src_pos + i | 0) + 1];
-         /*<<dynarray.ml:376:33>>*/ if(v === src_dummy)
-          /*<<dynarray.ml:377:12>>*/ caml_raise_exn_with_arg
-          (Dummy_found, src_pos + i | 0);
+         /*<<dynarray.ml:376:33>>*/ if(v === src_dummy){
+          /*<<dynarray.ml:377:12>>*/ exn =
+          caml_maybe_attach_backtrace([0, Dummy_found, src_pos + i | 0], 1);
+         break a;
+        }
          /*<<dynarray.ml:378:10>>*/ dst_arr[(dst_pos + i | 0) + 1] = v;
          /*<<dynarray.ml:379:35>>*/ if(_I_ === i) break;
         i = i + 1 | 0;
@@ -31594,12 +32423,10 @@
      }
      return _I_;
     }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn[1] !== Dummy_found) caml_reraise_exn(exn);
-     var i$0 = exn[2];
-      /*<<dynarray.ml:800:4>>*/ return missing_element(i$0, src_length) /*<<dynarray.ml:800:47>>*/ ;
-    }
+    catch(exn$0){exn = caml_wrap_exception(exn$0);}
+     /*<<?>>*/ if(exn[1] !== Dummy_found) caml_reraise_exn(exn);
+    var i$0 = exn[2];
+     /*<<dynarray.ml:800:4>>*/ return missing_element(i$0, src_length) /*<<dynarray.ml:800:47>>*/ ;
    }
    var
     _u_ =
@@ -32629,53 +33456,63 @@
         /*<<dynarray.ml:1412:31>>*/ length === capacity$0
         ? arr
         :  /*<<dynarray.ml:1417:6>>*/ prefix(arr, length);
-     /*<<dynarray.ml:1419:2>>*/ try{
-     var n =  /*<<dynarray.ml:299:6>>*/ values.length - 1;
-     a:
-     {
-       /*<<dynarray.ml:300:6>>*/ if(0 !== n){
-       var _w_ =  /*<<dynarray.ml:300:33>>*/ Stdlib_Obj[17];
-       if
-        ( /*<<dynarray.ml:300:23>>*/ caml_obj_tag
-          ( /*<<dynarray.ml:300:33>>*/ caml_check_bound(values, 0)[1])
-         === _w_){
-        var
-         a =
-            /*<<dynarray.ml:306:42>>*/  /*<<dynarray.ml:306:17>>*/ caml_array_make
-            (n,  /*<<dynarray.ml:306:42>>*/ caml_check_bound(values, 0)[1]),
-         _w_ =  /*<<dynarray.ml:307:8>>*/ n - 1 | 0;
-        if(_w_ < 1){_w_ = a; break a;}
-        var i$0 = 1;
+    a:
+    {
+     b:
+      /*<<dynarray.ml:1419:2>>*/ try{
+      var n =  /*<<dynarray.ml:299:6>>*/ values.length - 1;
+      c:
+      {
+        /*<<dynarray.ml:300:6>>*/ if(0 !== n){
+        var _w_ =  /*<<dynarray.ml:300:33>>*/ Stdlib_Obj[17];
+        if
+         ( /*<<dynarray.ml:300:23>>*/ caml_obj_tag
+           ( /*<<dynarray.ml:300:33>>*/ caml_check_bound(values, 0)[1])
+          === _w_){
+         var
+          a =
+             /*<<dynarray.ml:306:42>>*/  /*<<dynarray.ml:306:17>>*/ caml_array_make
+             (n,  /*<<dynarray.ml:306:42>>*/ caml_check_bound(values, 0)[1]),
+          _w_ =  /*<<dynarray.ml:307:8>>*/ n - 1 | 0;
+         if(_w_ < 1){_w_ = a; break c;}
+         var i$0 = 1;
+         for(;;){
+          var v$0 =  /*<<dynarray.ml:308:18>>*/ values[i$0 + 1];
+           /*<<dynarray.ml:309:29>>*/ if(v$0 === dummy){
+           var
+            exn =
+               /*<<dynarray.ml:309:35>>*/ caml_maybe_attach_backtrace
+               ([0, Dummy_found, i$0], 1);
+           break b;
+          }
+           /*<<dynarray.ml:310:10>>*/ a[i$0 + 1] = v$0;
+           /*<<dynarray.ml:310:46>>*/ if(_w_ === i$0){_w_ = a; break c;}
+          i$0 = i$0 + 1 | 0;
+         }
+        }
+       }
+        /*<<dynarray.ml:300:60>>*/ _w_ = n - 1 | 0;
+       if(_w_ < 0)
+        _w_ = values;
+       else{
+        var i = 0;
         for(;;){
-         var v$0 =  /*<<dynarray.ml:308:18>>*/ values[i$0 + 1];
-          /*<<dynarray.ml:309:29>>*/ if(v$0 === dummy)
-           /*<<dynarray.ml:309:35>>*/ caml_raise_exn_with_arg
-           (Dummy_found, i$0);
-          /*<<dynarray.ml:310:10>>*/ a[i$0 + 1] = v$0;
-          /*<<dynarray.ml:310:46>>*/ if(_w_ === i$0){_w_ = a; break a;}
-         i$0 = i$0 + 1 | 0;
+         var v =  /*<<dynarray.ml:302:22>>*/ values[i + 1];
+          /*<<dynarray.ml:302:50>>*/ if(v === dummy){
+           /*<<dynarray.ml:302:56>>*/ exn =
+           caml_maybe_attach_backtrace([0, Dummy_found, i], 1);
+          break b;
+         }
+          /*<<dynarray.ml:302:50>>*/ if(_w_ === i){_w_ = values; break;}
+         i = i + 1 | 0;
         }
        }
       }
-       /*<<dynarray.ml:300:60>>*/ _w_ = n - 1 | 0;
-      if(_w_ < 0)
-       _w_ = values;
-      else{
-       var i = 0;
-       for(;;){
-        var v =  /*<<dynarray.ml:302:22>>*/ values[i + 1];
-         /*<<dynarray.ml:302:50>>*/ if(v === dummy)
-          /*<<dynarray.ml:302:56>>*/ caml_raise_exn_with_arg(Dummy_found, i);
-         /*<<dynarray.ml:302:50>>*/ if(_w_ === i){_w_ = values; break;}
-        i = i + 1 | 0;
-       }
-      }
+      var values$0 = _w_;
+      break a;
      }
-     var values$0 = _w_;
-    }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn[1] !== Dummy_found) caml_reraise_exn(exn);
+     catch(exn$0){exn = caml_wrap_exception(exn$0);}
+      /*<<?>>*/ if(exn[1] !== Dummy_found) caml_reraise_exn(exn);
      var
       i$1 = exn[2],
       values$0 =
@@ -35631,6 +36468,7 @@
     caml_array_make = runtime.caml_array_make,
     caml_check_bound = runtime.caml_check_bound,
     caml_get_global = runtime.caml_get_global,
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_raise_exn = runtime.caml_raise_exn,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
@@ -35940,29 +36778,37 @@
       hkey =  /*<<ephemeron.ml:289:17>>*/ caml_call2(H[2], h[3], key),
       i =  /*<<ephemeron.ml:299:14>>*/ key_index(h, hkey),
       l =  /*<<ephemeron.ml:300:14>>*/ caml_check_bound(h[2], i)[i + 1];
-      /*<<ephemeron.ml:301:6>>*/ try{
-      var param = l;
-      for(;;){
-        /*<<ephemeron.ml:290:31>>*/ if(! param)
-         /*<<ephemeron.ml:291:19>>*/ caml_raise_exn(Stdlib[8]);
-       var
-        hk =  /*<<ephemeron.ml:290:31>>*/ param[1],
-        next = param[3],
-        c = param[2];
-        /*<<ephemeron.ml:292:33>>*/ if(hkey === hk){
-         /*<<ephemeron.ml:293:24>>*/ if(! caml_call2(H[3], c, key))
-          /*<<ephemeron.ml:294:23>>*/ return caml_call3(H[5], c, key, info) /*<<ephemeron.ml:307:59>>*/ ;
-         /*<<ephemeron.ml:293:37>>*/ param = next;
+     a:
+     {
+      b:
+       /*<<ephemeron.ml:301:6>>*/ try{
+       var param = l;
+       for(;;){
+         /*<<ephemeron.ml:290:31>>*/ if(! param){
+         var
+          exn =
+             /*<<ephemeron.ml:291:19>>*/ caml_maybe_attach_backtrace
+             (Stdlib[8], 1);
+         break b;
+        }
+        var
+         hk =  /*<<ephemeron.ml:290:31>>*/ param[1],
+         next = param[3],
+         c = param[2];
+         /*<<ephemeron.ml:292:33>>*/ if(hkey === hk){
+          /*<<ephemeron.ml:293:24>>*/ if(! caml_call2(H[3], c, key))
+           /*<<ephemeron.ml:294:23>>*/ return caml_call3(H[5], c, key, info) /*<<ephemeron.ml:307:59>>*/ ;
+          /*<<ephemeron.ml:293:37>>*/ param = next;
+        }
+        else{
+         var next$0 =  /*<<ephemeron.ml:292:33>>*/ param[3];
+          /*<<ephemeron.ml:297:28>>*/ param = next$0;
+        }
        }
-       else{
-        var next$0 =  /*<<ephemeron.ml:292:33>>*/ param[3];
-         /*<<ephemeron.ml:297:28>>*/ param = next$0;
-       }
+       break a;
       }
-     }
-     catch(exn$0){
-      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn !== Stdlib[8]) caml_reraise_exn(exn);
+      catch(exn$0){exn = caml_wrap_exception(exn$0);}
+       /*<<?>>*/ if(exn !== Stdlib[8]) caml_reraise_exn(exn);
       var
        container =  /*<<ephemeron.ml:304:24>>*/ caml_call2(H[1], key, info);
        /*<<ephemeron.ml:305:8>>*/ caml_check_bound(h[2], i)[i + 1] = [0, hkey, container, l];
@@ -36536,30 +37382,40 @@
     /*<<ephemeron.ml:628:7>>*/ }
    function query$1(eph, keys){
     var l =  /*<<ephemeron.ml:631:12>>*/ length$1(eph);
+    a:
      /*<<ephemeron.ml:632:4>>*/ try{
-     if(l !== keys.length - 1)
-       /*<<ephemeron.ml:633:37>>*/ caml_raise_exn(Stdlib[3]);
+     if(l !== keys.length - 1){
+      var
+       exn =
+          /*<<ephemeron.ml:633:37>>*/ caml_maybe_attach_backtrace
+          (Stdlib[3], 1);
+      break a;
+     }
      var _c_ =  /*<<ephemeron.ml:634:6>>*/ l - 1 | 0;
      if(_c_ >= 0){
       var i = 0;
       for(;;){
        var match =  /*<<ephemeron.ml:635:14>>*/ get_key$0(eph, i);
-        /*<<ephemeron.ml:635:27>>*/ if(! match)
-         /*<<ephemeron.ml:636:18>>*/ caml_raise_exn(Stdlib[3]);
+        /*<<ephemeron.ml:635:27>>*/ if(! match){
+         /*<<ephemeron.ml:636:18>>*/ exn =
+         caml_maybe_attach_backtrace(Stdlib[3], 1);
+        break a;
+       }
        var k =  /*<<ephemeron.ml:635:27>>*/ match[1];
-        /*<<ephemeron.ml:637:27>>*/ if(k !== caml_check_bound(keys, i)[i + 1])
-         /*<<ephemeron.ml:638:20>>*/ caml_raise_exn(Stdlib[3]);
+        /*<<ephemeron.ml:637:27>>*/ if(k !== caml_check_bound(keys, i)[i + 1]){
+         /*<<ephemeron.ml:638:20>>*/ exn =
+         caml_maybe_attach_backtrace(Stdlib[3], 1);
+        break a;
+       }
         /*<<ephemeron.ml:637:35>>*/ if(_c_ === i) break;
        i = i + 1 | 0;
       }
      }
       /*<<ephemeron.ml:640:6>>*/ return get_data$1(eph) /*<<ephemeron.ml:641:21>>*/ ;
     }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn === Stdlib[3])  /*<<ephemeron.ml:641:17>>*/ return 0;
-      /*<<?>>*/ caml_reraise_exn(exn);
-    }
+    catch(exn$0){exn = caml_wrap_exception(exn$0);}
+     /*<<?>>*/ if(exn === Stdlib[3])  /*<<ephemeron.ml:641:17>>*/ return 0;
+     /*<<?>>*/ caml_reraise_exn(exn);
     /*<<ephemeron.ml:641:21>>*/ }
    function MakeSeeded$2(H){
     function create(k, d){
@@ -36719,9 +37575,15 @@
      /*<<ephemeron.ml:708:36>>*/ return 0;
     /*<<ephemeron.ml:708:42>>*/ }
    function test_keys$0(k, e){
+    a:
      /*<<ephemeron.ml:711:6>>*/ try{
-      /*<<ephemeron.ml:712:11>>*/ if(length$1(e) !== k.length - 1)
-       /*<<ephemeron.ml:712:43>>*/ caml_raise_exn(Stdlib[3]);
+      /*<<ephemeron.ml:712:11>>*/ if(length$1(e) !== k.length - 1){
+      var
+       exn =
+          /*<<ephemeron.ml:712:43>>*/ caml_maybe_attach_backtrace
+          (Stdlib[3], 1);
+      break a;
+     }
      var _a_ =  /*<<ephemeron.ml:713:8>>*/ k.length - 2 | 0;
      if(_a_ >= 0){
       var i = 0;
@@ -36735,16 +37597,16 @@
          continue;
         }
        }
-        /*<<ephemeron.ml:716:17>>*/ caml_raise_exn(Stdlib[3]);
+        /*<<ephemeron.ml:716:17>>*/ exn =
+        caml_maybe_attach_backtrace(Stdlib[3], 1);
+       break a;
       }
      }
      return 1;
     }
-    catch(exn$0){
-     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn === Stdlib[3])  /*<<ephemeron.ml:719:19>>*/ return 0;
-      /*<<?>>*/ caml_reraise_exn(exn);
-    }
+    catch(exn$0){exn = caml_wrap_exception(exn$0);}
+     /*<<?>>*/ if(exn === Stdlib[3])  /*<<ephemeron.ml:719:19>>*/ return 0;
+     /*<<?>>*/ caml_reraise_exn(exn);
     /*<<ephemeron.ml:719:24>>*/ }
    function remove$1(b, k){
     var l$0 =  /*<<ephemeron.ml:728:6>>*/ b[1], l = l$0, acc = 0;
