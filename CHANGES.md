@@ -30,6 +30,8 @@
 * Compiler/JS: raise exceptions by calling a runtime function which performs
   the `throw`, rather than with an inline `throw`: on V8, raising an
   exception gets cheaper, especially in large functions (#2539)
+* Compiler/JS: functions called under an exception handler signal exceptions
+  by returning a sentinel value rather than throwing (#2582)
 
 ### Effects
 * Compiler/Wasm: support `--effects=double-translation` (#2443)
