@@ -1853,9 +1853,11 @@ let break_to_handler ~label ~exn ~used ~pure cx loc =
   @ [ J.Break_statement (Some label), J.N ]
 
 (* Raise exception [cx] *)
-let raise_statement ~inline ctx ~pure cx k loc =
+let raise_statement ~inline ctx x ~pure cx k loc =
   match !(ctx.Ctx.exn_ctx) with
   | Throw -> throw_statement ~inline ctx cx k loc
+  | Return_sentinel when Var.Set.mem x ctx.Ctx.raising.cold_raises ->
+      throw_statement ~inline ctx cx k loc
   | Return_sentinel ->
       [ ( J.Return_statement
             ( Some
@@ -2895,7 +2897,7 @@ and compile_conditional st queue ~fall_through loc last scope_stack : _ * _ =
           let* loc = statement_loc loc in
           (* A function made of a single block does nothing but raise *)
           let inline = Addr.Set.cardinal (Structure.get_nodes st.structure) = 1 in
-          return (raise_statement ~inline st.ctx ~pure cx k loc)
+          return (raise_statement ~inline st.ctx x ~pure cx k loc)
         in
         true, flush_all queue loc instrs
     | Stop ->
