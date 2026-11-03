@@ -204,13 +204,6 @@ let raising_functions ~in_cps ~trampolined_calls ~cold p info call_info =
       p
       info
       call_info
-      ~wrappable:(fun _ ->
-        (* With double translation, a wrapper gets the CPS version of
-           the function, if any ([caml_cps_closure]). With CPS, the
-           functions called through closures are in CPS. *)
-        match Config.effects () with
-        | `Disabled | `Double_translation -> true
-        | `Cps | `Jspi | `Native -> false)
       ~tail_calls:false
       (fun f ->
         not
@@ -435,7 +428,18 @@ let rewrite (p : program) plan =
 
 let f ~in_cps ~trampolined_calls p info =
   let t = Timer.make () in
-  let call_info = Call_graph_analysis.f p info in
+  let call_info =
+    Call_graph_analysis.f
+      ~wrappable:(fun _ ->
+        (* With double translation, a wrapper gets the CPS version of
+           the function, if any ([caml_cps_closure]). With CPS, the
+           functions called through closures are in CPS. *)
+        match Config.effects () with
+        | `Disabled | `Double_translation -> true
+        | `Cps | `Jspi | `Native -> false)
+      p
+      info
+  in
   let cold = cold_exceptions ~info p in
   let cold_raises = cold_raises ~cold p in
   let raising, known_calls =
