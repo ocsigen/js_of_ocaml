@@ -3440,38 +3440,41 @@ let f
     then Some (Int_range.f ~global_flow_state ~global_flow_info p)
     else None
   in
-  let types =
+  let types, raising_funcs =
     Typing.f
       ~global_flow_state
       ~global_flow_info
       ~fun_info
       ~deadcode_sentinel
       ~int_ranges
+      ~raising_functions:(fun types ->
+        (* Computed before the removal of bound checks below, which
+           does not change the raising functions (only [Raise]
+           branches and calls matter) *)
+        Call_graph_analysis.raising_functions
+          p
+          global_flow_info
+          fun_info
+          ~wrappable:(fun _ ->
+            (* With CPS, functions are called through closures with a
+               different calling convention. With double translation, the
+               wrapper is the direct-style code of the closure, which can
+               also have a CPS version. *)
+            match Config.effects () with
+            | `Disabled | `Jspi | `Native | `Double_translation -> true
+            | `Cps -> false)
+          ~tail_calls:true
+          (fun f ->
+            (* Integer return values get tagged (see [Typing.f]) *)
+            match Typing.return_type types f with
+            | Number (_, Unboxed) -> false
+            | Int _ | Number (_, Boxed) | Top | Bot | Tuple _ | Bigarray _ | Null -> true))
       p
   in
   let p =
     match int_ranges with
     | Some ranges -> Bound_checks.f ~types ~ranges p
     | None -> p
-  in
-  let raising_funcs =
-    Call_graph_analysis.raising_functions
-      p
-      global_flow_info
-      fun_info
-      ~wrappable:(fun _ ->
-        (* With CPS, functions are called through closures with a
-           different calling convention. With double translation, the
-           wrapper is the direct-style code of the closure, which can
-           also have a CPS version. *)
-        match Config.effects () with
-        | `Disabled | `Jspi | `Native | `Double_translation -> true
-        | `Cps -> false)
-      ~tail_calls:true
-      (fun f ->
-        match Typing.return_type types f with
-        | Int (Normalized | Unnormalized) | Number (_, Unboxed) -> false
-        | Int Ref | Number (_, Boxed) | Top | Bot | Tuple _ | Bigarray _ | Null -> true)
   in
   let wrapped_funcs = Var.Hashtbl.create 16 in
   Var.Hashtbl.iter
