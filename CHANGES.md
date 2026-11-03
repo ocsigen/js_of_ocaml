@@ -66,6 +66,8 @@
   so that calls to these functions become direct calls (#2098)
 * Compiler/Wasm: raising functions which can also be called through a closure
   return null too when called directly, using a wrapper otherwise (#2098)
+* Compiler/Wasm: raising functions returning integers also signal exceptions
+  by returning null, their results being tagged (#2605)
 * Compiler/Wasm: require Binaryen 120 (#2580)
 * Compiler/Wasm: Binaryen is now optional; without `wasm-opt`, the generated
   code is not optimized and a `missing-wasm-opt` warning is emitted (#2571)
