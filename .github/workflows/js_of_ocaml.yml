@@ -59,8 +59,8 @@ jobs:
             os-name: Ubuntu
             ocaml-name: ""
             ocaml-compiler: "5.1"
-          # OxCaml 5.4 (the bytecode of the OxCaml 5.2 releases is no longer
-          # supported)
+          # OxCaml 5.4.0-ox9 (the bytecode of the OxCaml 5.2 releases is no
+          # longer supported)
           - os: ubuntu-latest
             os-name: Ubuntu
             ocaml-name: "OxCaml"
@@ -94,13 +94,6 @@ jobs:
         uses: ./.github/actions/setup-ocaml
         with:
           ocaml-compiler: ${{ matrix.ocaml-compiler }}
-        if: ${{ ! endsWith(matrix.ocaml-compiler, '+ox') }}
-
-      - name: Set-up OxCaml ${{ matrix.ocaml-compiler }}
-        uses: ./.github/actions/setup-oxcaml
-        with:
-          ocaml-compiler: ${{ matrix.ocaml-compiler }}
-        if: ${{ endsWith(matrix.ocaml-compiler, '+ox') }}
 
       - name: Set-up Binaryen
         uses: Aandreba/setup-binaryen@v1.0.0

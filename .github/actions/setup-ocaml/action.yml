@@ -15,7 +15,7 @@ inputs:
       Commit of the OxCaml opam repository, used when ocaml-compiler ends
       with +ox. Single source of truth for the workflows: bump it here.
     required: false
-    default: d89747aa6e7b9f44d6cc844dca5b5e7c8a90716f
+    default: b66db7ae4ad21debd1b078635cc92e88d73610f8
 
 outputs:
   oxcaml-opam-repo-ref:

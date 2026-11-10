@@ -58,8 +58,8 @@ jobs:
             ocaml-name: "5.7+trunk"
             ocaml-compiler: "ocaml-variants.5.7.0+trunk"
             wasi: false
-          # OxCaml 5.4 (the bytecode of the OxCaml 5.2 releases is no longer
-          # supported)
+          # OxCaml 5.4.0-ox9 (the bytecode of the OxCaml 5.2 releases is no
+          # longer supported)
           - os: ubuntu-latest
             os-name: Ubuntu
             ocaml-name: "OxCaml"
@@ -119,13 +119,6 @@ jobs:
         uses: ./wasm_of_ocaml/.github/actions/setup-ocaml
         with:
           ocaml-compiler: ${{ matrix.ocaml-compiler }}
-        if: ${{ ! endsWith(matrix.ocaml-compiler, '+ox') }}
-
-      - name: Set-up OxCaml ${{ matrix.ocaml-compiler }}
-        uses: ./wasm_of_ocaml/.github/actions/setup-oxcaml
-        with:
-          ocaml-compiler: ${{ matrix.ocaml-compiler }}
-        if: ${{ endsWith(matrix.ocaml-compiler, '+ox') }}
 
       - name: Set-up Binaryen
         if: ${{ ! matrix.no-binaryen }}
