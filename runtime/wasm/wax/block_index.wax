@@ -15,7 +15,10 @@
 // along with this program; if not, write to the Free Software
 // Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
-import "fail" fn caml_invalid_argument(&eq);
+import "fail" {
+    fn caml_invalid_argument(&eq);
+    fn caml_failwith(&eq);
+}
 import "obj"
 #[import = "null"]
 const null_value: &eq;
@@ -24,6 +27,20 @@ import "string" fn caml_bytes_geti8(&eq, i32) -> i32;
 import "bigarray" fn caml_ba_uint8_set8(&eq, i32, i32) -> &eq;
 import "string" fn caml_bytes_set8(&eq, i32, i32) -> &eq;
 
+import "domain" {
+    fn caml_atomic_load_field(&eq, &eq) -> &eq;
+    fn caml_atomic_set_field(&eq, &eq, &eq) -> &eq;
+    fn caml_atomic_exchange_field(&eq, &eq, &eq) -> &eq;
+    fn caml_atomic_compare_exchange_field(&eq, &eq, &eq, &eq) -> &eq;
+    fn caml_atomic_cas_field(&eq, &eq, &eq, &eq) -> &eq;
+    fn caml_atomic_fetch_add_field(&eq, &eq, &eq) -> &eq;
+    fn caml_atomic_add_field(&eq, &eq, &eq) -> &eq;
+    fn caml_atomic_sub_field(&eq, &eq, &eq) -> &eq;
+    fn caml_atomic_land_field(&eq, &eq, &eq) -> &eq;
+    fn caml_atomic_lor_field(&eq, &eq, &eq) -> &eq;
+    fn caml_atomic_lxor_field(&eq, &eq, &eq) -> &eq;
+}
+
 type block = [mut &eq];
 type string = [mut i8];
 type float = { f: f64 };
@@ -31,6 +48,9 @@ type float_array = [mut f64];
 
 data invalid_get_idx = "caml_get_idx_bytecode: attempted to read from an invalid index";
 data invalid_set_idx = "caml_set_idx_bytecode: attempted to write to an invalid index";
+data unimplemented_ext_ptr = "External ptrs are unimplemented on bytecode";
+data unimplemented_ext_ptr_primitives = "External ptr primitives are unimplemented on bytecode";
+data invalid_atomic_idx = "caml_check_atomic_idx: attempted to access an invalid index";
 
 // Indices with a non-zero tag are special --- the tag tells us how to
 // perform the indexing:
@@ -165,37 +185,145 @@ fn caml_set_idx_bytecode(base: &eq, idx: &eq, v: &eq) -> &eq {
     }
 }
 
+// We do not support nested atomic indices, so a valid index to an atomic
+// field is a tag-0 block with exactly one position.
+
+// check_atomic_idx : base -> idx -> unit
+// Raises [Failure] if [base] is [Null]: [idx] is then a raw address (an
+// external ptr), which cannot be dereferenced here.
+// Raises [Invalid_argument] if [idx] is not a tag-0 block with exactly one
+// position.
+fn check_atomic_idx(base: &eq, idx: &eq) {
+    check_ptr_base(base);
+    let idx_block = idx as &block;
+    if
+        (
+             // Tag of a runtime-built block index; always an [i31].
+             idx_block[0] as i32_s != 0) | (idx_block.length() != 2) {
+        caml_invalid_argument([string| invalid_atomic_idx @ 0; 59]);
+    }
+}
+
+// atomic_idx_position : idx -> position
+// The single field position held by a checked atomic index.
+fn atomic_idx_position(idx: &eq) -> &eq {
+    (idx as &block)[1];
+}
+
+#[export]
+fn caml_atomic_load_idx_bytecode(base: &eq, idx: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_load_field(base, atomic_idx_position(idx));
+}
+
+#[export]
+fn caml_atomic_set_idx_bytecode(base: &eq, idx: &eq, v: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_set_field(base, atomic_idx_position(idx), v);
+}
+
+#[export]
+fn caml_atomic_exchange_idx_bytecode(base: &eq, idx: &eq, v: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_exchange_field(base, atomic_idx_position(idx), v);
+}
+
+#[export]
+fn caml_atomic_compare_exchange_idx_bytecode(base: &eq, idx: &eq, o: &eq, n: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_compare_exchange_field(base, atomic_idx_position(idx), o, n);
+}
+
+#[export]
+fn caml_atomic_cas_idx_bytecode(base: &eq, idx: &eq, o: &eq, n: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_cas_field(base, atomic_idx_position(idx), o, n);
+}
+
+#[export]
+fn caml_atomic_fetch_add_idx_bytecode(base: &eq, idx: &eq, i: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_fetch_add_field(base, atomic_idx_position(idx), i);
+}
+
+#[export]
+fn caml_atomic_add_idx_bytecode(base: &eq, idx: &eq, i: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_add_field(base, atomic_idx_position(idx), i);
+}
+
+#[export]
+fn caml_atomic_sub_idx_bytecode(base: &eq, idx: &eq, i: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_sub_field(base, atomic_idx_position(idx), i);
+}
+
+#[export]
+fn caml_atomic_land_idx_bytecode(base: &eq, idx: &eq, i: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_land_field(base, atomic_idx_position(idx), i);
+}
+
+#[export]
+fn caml_atomic_lor_idx_bytecode(base: &eq, idx: &eq, i: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_lor_field(base, atomic_idx_position(idx), i);
+}
+
+#[export]
+fn caml_atomic_lxor_idx_bytecode(base: &eq, idx: &eq, i: &eq) -> &eq {
+    check_atomic_idx(base, idx);
+    become caml_atomic_lxor_field(base, atomic_idx_position(idx), i);
+}
+
 // In bytecode, a pointer is an unboxed pair of a base value and a block
 // index. Unboxed products are represented as blocks in bytecode, so a
 // pointer arrives as a single tag-0 block [0; base; idx], and
 // reading/writing through it is exactly reading/writing at the block
-// index. External pointers carry no base: they are represented as the
-// block index alone, and behave like pointers whose base is [Null].
+// index.
+//
+// External pointers (and pointers with a [Null] base) are unsupported in
+// bytecode and fail with an 'unimplemented' message. The messages are
+// those of the OxCaml bytecode runtime.
+
+// check_ptr_base : base -> unit
+// Raises [Failure] if [base] is [Null].
+fn check_ptr_base(base: &eq) {
+    if base == null_value {
+        caml_failwith([string| unimplemented_ext_ptr @ 0; 43]);
+    }
+}
 
 // caml_get_ptr_bytecode : ptr -> result
 #[export]
 fn caml_get_ptr_bytecode(ptr: &eq) -> &eq {
     let b = ptr as &block;
-    become caml_get_idx_bytecode(b[1], b[2]);
+    let base = b[1];
+    check_ptr_base(base);
+    become caml_get_idx_bytecode(base, b[2]);
 }
 
 // caml_set_ptr_bytecode : ptr -> value -> unit
 #[export]
 fn caml_set_ptr_bytecode(ptr: &eq, v: &eq) -> &eq {
     let b = ptr as &block;
-    become caml_set_idx_bytecode(b[1], b[2], v);
+    let base = b[1];
+    check_ptr_base(base);
+    become caml_set_idx_bytecode(base, b[2], v);
 }
 
 // caml_get_ext_ptr_bytecode : idx -> result
 #[export]
 fn caml_get_ext_ptr_bytecode(idx: &eq) -> &eq {
-    become caml_get_idx_bytecode(null_value, idx);
+    caml_failwith([string| unimplemented_ext_ptr_primitives @ 0; 53]);
+    0 as &i31;
 }
 
 // caml_set_ext_ptr_bytecode : idx -> value -> unit
 #[export]
 fn caml_set_ext_ptr_bytecode(idx: &eq, v: &eq) -> &eq {
-    become caml_set_idx_bytecode(null_value, idx, v);
+    caml_failwith([string| unimplemented_ext_ptr_primitives @ 0; 53]);
+    0 as &i31;
 }
 
 // caml_deepen_idx_bytecode : idx_prefix -> idx_suffix -> idx
