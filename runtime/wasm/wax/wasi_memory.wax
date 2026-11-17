@@ -25,6 +25,7 @@
     }
     import "io" const IO_BUFFER_SIZE: i32;
     import "fail" fn caml_raise_out_of_memory();
+    import "string" fn caml_check_string_length(i32);
 
     type bytes = [mut i8];
 
@@ -64,6 +65,7 @@
 
     #[export]
     fn blit_memory_to_string(buf: i32, len: i32) -> &bytes {
+        caml_check_string_length(len);
         let s: &bytes = [0; len];
         let i: i32;
         while i <u len : (i += 1) {

@@ -20,6 +20,8 @@ import "fail" {
     fn caml_failwith(&eq);
 }
 
+import "string" fn caml_check_string_length(i32);
+
 type bytes = [mut i8];
 type block = [mut &eq];
 
@@ -500,7 +502,9 @@ fn re_replacement_text(vrepl: &eq, vgroups: &eq, vorig: &eq) -> &eq {
             caml_invalid_argument(replace_matched);
         }
         len += end - start;
+        caml_check_string_length(len);
     }
+    caml_check_string_length(len);
     let res: &bytes = [0; len];
     i = 0;
     let j: i32;
