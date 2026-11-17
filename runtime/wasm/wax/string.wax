@@ -17,10 +17,23 @@
 
 import "fail" {
     fn caml_bound_error();
+    fn caml_raise_out_of_memory();
     fn caml_invalid_argument(arg: &eq);
 }
 
 type bytes = [mut i8];
+
+// The length of a string is an OCaml integer, hence less than 2^30;
+// the compiler relies on it (see the integer range analysis). This
+// has to be checked when allocating a string whose length is not
+// given by an OCaml integer or bounded by the length of another
+// string.
+#[export]
+fn caml_check_string_length(len: i32) {
+    if len >u 0x3fffffff {
+        caml_raise_out_of_memory();
+    }
+}
 
 #[export]
 #[export = "caml_bytes_equal"]
@@ -310,6 +323,7 @@ fn caml_string_concat(vs1: &eq, vs2: &eq) -> &eq {
     let s2 = vs2 as &bytes;
     let l1 = s1.length();
     let l2 = s2.length();
+    caml_check_string_length(l1 + l2);
     let s: &bytes = [0; l1 + l2];
     s.copy(0, s1, 0, l1);
     s.copy(l1, s2, 0, l2);
