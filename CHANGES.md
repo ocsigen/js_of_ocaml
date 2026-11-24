@@ -121,6 +121,8 @@
   (e.g. the initialization code of a large program), in the block traversals,
   the merging of blocks, the purity analysis and the computation of strongly
   connected components (#2656)
+* Compiler: fix a crash of the toplevel when debug information is enabled
+  ("Assertion failed" in parse_bytecode.ml), a regression in 6.5.0 (#2652)
 
 ### Effects
 * Compiler: with `--effects=double-translation`, trampoline mutually recursive
