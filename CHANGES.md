@@ -90,6 +90,10 @@
   that dune passes it on when building the runtime (#2684)
 * Compiler/wasm: integer range analysis (from `--opt 2`), to skip normalizing
   integers and remove bound checks when it is safe (#2478)
+* Runtime/Wasm: pseudo filesystem, as in the JavaScript runtime: in-memory
+  devices (the root when not running under node, and `/static/`) supporting
+  the `Sys` and `Unix` file operations, and `Sys_js.mount`, `Sys_js.unmount`
+  and `Sys_js.mount_point`, to load files on demand (#2658)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:
