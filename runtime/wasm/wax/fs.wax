@@ -99,6 +99,8 @@
     import "js" {
         #[import = "wasm_fs_embedded_files"]
         fn fs_embedded_files(&extern);
+        #[import = "wasm_fs_init"]
+        fn fs_init(&extern);
         #[import = "wasm_mount_autoload"]
         fn mount_autoload(&extern, &?extern, &eq);
         #[import = "wasm_unmount"]
@@ -749,14 +751,17 @@ fn caml_raise_no_such_file(name: &eq) {
     }
 }
 
-#[export]
-fn caml_fs_init() -> &eq {
-    0 as &i31;
-}
-
-// Called when the program starts, if there are embedded files
+// One of the two functions below is called when the program starts:
+// [caml_fs_init] when files can be registered from outside (the default;
+// it adds the embedded files as well), [caml_fs_embedded_files] when
+// they cannot and there are embedded files.
 #[if(wasi)]
 {
+    #[export]
+    fn caml_fs_init() -> &eq {
+        0 as &i31;
+    }
+
     #[export]
     fn caml_fs_embedded_files() -> &eq {
         0 as &i31;
@@ -764,6 +769,12 @@ fn caml_fs_init() -> &eq {
 }
 #[else]
 {
+    #[export]
+    fn caml_fs_init() -> &eq {
+        fs_init(fs_hooks);
+        0 as &i31;
+    }
+
     #[export]
     fn caml_fs_embedded_files() -> &eq {
         fs_embedded_files(fs_hooks);

@@ -1059,18 +1059,44 @@ function wasm_register_file(name, content) {
   r.dev.register(r.parts, content, "open", name);
 }
 
+//Provides: wasm_file_content
+//If: wasm
+// The content of a file given from JavaScript: a Uint8Array, or a string
+// with one character per byte, possibly encoded in base64.
+function wasm_file_content(content, base64) {
+  return typeof content === "string"
+    ? Uint8Array.from(base64 ? atob(content) : content, (c) => c.charCodeAt(0))
+    : new Uint8Array(content);
+}
+
+//Provides: wasm_create_file
+//Requires: wasm_register_file, wasm_file_content
+//If: wasm
+// Create a file from JavaScript. Fails if the file exists.
+function wasm_create_file(name, content, base64) {
+  wasm_register_file(name, wasm_file_content(content, base64));
+}
+
 //Provides: wasm_fs_embedded_files
-//Requires: wasm_register_file
+//Requires: wasm_create_file
 //If: wasm
 // Add the embedded files ([hooks.files]: name -> content in base64) to
 // the pseudo filesystem. Called when the program starts.
 function wasm_fs_embedded_files(hooks) {
   for (const [name, data] of Object.entries(hooks.files ?? {})) {
-    wasm_register_file(
-      name,
-      Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
-    );
+    wasm_create_file(name, data, 1);
   }
+}
+
+//Provides: wasm_fs_init
+//Requires: wasm_fs_embedded_files, wasm_create_file
+//If: wasm
+// Called when the program starts, unless it is compiled with
+// --no-extern-fs: add the embedded files, then let the host create files
+// while the program runs, as with the JavaScript runtime.
+function wasm_fs_init(hooks) {
+  wasm_fs_embedded_files(hooks);
+  globalThis.jsoo_create_file = wasm_create_file;
 }
 
 //Provides: wasm_read_file
