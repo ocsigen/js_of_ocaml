@@ -457,6 +457,7 @@ let run
     ; export_file
     ; fs_files
     ; target_env
+    ; fs_external
     } =
   Config.set_target `Wasm;
   Jsoo_cmdline.Arg.eval common;
@@ -748,7 +749,7 @@ let run
          in
          let code =
            (* Set up the pseudo filesystem before running the program *)
-           match Link.fs_init ~embedded_files with
+           match Link.fs_init ~fs_external ~embedded_files with
            | None -> code
            | Some prim ->
                { code with
