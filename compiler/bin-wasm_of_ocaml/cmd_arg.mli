@@ -41,6 +41,7 @@ type t =
   ; export_file : string option
   ; fs_files : string list
   ; target_env : Target_env.t option
+  ; fs_external : bool
   }
 
 val options : unit -> t Cmdliner.Term.t

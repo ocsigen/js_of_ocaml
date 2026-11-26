@@ -75,6 +75,7 @@ type t =
   ; export_file : string option
   ; fs_files : string list
   ; target_env : Target_env.t option
+  ; fs_external : bool
   }
 
 let set_param =
@@ -190,6 +191,27 @@ let options () =
       & opt_all filepath []
       & info [ "file" ] ~docv:"FILE" ~docs:filesystem_section ~doc)
   in
+  let fs_external =
+    Arg.(
+      value
+      & vflag
+          true
+          [ ( true
+            , info
+                [ "extern-fs" ]
+                ~docs:filesystem_section
+                ~doc:
+                  "Configure pseudo-filesystem to allow registering files from outside. \
+                   (default)" )
+          ; ( false
+            , info
+                [ "no-extern-fs" ]
+                ~docs:filesystem_section
+                ~doc:
+                  "Configure pseudo-filesystem to NOT allow registering files from \
+                   outside." )
+          ])
+  in
   let effects =
     let doc =
       "Select an implementation of effect handlers. [$(docv)] should be one of $(b,jspi) \
@@ -206,6 +228,7 @@ let options () =
       set_env
       include_dirs
       fs_files
+      fs_external
       profile
       toplevel
       dynlink
@@ -283,6 +306,7 @@ let options () =
           ; export_file
           ; fs_files
           ; target_env
+          ; fs_external
           }
   in
   let t =
@@ -293,6 +317,7 @@ let options () =
       $ set_env
       $ include_dirs
       $ fs_files
+      $ fs_external
       $ profile
       $ toplevel
       $ dynlink
@@ -417,6 +442,7 @@ let options_runtime_only () =
       ; export_file = None
       ; fs_files = []
       ; target_env
+      ; fs_external = true
       }
   in
   let t =

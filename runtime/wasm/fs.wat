@@ -99,6 +99,7 @@
    (import "bindings" "fs_hooks" (global $fs_hooks (ref extern)))
    (import "js" "wasm_fs_embedded_files"
       (func $fs_embedded_files (param (ref extern))))
+   (import "js" "wasm_fs_init" (func $fs_init (param (ref extern))))
    (import "js" "wasm_mount_autoload"
       (func $mount_autoload (param (ref extern) externref (ref eq))))
    (import "js" "wasm_unmount" (func $unmount (param externref)))
@@ -862,16 +863,23 @@
       (ref.i31 (i32.const 0)))
 ))
 
+   ;; One of the two functions below is called when the program starts:
+   ;; [caml_fs_init] when files can be registered from outside (the default;
+   ;; it adds the embedded files as well), [caml_fs_embedded_files] when
+   ;; they cannot and there are embedded files.
+(@if $wasi
+(@then
    (func (export "caml_fs_init") (result (ref eq))
       (ref.i31 (i32.const 0)))
 
-   ;; Called when the program starts, if there are embedded files
-(@if $wasi
-(@then
    (func (export "caml_fs_embedded_files") (result (ref eq))
       (ref.i31 (i32.const 0)))
 )
 (@else
+   (func (export "caml_fs_init") (result (ref eq))
+      (call $fs_init (global.get $fs_hooks))
+      (ref.i31 (i32.const 0)))
+
    (func (export "caml_fs_embedded_files") (result (ref eq))
       (call $fs_embedded_files (global.get $fs_hooks))
       (ref.i31 (i32.const 0)))
