@@ -371,6 +371,41 @@ function wasm_mem_file(data, mode) {
   return Object.assign(wasm_mem_node(mode), { data, size: data.length });
 }
 
+//Provides: wasm_mem_lazy
+//If: wasm
+// A lazy file: the file exists and is listed in its directory, but its
+// content is only loaded when it is needed: when the file is read or
+// written, or to get its size if [size] was not given. If [load] fails,
+// it is called again on the next use.
+function wasm_mem_lazy(n, load, size) {
+  const define = (k, value) =>
+    Object.defineProperty(n, k, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  const force = () => {
+    const data = load();
+    define("data", data);
+    define("size", data.length);
+  };
+  for (const k of size == null ? ["data", "size"] : ["data"])
+    Object.defineProperty(n, k, {
+      get: () => {
+        force();
+        return n[k];
+      },
+      set: (v) => {
+        force();
+        n[k] = v;
+      },
+      enumerable: true,
+      configurable: true,
+    });
+  if (size != null) n.size = size;
+}
+
 //Provides: wasm_mem_resize
 //If: wasm
 function wasm_mem_resize(n, size) {
@@ -582,8 +617,11 @@ function wasm_mem_fd(fd, sc) {
 function wasm_mem_read(f, b, o, l, p) {
   if (f.flags & 2) throw wasm_fs_error("EBADF", "read", "");
   const pos = p == null ? f.pos : Number(p);
+  // Get the content first: the declared size of a lazy file is replaced
+  // by the actual one when the content is loaded
+  const data = f.node.data;
   const n = Math.max(0, Math.min(l, f.node.size - pos));
-  b.set(f.node.data.subarray(pos, pos + n), o);
+  b.set(data.subarray(pos, pos + n), o);
   f.pos = pos + n;
   return n;
 }
@@ -600,6 +638,7 @@ function wasm_mem_write(f, b, o, l, p) {
     l = b.length;
   }
   const n = f.node;
+  n.data; // load the content of a lazy file
   const pos = f.flags & 8 ? n.size : p == null ? f.pos : Number(p);
   if (pos + l > n.size) wasm_mem_resize(n, pos + l);
   n.data.set(b.subarray(o, o + l), pos);
@@ -1161,15 +1200,42 @@ function wasm_tmpdir() {
   return "/tmp";
 }
 
-//Provides: wasm_register_file
+//Provides: wasm_register_node
 //Requires: wasm_resolve, wasm_join_path
+//If: wasm
+// Returns the new file, or null if it does not belong to an in-memory device
+function wasm_register_node(name, content) {
+  const r = wasm_resolve(name, "open");
+  if (!r.dev) return null;
+  return r.dev.register(r.parts, content, "open", wasm_join_path(r.abs));
+}
+
+//Provides: wasm_register_file
+//Requires: wasm_register_node
 //If: wasm
 // Returns 0 if the file does not belong to an in-memory device
 function wasm_register_file(name, content) {
-  const r = wasm_resolve(name, "open");
-  if (!r.dev) return 0;
-  r.dev.register(r.parts, content, "open", wasm_join_path(r.abs));
+  return wasm_register_node(name, content) ? 1 : 0;
+}
+
+//Provides: wasm_register_lazy
+//Requires: wasm_register_node, wasm_mem_lazy
+//If: wasm
+// Returns 0 if the file does not belong to an in-memory device
+function wasm_register_lazy(name, load, size) {
+  const n = wasm_register_node(name, new Uint8Array(0));
+  if (!n) return 0;
+  wasm_mem_lazy(n, load, size);
   return 1;
+}
+
+//Provides: wasm_register_lazy_file
+//Requires: wasm_register_lazy
+//If: wasm
+// [f] is the callback given to Sys_js.create_lazy_file; [load] calls it.
+// [size] is negative when the size is not known.
+function wasm_register_lazy_file(load, name, size, f) {
+  return wasm_register_lazy(name, () => load(f), size < 0 ? null : size);
 }
 
 //Provides: wasm_file_content
@@ -1186,12 +1252,22 @@ function wasm_file_content(content, base64) {
 }
 
 //Provides: wasm_create_file
-//Requires: wasm_register_file, wasm_file_content
+//Requires: wasm_register_file, wasm_file_content, wasm_register_lazy
 //If: wasm
-// Create a file from JavaScript. Fails if the file exists.
+// Create a file from JavaScript. Fails if the file exists. The content
+// can be an object { load, size } for a lazy file: [load] is called to
+// get the actual content when the file is first used, and [size], if
+// given, is the size reported until then.
 function wasm_create_file(name, content, base64) {
-  if (!wasm_register_file(name, wasm_file_content(content, base64)))
-    throw new Error(`${name}: cannot register file`);
+  const registered =
+    typeof content?.load === "function"
+      ? wasm_register_lazy(
+          name,
+          () => wasm_file_content(content.load(), base64),
+          content.size,
+        )
+      : wasm_register_file(name, wasm_file_content(content, base64));
+  if (!registered) throw new Error(`${name}: cannot register file`);
 }
 
 //Provides: wasm_fs_init
