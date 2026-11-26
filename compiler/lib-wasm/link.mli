@@ -62,9 +62,10 @@ val build_runtime_arguments :
   -> unit
   -> Javascript.expression
 
-val fs_init : embedded_files:(string * string) list -> string option
+val fs_init : fs_external:bool -> embedded_files:(string * string) list -> string option
 (** The primitive to call when the program starts to set up the pseudo
-    filesystem, if any. *)
+    filesystem, if any. [fs_external] tells whether files can be registered
+    from outside. *)
 
 val output_js : Javascript.program -> string
 
@@ -73,6 +74,7 @@ val link :
   -> linkall:bool
   -> mklib:bool
   -> enable_source_maps:bool
+  -> fs_external:bool
   -> embedded_files:(string * string) list
   -> files:string list
   -> unit
