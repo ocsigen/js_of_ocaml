@@ -100,6 +100,8 @@
    (import "js" "wasm_fs_embedded_files"
       (func $fs_embedded_files (param (ref extern))))
    (import "js" "wasm_fs_init" (func $fs_init (param (ref extern))))
+   (import "js" "wasm_register_lazy_file"
+      (func $register_lazy_file (param (ref extern) externref i32 (ref eq))))
    (import "js" "wasm_mount_autoload"
       (func $mount_autoload (param (ref extern) externref (ref eq))))
    (import "js" "wasm_unmount" (func $unmount (param externref)))
@@ -861,6 +863,35 @@
          (call $js_of_value
             (call $caml_uint8_array_of_string (local.get $content))))
       (ref.i31 (i32.const 0)))
+))
+
+(@if $wasi
+(@then
+   (func (export "caml_create_lazy_file")
+      (param $name (ref eq)) (param $size (ref eq)) (param $f (ref eq))
+      (result (ref eq))
+      (ref.i31 (i32.const 0)))
+)
+(@else
+   (func (export "caml_create_lazy_file")
+      (param $name (ref eq)) (param $size (ref eq)) (param $f (ref eq))
+      (result (ref eq))
+      ;; [$size] is negative when the size is not known
+      (call $register_lazy_file (global.get $fs_hooks)
+         (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))
+         (i31.get_s (ref.cast (ref i31) (local.get $size)))
+         (local.get $f))
+      (ref.i31 (i32.const 0)))
+
+   ;; Called by the in-memory device to get the content of a lazy file.
+   ;; [$f] is the callback given to [caml_create_lazy_file]: a JavaScript
+   ;; function wrapping an OCaml function of type [unit -> string].
+   (func (export "caml_fs_load") (param $f (ref eq)) (result externref)
+      (call $js_of_value
+         (call $caml_uint8_array_of_string
+            (call $caml_js_fun_call (local.get $f)
+               (array.new_fixed $block 2 (ref.i31 (i32.const 0))
+                  (ref.i31 (i32.const 0)))))))
 ))
 
    ;; One of the two functions below is called when the program starts:

@@ -204,11 +204,13 @@
       },
     // The pseudo filesystem lives in runtime/js/wasm.js; this is what it
     // needs from here: the embedded files (name -> content in base64),
-    // added when the program starts, and a way to call into OCaml to load
-    // a missing file of a device mounted with Sys_js.mount.
+    // added when the program starts, and a way to call into OCaml: to
+    // load a missing file of a device mounted with Sys_js.mount, and to
+    // get the content of a lazy file.
     fs_hooks: {
       files: args.files,
       autoload: (f, prefix, name) => caml_fs_autoload(f, prefix, name),
+      load: (f) => caml_fs_load(f),
     },
     exit: (n) => {
       // like caml_sys_exit in the JavaScript runtime
@@ -369,6 +371,7 @@
     caml_callback,
     effect_allowed,
     caml_fs_autoload,
+    caml_fs_load,
     caml_start_fiber,
     caml_handle_uncaught_exception,
     caml_buffer,
