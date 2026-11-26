@@ -134,6 +134,8 @@
 * Runtime/Wasm: like the JavaScript runtime, `exit` calls `globalThis.quit`
   with the exit code if it is defined, so that e.g. a page knows when a
   program terminated (#2645)
+* Runtime/JS: `globalThis.jsoo_create_file` accepts a `Uint8Array` or an
+  array of bytes as the content of the file (#2661)
 
 ### Misc
 * Misc: the opam packages are licensed under the LGPL-2.1-or-later with OCaml

@@ -976,6 +976,7 @@ function caml_bytes_of_jsbytes(s) {
 // (without padding), since base64 is far more compact than "\xNN" escapes.
 // They are decoded by [caml_string_of_base64] (OCaml strings) and
 // [caml_jsbytes_of_base64] (JS strings of bytes, code units 0..255).
+// [caml_bytes_of_base64] decodes to OCaml bytes.
 
 //Provides: jsoo_base64_decode
 // [atob], for engines lacking it (e.g. QuickJS).
@@ -1012,6 +1013,16 @@ function caml_jsbytes_of_base64(s) {
     : jsoo_base64_decode(s);
 }
 
+//Provides: caml_bytes_of_base64 const
+//Requires: caml_jsbytes_of_base64, caml_bytes_of_jsbytes
+//Requires: caml_bytes_of_uint8_array
+function caml_bytes_of_base64(s) {
+  // Decode straight into the byte-array representation when possible.
+  if (typeof Uint8Array.fromBase64 === "function")
+    return caml_bytes_of_uint8_array(Uint8Array.fromBase64(s));
+  return caml_bytes_of_jsbytes(caml_jsbytes_of_base64(s));
+}
+
 //Provides: caml_string_of_base64 const
 //Requires: caml_jsbytes_of_base64
 //If: js-string
@@ -1020,14 +1031,10 @@ function caml_string_of_base64(s) {
 }
 
 //Provides: caml_string_of_base64 const
-//Requires: caml_jsbytes_of_base64, caml_string_of_jsbytes
-//Requires: caml_string_of_uint8_array
+//Requires: caml_bytes_of_base64
 //If: !js-string
 function caml_string_of_base64(s) {
-  // Decode straight into the byte-array representation when possible.
-  if (typeof Uint8Array.fromBase64 === "function")
-    return caml_string_of_uint8_array(Uint8Array.fromBase64(s));
-  return caml_string_of_jsbytes(caml_jsbytes_of_base64(s));
+  return caml_bytes_of_base64(s);
 }
 
 // The section below should be used when use-js-string=false

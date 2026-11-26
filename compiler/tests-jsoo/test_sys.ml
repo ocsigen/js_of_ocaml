@@ -699,8 +699,7 @@ let%expect_test "globalThis.jsoo_create_file" =
     b64.txt dir
     |}]
 
-(* With the JavaScript runtime, the content has to be a string *)
-let%expect_test ("globalThis.jsoo_create_file: Uint8Array" [@when not js]) =
+let%expect_test "globalThis.jsoo_create_file: Uint8Array" =
   let bytes l =
     Js.Unsafe.inject
       (Js.Unsafe.new_obj
@@ -709,7 +708,13 @@ let%expect_test ("globalThis.jsoo_create_file: Uint8Array" [@when not js]) =
   in
   host_create_file "/static/host/f.bin" [| bytes [ 0xff; 0x00; 0x80 ] |];
   show_bytes "/static/host/f.bin";
-  [%expect {| ff 00 80 |}]
+  [%expect {| ff 00 80 |}];
+  (* An array of bytes *)
+  host_create_file
+    "/static/host/g.bin"
+    [| Js.Unsafe.inject (Js.array [| 0x80; 0x00; 0xff |]) |];
+  show_bytes "/static/host/g.bin";
+  [%expect {| 80 00 ff |}]
 
 (* A relative path can leave an in-memory current directory for the real
    file system *)

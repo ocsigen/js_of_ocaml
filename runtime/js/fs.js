@@ -446,14 +446,21 @@ function caml_create_file(name, content) {
   return 0;
 }
 
+// The content is a Uint8Array or an array of bytes, or a string with one
+// character per byte, possibly encoded in base64. It is converted to
+// bytes, which the device takes as is.
 //Provides: jsoo_create_file
-//Requires: caml_create_file, caml_string_of_jsbytes, caml_string_of_jsstring
-//Requires: caml_string_of_base64
+//Requires: caml_create_file, caml_string_of_jsstring, caml_bytes_of_base64
+//Requires: caml_bytes_of_jsbytes, caml_bytes_of_array
 function jsoo_create_file(name, content, base64) {
   var name = caml_string_of_jsstring(name);
-  var content = base64
-    ? caml_string_of_base64(content)
-    : caml_string_of_jsbytes(content);
+  if (typeof content === "string")
+    content = base64
+      ? caml_bytes_of_base64(content)
+      : caml_bytes_of_jsbytes(content);
+  else if (Array.isArray(content) || content instanceof Uint8Array)
+    // The content is copied: the file does not share it with the caller
+    content = caml_bytes_of_array(new Uint8Array(content));
   return caml_create_file(name, content);
 }
 
