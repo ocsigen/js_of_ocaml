@@ -123,26 +123,20 @@
    (import "js" "wasm_truncate" (func $truncate_64 (param externref f64)))
    (import "js" "wasm_ftruncate" (func $ftruncate (param (ref eq) (ref eq))))
    (import "js" "wasm_ftruncate" (func $ftruncate_64 (param (ref eq) f64)))
-   ;; VFS-touching operations take the vfs object (from $vfs) as an extra
-   ;; first parameter, supplied at each call site.
-   (import "bindings" "vfs" (global $vfs (ref extern)))
-   (import "js" "wasm_file_size"
-      (func $file_size (param (ref extern) i32) (result i64)))
+   (import "js" "wasm_file_size" (func $file_size (param i32) (result i64)))
    (import "js" "wasm_access" (func $access (param externref) (param i32)))
    (import "js" "wasm_open"
-      (func $open_fn (param (ref extern) externref i32 i32) (result i32)))
+      (func $open_fn (param externref i32 i32) (result i32)))
    (import "js" "wasm_write"
       (func $write (param i32 (ref extern) i32 i32 i64) (result i32)))
    (import "js" "wasm_write"
       (func $write' (param i32 (ref extern) i32 i32 nullexternref) (result i32)))
    (import "js" "wasm_read"
-      (func $read (param (ref extern) i32 (ref extern) i32 i32 i64) (result i32)))
+      (func $read (param i32 (ref extern) i32 i32 i64) (result i32)))
    (import "js" "wasm_read"
-      (func $read'
-         (param (ref extern) i32 (ref extern) i32 i32 nullexternref)
-         (result i32)))
+      (func $read' (param i32 (ref extern) i32 i32 nullexternref) (result i32)))
    (import "js" "wasm_fsync" (func $fsync (param (ref eq))))
-   (import "js" "wasm_close" (func $close (param (ref extern) (ref eq))))
+   (import "js" "wasm_close" (func $close (param (ref eq))))
    (import "js" "wasm_isatty"
       (func $isatty (param (ref eq)) (result (ref eq))))
    (import "js" "wasm_getuid" (func $getuid (result i32)))
@@ -1977,7 +1971,7 @@
       (try
          (do
             (local.set $fd
-               (call $open_fn (global.get $vfs)
+               (call $open_fn
                   (call $js_of_value
                      (call $caml_jsstring_of_string (local.get $path)))
                   (local.get $flags)
@@ -2232,7 +2226,7 @@
       ;; current offset.
       (if (struct.get $fd_offset $append (local.get $fd_offset))
          (then
-            (local.set $offset (call $file_size (global.get $vfs) (local.get $fd)))))
+            (local.set $offset (call $file_size (local.get $fd)))))
       (loop $loop
          (if (i32.gt_u (local.get $len) (i32.const 0))
             (then
@@ -2290,7 +2284,7 @@
       ;; current offset.
       (if (struct.get $fd_offset $append (local.get $fd_offset))
          (then
-            (local.set $offset (call $file_size (global.get $vfs) (local.get $fd)))))
+            (local.set $offset (call $file_size (local.get $fd)))))
       (if (i32.gt_u (local.get $len) (i32.const 0))
          (then
             (local.set $numbytes
@@ -2344,10 +2338,10 @@
                (if (result i32)
                    (struct.get $fd_offset $seeked (local.get $fd_offset))
                   (then
-                     (call $read (global.get $vfs) (local.get $fd) (local.get $buf)
+                     (call $read (local.get $fd) (local.get $buf)
                         (i32.const 0) (local.get $len) (local.get $offset)))
                   (else
-                     (call $read' (global.get $vfs) (local.get $fd) (local.get $buf)
+                     (call $read' (local.get $fd) (local.get $buf)
                         (i32.const 0) (local.get $len) (ref.null noextern))))))
          (catch $javascript_exception
             (call $caml_unix_error (ref.null eq))))
@@ -2379,7 +2373,7 @@
       ;; current offset.
       (if (struct.get $fd_offset $append (local.get $fd_offset))
          (then
-            (local.set $offset (call $file_size (global.get $vfs) (local.get $fd)))))
+            (local.set $offset (call $file_size (local.get $fd)))))
       (loop $loop
          (if (i32.gt_u (local.get $len) (i32.const 0))
             (then
@@ -2430,10 +2424,10 @@
                (if (result i32)
                    (struct.get $fd_offset $seeked (local.get $fd_offset))
                   (then
-                     (call $read (global.get $vfs) (local.get $fd) (local.get $buf)
+                     (call $read (local.get $fd) (local.get $buf)
                         (local.get $pos) (local.get $len) (local.get $offset)))
                   (else
-                     (call $read' (global.get $vfs) (local.get $fd) (local.get $buf)
+                     (call $read' (local.get $fd) (local.get $buf)
                         (local.get $pos) (local.get $len)
                         (ref.null noextern))))))
          (catch $javascript_exception
@@ -2489,7 +2483,7 @@
       (else (if (ref.eq (local.get $cmd) (ref.i31 (i32.const 2)))
          (then
             (local.set $offset
-               (i64.add (call $file_size (global.get $vfs) (local.get $fd))
+               (i64.add (call $file_size (local.get $fd))
                   (local.get $offset)))))))
       (if (i64.lt_s (local.get $offset) (i64.const 0))
          (then
@@ -2633,7 +2627,7 @@
       (call $release_fd_offset (i31.get_u (ref.cast (ref i31) (local.get $fd))))
       (try
          (do
-            (call $close (global.get $vfs) (local.get $fd)))
+            (call $close (local.get $fd)))
          (catch $javascript_exception
             (call $caml_unix_error (ref.null eq))))
       (ref.i31 (i32.const 0)))

@@ -36,7 +36,6 @@ newline.
   argv: a.out
   cwd: /static
   PATH set: false
-  chdir: Error: chdir is only supported on Node.js
   
 
 The target environment is part of the build configuration, left out when it
@@ -70,5 +69,4 @@ runtime. The compiled units do not depend on it.
   argv: a.out
   cwd: /static
   PATH set: false
-  chdir: Error: chdir is only supported on Node.js
   
