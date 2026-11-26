@@ -480,12 +480,17 @@ let add_info z ~build_info ~unit_data () =
 
 let read_info z = info_from_sexp (Sexp.from_string (Zip.read_entry z ~name:"info.sexp"))
 
-let generate_start_function ~to_link ~out_file =
+(* The primitive to call when the program starts to set up the pseudo
+   filesystem, if any *)
+let fs_init ~embedded_files =
+  if List.is_empty embedded_files then None else Some "caml_fs_embedded_files"
+
+let generate_start_function ~fs_init ~to_link ~out_file =
   let t1 = Timer.make () in
   Filename.gen_file out_file
   @@ fun ch ->
   let context = Generate.start () in
-  Generate.add_init_function ~context ~to_link:("prelude" :: to_link);
+  Generate.add_init_function ~context ~fs_init ~to_link:("prelude" :: to_link);
   Generate.wasm_output ch ~opt_source_map_file:None ~context;
   if times () then Format.eprintf "    generate start: %a@." Timer.print t1
 
@@ -884,7 +889,7 @@ let link_to_module ~to_link ~files_to_link ~files ~enable_source_maps:_ ~dir =
   in
   Fs.with_intermediate_file (Filename.temp_file "start" ".wasm")
   @@ fun start_module ->
-  generate_start_function ~to_link ~out_file:start_module;
+  generate_start_function ~fs_init:None ~to_link ~out_file:start_module;
   let start =
     { Wasm_link.module_name = "OCaml"
     ; file = start_module
@@ -1042,6 +1047,7 @@ let link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files =
       let start_to_link = link_info_module :: to_link in
       let missing_primitives = compute_missing_primitives interfaces in
       generate_start_function
+        ~fs_init:(fs_init ~embedded_files)
         ~to_link:start_to_link
         ~out_file:(Filename.concat tmp_dir (start_module ^ ".wasm"));
       ( List.map ~f:fst missing_primitives

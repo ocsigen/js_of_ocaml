@@ -74,6 +74,10 @@
   divisions (#2640)
 * Runtime/Wasm: move most primitives out of `runtime.js` into JavaScript
   runtime fragments, which are linked only when used (#NNNN)
+* Runtime/Wasm: pseudo filesystem, as in the JavaScript runtime: in-memory
+  devices (the root when not running under node, and `/static/`) supporting
+  the `Sys` and `Unix` file operations, and `Sys_js.mount`, `Sys_js.unmount`
+  and `Sys_js.mount_point`, to load files on demand (#2658)
 
 ### Runtime
 * Runtime: fast path for immediates in polymorphic comparisons (#2567)

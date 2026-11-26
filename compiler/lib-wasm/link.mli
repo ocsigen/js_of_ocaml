@@ -62,6 +62,10 @@ val build_runtime_arguments :
   -> unit
   -> Javascript.expression
 
+val fs_init : embedded_files:(string * string) list -> string option
+(** The primitive to call when the program starts to set up the pseudo
+    filesystem, if any. *)
+
 val output_js : Javascript.program -> string
 
 val link :

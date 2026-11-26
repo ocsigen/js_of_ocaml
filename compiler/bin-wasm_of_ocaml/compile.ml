@@ -743,6 +743,18 @@ let run
            in
            user_files @ cmi_files
          in
+         let code =
+           (* Set up the pseudo filesystem before running the program *)
+           match Link.fs_init ~embedded_files with
+           | None -> code
+           | Some prim ->
+               { code with
+                 code =
+                   Code.prepend
+                     code.code
+                     [ Let (Code.Var.fresh (), Prim (Extern (prim, None), [])) ]
+               }
+         in
          Fs.with_intermediate_file (Filename.temp_file "code" ".wasm")
          @@ fun input_wasm_file ->
          let dir = Filename.chop_extension output_file ^ ".assets" in

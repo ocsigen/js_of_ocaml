@@ -90,6 +90,15 @@
     "reaches": ["callback"]
   },
   {
+    "name": "fs_autoload",
+    "export": "caml_fs_autoload"
+  },
+  {
+    "name": "mount_autoload",
+    "import": ["js", "wasm_mount_autoload"],
+    "reaches": ["fs_autoload"]
+  },
+  {
     "name": "effects",
     "export": "caml_start_fiber"
   },

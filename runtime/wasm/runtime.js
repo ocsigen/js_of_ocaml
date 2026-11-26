@@ -52,41 +52,6 @@
 
   const on_windows = isNode && globalThis.process.platform === "win32";
 
-  // Virtual filesystem for embedded files (e.g. CMIs for toplevel). The tables
-  // live here (they are populated from [args.files] below); the file
-  // operations that consult them live in runtime/js/wasm.js and receive this
-  // object via the [vfs] global binding.
-  const vfs = {
-    files: new Map(), // path -> Uint8Array
-    dirs: new Set(), // directory paths
-    fds: new Map(), // fd -> { data, offset }
-    next_fd: 1000000,
-    // The virtual filesystem uses "/" as path separator. On Windows, the
-    // program manipulates paths with "\" (Sys.os_type is "Win32"), so
-    // normalize paths on registration and before each lookup.
-    path: on_windows ? (p) => p.replaceAll("\\", "/") : (p) => p,
-    register(name, data) {
-      name = vfs.path(name);
-      vfs.files.set(name, data);
-      let dir = name;
-      while (true) {
-        const i = dir.lastIndexOf("/");
-        if (i <= 0) break;
-        dir = dir.slice(0, i);
-        vfs.dirs.add(dir);
-      }
-    },
-  };
-
-  if (args.files) {
-    for (const [name, data] of Object.entries(args.files)) {
-      vfs.register(
-        name,
-        Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
-      );
-    }
-  }
-
   var start_fiber;
 
   function make_suspending(f) {
@@ -237,7 +202,14 @@
         args.unshift(this);
         return callback(f, args.length, args, 2);
       },
-    vfs,
+    // The pseudo filesystem lives in runtime/js/wasm.js; this is what it
+    // needs from here: the embedded files (name -> content in base64),
+    // added when the program starts, and a way to call into OCaml to load
+    // a missing file of a device mounted with Sys_js.mount.
+    fs_hooks: {
+      files: args.files,
+      autoload: (f, prefix, name) => caml_fs_autoload(f, prefix, name),
+    },
     exit: (n) => {
       // like caml_sys_exit in the JavaScript runtime
       if (globalThis.quit) globalThis.quit(n);
@@ -257,7 +229,6 @@
     getenv,
     backtrace_status: () => record_backtrace_flag,
     record_backtrace: (b) => (record_backtrace_flag = b),
-    getcwd: () => (isNode ? globalThis.process.cwd() : "/static"),
     start_fiber: (x) => start_fiber(x),
     suspend_fiber: make_suspending((f, env) => new Promise((k) => f(k, env))),
     resume_fiber: (k, v) => k(v),
@@ -397,6 +368,7 @@
   var {
     caml_callback,
     effect_allowed,
+    caml_fs_autoload,
     caml_start_fiber,
     caml_handle_uncaught_exception,
     caml_buffer,
