@@ -1885,12 +1885,13 @@
    ;;  0x200 O_DSYNC
    ;; 0x1000 O_SYNC
    ;;  0x800 O_RSYNC
+   ;;    0x4 O_NOFOLLOW
    (global $unix_open_flags (ref $flags)
-      (array.new_fixed $flags 15
+      (array.new_fixed $flags 16
          (i32.const 1) (i32.const 2) (i32.const 3) (i32.const 0x400)
          (i32.const 0x100) (i32.const 0x10) (i32.const 0x80) (i32.const 0x40)
          (i32.const 0) (i32.const 0x200) (i32.const 0x1000) (i32.const 0x800)
-         (i32.const 0) (i32.const 0) (i32.const 0)))
+         (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0x4)))
 
    (@string $open_str "open")
 
@@ -1900,14 +1901,21 @@
       (local $flags i32) (local $offset i64)
       (local $path_fd i32) (local $path_addr i32) (local $path_len i32)
       (local $res i32) (local $buffer i32)
+      (local.set $flags
+         (call $convert_flag_list
+            (global.get $unix_open_flags) (local.get $vflags)))
+      ;; Clearing symlink_follow in the lookup flags is not honoured by all
+      ;; WASI hosts (node, Wizard): reject O_NOFOLLOW rather than silently
+      ;; following symlinks, like native OCaml on Windows
+      (if (i32.and (local.get $flags) (i32.const 0x4))
+         (then
+            (call $caml_unix_error (i32.const 28) (; EINVAL ;)
+               (global.get $open_str) (local.get $vpath))))
       (call $unix_resolve_path (global.get $open_str) (local.get $vpath))
       (local.set $path_len)
       (local.set $path_addr)
       (local.set $path_fd)
       (local.set $buffer (call $get_buffer))
-      (local.set $flags
-         (call $convert_flag_list
-            (global.get $unix_open_flags) (local.get $vflags)))
       (local.set $res
          (call $path_open
             (local.get $path_fd)
@@ -1941,12 +1949,13 @@
    ;;  256 O_NOCTTY
    ;;  512 O_DSYNC
    ;; 1024 O_SYNC
+   ;; 2048 O_NOFOLLOW
    (global $unix_open_flags (ref $flags)
-      (array.new_fixed $flags 15
+      (array.new_fixed $flags 16
          (i32.const 1) (i32.const 2) (i32.const 4) (i32.const 128)
          (i32.const 8) (i32.const 16) (i32.const 32) (i32.const 64)
          (i32.const 256) (i32.const 512) (i32.const 1024) (i32.const 0)
-         (i32.const 0) (i32.const 0) (i32.const 0)))
+         (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 2048)))
 
    (func (export "unix_open") (export "caml_unix_open")
       (param $path (ref eq)) (param $vflags (ref eq)) (param $perm (ref eq))
