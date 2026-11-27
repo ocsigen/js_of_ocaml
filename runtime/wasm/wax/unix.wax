@@ -1794,8 +1794,9 @@ type flags = [i16];
     //  0x200 O_DSYNC
     // 0x1000 O_SYNC
     //  0x800 O_RSYNC
+    //    0x4 O_NOFOLLOW
     const unix_open_flags: &flags =
-        [1, 2, 3, 0x400, 0x100, 0x10, 0x80, 0x40, 0, 0x200, 0x1000, 0x800, 0, 0, 0];
+        [1, 2, 3, 0x400, 0x100, 0x10, 0x80, 0x40, 0, 0x200, 0x1000, 0x800, 0, 0, 0, 0x4];
 
     const open_str = "open";
 
@@ -1803,9 +1804,15 @@ type flags = [i16];
     #[export = "caml_unix_open"]
     fn unix_open(vpath: &eq, vflags: &eq, perm: &eq) -> &eq {
         let offset: i64;
+        let flags = convert_flag_list(unix_open_flags, vflags);
+        // Clearing symlink_follow in the lookup flags is not honoured by all
+        // WASI hosts (node, Wizard): reject O_NOFOLLOW rather than silently
+        // following symlinks, like native OCaml on Windows
+        if flags & 0x4 {
+            caml_unix_error(28 /* EINVAL */ , open_str, vpath);
+        }
         let (path_fd, path_addr, path_len) = unix_resolve_path(open_str, vpath);
         let buffer = get_buffer();
-        let flags = convert_flag_list(unix_open_flags, vflags);
         let res =
             path_open(
                 path_fd,
@@ -1836,7 +1843,8 @@ type flags = [i16];
     //  256 O_NOCTTY
     //  512 O_DSYNC
     // 1024 O_SYNC
-    const unix_open_flags: &flags = [1, 2, 4, 128, 8, 16, 32, 64, 256, 512, 1024, 0, 0, 0, 0];
+    // 2048 O_NOFOLLOW
+    const unix_open_flags: &flags = [1, 2, 4, 128, 8, 16, 32, 64, 256, 512, 1024, 0, 0, 0, 0, 2048];
 
     #[export]
     #[export = "caml_unix_open"]

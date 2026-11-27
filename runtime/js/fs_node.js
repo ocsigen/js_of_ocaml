@@ -35,7 +35,7 @@ function fs_node_supported() {
 //Provides: MlNodeDevice
 //Requires: MlNodeFd, caml_raise_sys_error, caml_string_of_jsstring
 //Requires: caml_raise_nodejs_error, ocaml_stats_from_node_stats
-//Requires: jsoo_is_win32
+//Requires: jsoo_is_win32, caml_raise_system_error
 class MlNodeDevice {
   constructor(root) {
     this.fs = require("node:fs");
@@ -208,6 +208,18 @@ class MlNodeDevice {
           break;
         case "sync":
           res |= consts.O_SYNC;
+          break;
+        case "nofollow":
+          // Not available on Windows: fail like native OCaml does there
+          if (consts.O_NOFOLLOW === undefined)
+            caml_raise_system_error(
+              raise_unix,
+              "EINVAL",
+              "open",
+              "invalid argument",
+              this.nm(name),
+            );
+          res |= consts.O_NOFOLLOW;
           break;
       }
     }
