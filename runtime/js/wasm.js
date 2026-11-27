@@ -1168,11 +1168,16 @@ function wasm_fs_embedded_files(hooks) {
 //Requires: wasm_fs_embedded_files, wasm_create_file
 //If: wasm
 // Called when the program starts, unless it is compiled with
-// --no-extern-fs: add the embedded files, then let the host create files
-// while the program runs, as with the JavaScript runtime.
+// --no-extern-fs: add the embedded files and the files registered before
+// the runtime was loaded (for instance by the output of [js_of_ocaml
+// build-fs]), then let the host create files while the program runs, as
+// with the JavaScript runtime.
 function wasm_fs_init(hooks) {
   wasm_fs_embedded_files(hooks);
+  for (const { name, content, base64 } of globalThis.jsoo_fs_tmp ?? [])
+    wasm_create_file(name, content, base64);
   globalThis.jsoo_create_file = wasm_create_file;
+  globalThis.jsoo_fs_tmp = [];
 }
 
 //Provides: wasm_read_file
