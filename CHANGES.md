@@ -7,6 +7,10 @@
   and layout directly (#2628)
 * Compiler/JS: with OCaml 5.6 bytecode hints, compare int64 values with
   dedicated primitives rather than the polymorphic comparison (#2628)
+* Runtime: support `Unix.O_NOFOLLOW` (OCaml 5.7). It made `Unix.openfile`
+  trap with Wasm and was silently ignored with JS; where the flag is not
+  available (QuickJS, node on Windows, WASI), `Unix.openfile` now raises
+  `EINVAL` like native OCaml on Windows
 
 ### Compiler
 * Compiler: split switches with more than 256 cases (instead of 60), or whose

@@ -269,6 +269,16 @@ class MlQuickJSDevice {
         case "excl":
           flags |= os.O_EXCL;
           break;
+        case "nofollow":
+          // not in qjs; ignoring it would silently follow symlinks
+          caml_raise_system_error(
+            raise_unix,
+            "EINVAL",
+            "open",
+            "invalid argument",
+            this.nm(name),
+          );
+          break;
         // binary/text/nonblock/noctty/dsync/sync: not in qjs, ignored.
       }
     }

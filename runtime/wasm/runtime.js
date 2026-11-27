@@ -134,6 +134,7 @@
         fs_cst.O_NOCTTY,
         fs_cst.O_DSYNC,
         fs_cst.O_SYNC,
+        fs_cst.O_NOFOLLOW,
       ]
     : [];
 
@@ -641,6 +642,14 @@
         const fd = next_virtual_fd++;
         virtual_fds.set(fd, { data: virtual_files.get(vp), offset: 0 });
         return fd;
+      }
+      if (flags & 2048 && fs_cst.O_NOFOLLOW === undefined) {
+        // O_NOFOLLOW is not available on Windows: fail like native OCaml
+        const err = new Error(`EINVAL: invalid argument, open '${p}'`);
+        err.code = "EINVAL";
+        err.syscall = "open";
+        err.path = p;
+        throw err;
       }
       return fs.openSync(
         console_name(p),

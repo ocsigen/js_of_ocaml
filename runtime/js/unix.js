@@ -565,6 +565,9 @@ function caml_unix_open(name, flags, perms) {
       case 10:
         f.sync = 1;
         break;
+      case 15:
+        f.nofollow = 1;
+        break;
     }
     flags = flags[2];
   }
