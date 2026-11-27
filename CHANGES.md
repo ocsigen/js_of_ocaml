@@ -105,6 +105,10 @@
   JavaScript while the program runs, as with the JavaScript runtime; the
   content can also be a `Uint8Array`. As with js_of_ocaml, this can be
   disabled with `--no-extern-fs` (#2658)
+* Runtime/Wasm: files registered before the runtime is loaded (in
+  `globalThis.jsoo_fs_tmp`, for instance by the output of
+  `js_of_ocaml build-fs`) are added to the pseudo filesystem, as with the
+  JavaScript runtime (#2658)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:
