@@ -188,8 +188,6 @@ caml_set_link_info
 
 From +sys.js:
 caml_fatal_uncaught_exception
-caml_format_exception
-caml_is_special_exception
 caml_set_static_env
 caml_sys_const_naked_pointers_checked
 

@@ -150,9 +150,9 @@ For example, [Not_found] is just its identity object, while [Failure "oops"]
 becomes [[0, <Failure identity>, "oops"]] (index 0 is the block tag).
 
 {b Note}: OCaml exceptions are not JavaScript [Error] objects. When an OCaml
-exception propagates to JavaScript code, it appears as an array, not an [Error].
-See {{!page-"errors"}error handling} for how to work with exceptions
-across the OCaml/JavaScript boundary.
+exception escapes from OCaml code called by JavaScript, it is converted to an
+[Error] that keeps the exception. See {{!page-"errors"}error handling} for how
+to work with exceptions across the OCaml/JavaScript boundary.
 
 {1:objects Objects}
 

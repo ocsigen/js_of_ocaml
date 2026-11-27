@@ -18,7 +18,12 @@
   },
   {
     "name": "exn",
-    "export": "caml_handle_uncaught_exception"
+    "export": "caml_handle_uncaught_exception",
+    "reaches": ["ocaml_exception"]
+  },
+  {
+    "name": "ocaml_exception",
+    "export": "ocaml_exception"
   },
   {
     "name": "mem",
@@ -43,7 +48,11 @@
   {
     "name": "callback",
     "export": "caml_callback",
-    "reaches": ["effect_allowed"]
+    "reaches": ["effect_allowed", "exception_to_js", "ocaml_exception"]
+  },
+  {
+    "name": "exception_to_js",
+    "export": "caml_exception_to_js_value"
   },
   {
     "name": "effect_allowed",

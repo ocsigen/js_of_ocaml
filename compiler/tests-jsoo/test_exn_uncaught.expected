@@ -1,0 +1,2 @@
+at_exit
+Fatal error: exception Dune__exe__Test_exn_uncaught.Custom("late")

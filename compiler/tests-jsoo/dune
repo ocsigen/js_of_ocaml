@@ -77,6 +77,10 @@
    test_nodejs_filesystem_errors
    channel_refill
    test_promise
+   test_exn_boundary
+   test_exn_boundary_whole_program
+   test_exn_cause
+   test_exn_uncaught
    test_lwt_promise
    test_weak_gc
    array_limits
@@ -295,6 +299,113 @@
  (modes js wasm)
  (preprocess
   (pps ppx_js_internal)))
+
+(test
+ (name test_exn_boundary)
+ (modules test_exn_boundary)
+ (enabled_if
+  (<> %{env:JSOO_TEST_ENGINE=node} wasi))
+ (libraries js_of_ocaml)
+ (modes js wasm)
+ (preprocess
+  (pps ppx_js_internal)))
+
+; The same test with whole-program compilation (in the dev profile, the
+; test above uses separate compilation), where the Wasm linker removes
+; the runtime exports that the JavaScript side of the runtime does not
+; declare that it uses (runtime/wasm/deps.json)
+
+(rule
+ (copy test_exn_boundary.ml test_exn_boundary_whole_program.ml))
+
+(test
+ (name test_exn_boundary_whole_program)
+ (modules test_exn_boundary_whole_program)
+ (enabled_if
+  (<> %{env:JSOO_TEST_ENGINE=node} wasi))
+ (libraries js_of_ocaml)
+ (modes js wasm)
+ (js_of_ocaml
+  (compilation_mode whole_program))
+ (wasm_of_ocaml
+  (compilation_mode whole_program))
+ (preprocess
+  (pps ppx_js_internal)))
+
+; With --enable with-js-error, the JavaScript error attached to the OCaml
+; exception is the cause of the Error thrown to JavaScript (the Wasm
+; runtime attaches no JavaScript error to exceptions)
+
+(test
+ (name test_exn_cause)
+ (modules test_exn_cause)
+ (enabled_if
+  (<> %{env:JSOO_TEST_ENGINE=node} wasi))
+ (libraries js_of_ocaml)
+ (modes js)
+ ; The flag is also read by the runtime: compile the whole program at once
+ (js_of_ocaml
+  (compilation_mode whole_program)
+  (flags
+   (:standard --enable with-js-error))))
+
+; An exception escaping from a callback called by the event loop is
+; reported as an uncaught OCaml exception: at_exit functions run, the
+; exception is printed and the program exits with code 2.
+
+(executable
+ (name test_exn_uncaught)
+ (modules test_exn_uncaught)
+ (enabled_if
+  (and
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)
+   (<> %{profile} quickjs)))
+ (libraries js_of_ocaml)
+ (modes js wasm))
+
+(rule
+ (target test_exn_uncaught.js.out)
+ (enabled_if
+  (and
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)
+   (<> %{profile} quickjs)))
+ (action
+  (with-outputs-to
+   %{target}
+   (with-accepted-exit-codes
+    2
+    (run %{bin:node} %{dep:test_exn_uncaught.bc.js})))))
+
+(rule
+ (alias runtest-js)
+ (enabled_if
+  (and
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)
+   (<> %{profile} quickjs)))
+ (action
+  (diff test_exn_uncaught.expected test_exn_uncaught.js.out)))
+
+(rule
+ (target test_exn_uncaught.wasm.out)
+ (enabled_if
+  (and
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)
+   (<> %{profile} quickjs)))
+ (action
+  (with-outputs-to
+   %{target}
+   (with-accepted-exit-codes
+    2
+    (run %{bin:node} %{dep:test_exn_uncaught.bc.wasm.js})))))
+
+(rule
+ (alias runtest-wasm)
+ (enabled_if
+  (and
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)
+   (<> %{profile} quickjs)))
+ (action
+  (diff test_exn_uncaught.expected test_exn_uncaught.wasm.out)))
 
 (test
  (name test_lwt_promise)

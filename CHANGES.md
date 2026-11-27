@@ -73,6 +73,9 @@
 * Runtime/Wasm: like the JavaScript runtime, `exit` calls `globalThis.quit`
   with the exit code if it is defined, so that e.g. a page knows when a
   program terminated (#2645)
+* Runtime: an OCaml exception escaping to JavaScript (from a callback or an
+  exported function) is thrown as a JavaScript `Error` keeping the exception;
+  new `Promise.exn_of_error` (#NNNN)
 
 ### Misc
 * Misc: the opam packages are licensed under the LGPL-2.1-or-later with OCaml

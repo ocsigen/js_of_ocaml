@@ -57,8 +57,11 @@ let validate_positive n =
 {1:exception-propagation Exception propagation in exported functions}
 
 When you export OCaml functions to JavaScript, uncaught OCaml exceptions will
-propagate to JavaScript. However, OCaml exceptions are {b not} JavaScript
-[Error] objects (see {{!page-"runtime-representation".exceptions}runtime representation}).
+propagate to JavaScript. OCaml exceptions are not JavaScript [Error] objects
+(see {{!page-"runtime-representation".exceptions}runtime representation}), so an
+exception escaping from a function called by JavaScript (an exported function,
+or a callback built with {{!Js_of_ocaml.Js.wrap_callback}Js.wrap_callback} and
+related functions) is converted to a JavaScript [Error].
 
 {@ocaml[
 let divide x y =
@@ -68,19 +71,29 @@ let divide x y =
 let () = Js.export "divide" divide
 ]}
 
-From JavaScript, you can catch the exception, but it won't be an [Error]:
+From JavaScript, the exception is an [Error] named ["OCamlException"], whose
+message is the exception as printed by OCaml:
 {@javascript[
 try {
   divide(10, 0);
 } catch (e) {
-  // e is an array, not an Error object
-  // e.message is undefined
-  console.log(e);  // [0, [0, "Failure", ...], "Division by zero"]
+  console.log(e.name);     // "OCamlException"
+  console.log(e.message);  // 'Failure("Division by zero")'
 }
 ]}
 
-For better JavaScript interoperability, raise JavaScript errors instead of
-OCaml exceptions
+The [Error] keeps the OCaml exception: if it propagates back to OCaml code, the
+original exception is raised again, and can be matched as usual. For
+[Js_error.Exn err], JavaScript gets the JavaScript error [err] itself. With
+[--enable with-js-error] (js_of_ocaml only), the JavaScript error attached to
+the exception (see {{!stack_traces}below}) is the [cause] of the [Error].
+
+{{!Js_of_ocaml.Promise.error_of_exn}Promise.error_of_exn} builds the same
+[Error], and {{!Js_of_ocaml.Promise.exn_of_error}Promise.exn_of_error} gets the
+exception back.
+
+To control the error JavaScript code sees (its name or properties), raise a
+JavaScript error instead of an OCaml exception.
 
 {1:stack_traces Stack traces for OCaml exceptions}
 
