@@ -855,7 +855,7 @@ function wasm_file_size(fd) {
 }
 
 //Provides: wasm_chdir
-//Requires: wasm_resolve, wasm_join_path, wasm_fs_state
+//Requires: wasm_resolve, wasm_split_path, wasm_join_path, wasm_fs_state
 //If: wasm
 function wasm_chdir(p) {
   const r = wasm_resolve(p, "chdir");
@@ -863,7 +863,15 @@ function wasm_chdir(p) {
     r.dev.get_dir(r.parts, "chdir", p);
     wasm_fs_state.cwd = wasm_join_path(r.abs);
   } else {
-    globalThis.process.chdir(r.path);
+    // Leaving a device for the directory the process is already in
+    // does not need process.chdir, which is not available in a
+    // worker thread.
+    if (
+      !r.abs ||
+      wasm_join_path(r.abs) !==
+        wasm_join_path(wasm_split_path(globalThis.process.cwd()))
+    )
+      globalThis.process.chdir(r.path);
     wasm_fs_state.cwd = null;
   }
 }
