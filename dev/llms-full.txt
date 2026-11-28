@@ -1843,6 +1843,7 @@ Use `--enable <opt>` or `--disable <opt>` to control these flags:
 | `globaldeadcode` | true | Global dead code elimination |
 | `inline` | true | Function inlining |
 | `staticeval` | true | Static evaluation of constants |
+| `cond-propagation` | true | Propagate the value of the variable tested by a conditional into its branches |
 | `share` | true | Share string and number constants |
 | `optcall` | true | JavaScript call optimizations |
 | `constant-sinking` | true | Move constant declarations closer to usage sites |
@@ -4741,6 +4742,16 @@ val git_version : string
 
 ---
 
+# Module `Js_of_ocaml_compiler.Cond_propagation`
+
+```ocaml
+val f : Code.program -> Code.program
+```
+Propagate the value of the variable tested by a `Cond` or a `Switch` into the branches where it is known.
+
+
+---
+
 # Module `Config.Flag`
 
 ```ocaml
@@ -4778,6 +4789,9 @@ val share_constant : unit -> bool
 ```
 ```ocaml
 val staticeval : unit -> bool
+```
+```ocaml
+val cond_propagation : unit -> bool
 ```
 ```ocaml
 val effects : unit -> bool
@@ -16026,6 +16040,9 @@ module Code : sig ... end
 ```
 ```ocaml
 module Compiler_version : sig ... end
+```
+```ocaml
+module Cond_propagation : sig ... end
 ```
 ```ocaml
 module Config : sig ... end

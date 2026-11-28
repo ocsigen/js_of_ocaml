@@ -38,6 +38,9 @@ module Code : sig ... end
 module Compiler_version : sig ... end
 ```
 ```ocaml
+module Cond_propagation : sig ... end
+```
+```ocaml
 module Config : sig ... end
 ```
 ```ocaml

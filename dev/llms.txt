@@ -59,6 +59,7 @@
 - [Module `Code.Var`](js_of_ocaml-compiler/Js_of_ocaml_compiler-Code-Var.md)
 - [Module `Js_of_ocaml_compiler.Code`](js_of_ocaml-compiler/Js_of_ocaml_compiler-Code.md)
 - [Module `Js_of_ocaml_compiler.Compiler_version`](js_of_ocaml-compiler/Js_of_ocaml_compiler-Compiler_version.md)
+- [Module `Js_of_ocaml_compiler.Cond_propagation`](js_of_ocaml-compiler/Js_of_ocaml_compiler-Cond_propagation.md)
 - [Module `Config.Flag`](js_of_ocaml-compiler/Js_of_ocaml_compiler-Config-Flag.md)
 - [Module `Config.Param`](js_of_ocaml-compiler/Js_of_ocaml_compiler-Config-Param.md)
 - [Module `Js_of_ocaml_compiler.Config`](js_of_ocaml-compiler/Js_of_ocaml_compiler-Config.md)

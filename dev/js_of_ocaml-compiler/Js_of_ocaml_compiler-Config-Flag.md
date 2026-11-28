@@ -37,6 +37,9 @@ val share_constant : unit -> bool
 val staticeval : unit -> bool
 ```
 ```ocaml
+val cond_propagation : unit -> bool
+```
+```ocaml
 val effects : unit -> bool
 ```
 ```ocaml
