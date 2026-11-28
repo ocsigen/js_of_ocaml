@@ -55,3 +55,8 @@ val loop :
     any. [has_break] should be [true] if some [break] in [body] may target
     the loop. Returns the loop (without its label) and the statements that should
     follow it. *)
+
+val continues_loop :
+  label:Javascript.Label.t option -> (statement * location) list -> bool
+(** Whether some [continue] in the given loop body targets the loop, of
+    label [label]. *)
