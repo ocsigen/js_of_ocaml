@@ -18795,11 +18795,13 @@ Returns when a repaint of the window by the browser starts. (see JS method `wind
 ```ocaml
 val onload : unit -> Js_of_ocaml.Dom_html.event Js_of_ocaml.Js.t Lwt.t
 ```
-Returns when the page is loaded
+Returns at the next `load` event of the window. If the page is already loaded (as is usual when a program compiled with wasm\_of\_ocaml starts), the promise never resolves: see [`domContentLoaded`](./#val-domContentLoaded).
 
 ```ocaml
 val domContentLoaded : unit -> unit Lwt.t
 ```
+Returns when the HTML document has been parsed (`DOMContentLoaded` event). If the page is already completely loaded, returns immediately. If the document is already parsed but not completely loaded, returns when it is completely loaded.
+
 ```ocaml
 val onunload : unit -> Js_of_ocaml.Dom_html.event Js_of_ocaml.Js.t Lwt.t
 ```
