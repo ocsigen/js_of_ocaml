@@ -333,3 +333,107 @@ let function_body b =
     in
     List.rev (remove [] b)
   else b
+
+(* Whether some [continue] in [l] targets the enclosing loop, of label
+   [label]. We do not look inside expressions: a jump cannot cross a function
+   boundary. *)
+let continues_loop ~label l =
+  let is_label l' =
+    match label with
+    | Some l -> J.Label.equal l l'
+    | None -> false
+  in
+  let rec stmts ~in_loop l = List.exists l ~f:(fun (s, _) -> stmt ~in_loop s)
+  and stmt ~in_loop (s : J.statement) =
+    match s with
+    | Continue_statement None -> not in_loop
+    | Continue_statement (Some l) -> is_label l
+    | Block l -> stmts ~in_loop l
+    | If_statement (_, (s1, _), s2) -> (
+        stmt ~in_loop s1
+        ||
+        match s2 with
+        | Some (s2, _) -> stmt ~in_loop s2
+        | None -> false)
+    | Do_while_statement ((s, _), _)
+    | While_statement (_, (s, _))
+    | For_statement (_, _, _, (s, _))
+    | ForIn_statement (_, _, (s, _))
+    | ForOf_statement (_, _, (s, _))
+    | ForAwaitOf_statement (_, _, (s, _)) -> stmt ~in_loop:true s
+    | With_statement (_, (s, _)) | Labelled_statement (_, (s, _)) -> stmt ~in_loop s
+    | Switch_statement (_, l1, d, l2) ->
+        let case (_, l) = stmts ~in_loop l in
+        List.exists l1 ~f:case
+        || (match d with
+          | Some l -> stmts ~in_loop l
+          | None -> false)
+        || List.exists l2 ~f:case
+    | Try_statement (b, h, f) -> (
+        stmts ~in_loop b
+        || (match h with
+          | Some (_, b) -> stmts ~in_loop b
+          | None -> false)
+        ||
+        match f with
+        | Some b -> stmts ~in_loop b
+        | None -> false)
+    | Break_statement _
+    | Variable_statement _
+    | Function_declaration _
+    | Class_declaration _
+    | Empty_statement
+    | Expression_statement _
+    | Return_statement _
+    | Throw_statement _
+    | Debugger_statement
+    | Import _
+    | Export _ -> false
+  in
+  stmts ~in_loop:false l
+
+let rec never_falls_through (s : J.statement) =
+  match s with
+  | Return_statement _ | Throw_statement _ -> true
+  | Block l -> (
+      match List.rev l with
+      | (s, _) :: _ -> never_falls_through s
+      | [] -> false)
+  | _ -> false
+
+(* Declarations scoped to the loop body. The exit test may refer to them, so
+   it cannot be moved out of the body. *)
+let has_scoped_declaration l =
+  List.exists l ~f:(fun ((s : J.statement), _) ->
+      match s with
+      | Variable_statement ((Let | Const | Using | AwaitUsing), _)
+      | Function_declaration _ | Class_declaration _ -> true
+      | _ -> false)
+
+let loop ~label ~has_break body loc =
+  let cond, body, after =
+    if has_scoped_declaration body
+    then None, body, []
+    else
+      match body with
+      | (J.If_statement (c, (Break_statement None, _), None), _) :: rem ->
+          Some (enot c), rem, []
+      | (If_statement (c, (Break_statement (Some l), _), None), _) :: rem
+        when Option.equal J.Label.equal label (Some l) -> Some (enot c), rem, []
+      | (If_statement (c, ((s, _) as exit), None), _) :: rem
+        when (not has_break)
+             && never_falls_through s
+             &&
+             let exit = unblock exit in
+             (not (continues_loop ~label exit)) && not (has_scoped_declaration exit) ->
+          (* The loop can only be left through [exit], which can thus be moved
+             after it. *)
+          Some (enot c), rem, unblock exit
+      | _ -> None, body, []
+  in
+  let loop =
+    match cond with
+    | None -> J.For_statement (Left None, None, None, block body)
+    | Some c -> J.While_statement (c, block body)
+  in
+  (loop, loc), after
