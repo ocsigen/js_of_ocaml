@@ -49,7 +49,9 @@ val loop :
     starts with an exit test, it becomes the condition of the loop:
     [for(;;){if(c) break; ...}] is turned into [while(!c){...}] and, when
     the loop has no other exit, [for(;;){if(c) return e; ...}] is turned
-    into [while(!c){...} return e;]. [label] is the label of the loop, if
+    into [while(!c){...} return e;], and
+    [for(;;){if(c){...; continue;} return e;}] into
+    [while(c){...} return e;]. [label] is the label of the loop, if
     any. [has_break] should be [true] if some [break] in [body] may target
     the loop. Returns the loop (without its label) and the statements that should
     follow it. *)
