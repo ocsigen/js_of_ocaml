@@ -566,16 +566,16 @@ newExpression(x):
 
 callExpression(x):
   | _import=T_IMPORT a=arguments
-    { (ECall(vartok $startpos(_import) T_IMPORT, ANormal, a, p $symbolstartpos)) }
+    { (ECall(vartok $startpos(_import) T_IMPORT, ANormal, a, CReturns, p $symbolstartpos)) }
   | e=memberExpression(x) a=arguments
-    { (ECall(e, ANormal, a, p $symbolstartpos)) }
+    { (ECall(e, ANormal, a, CReturns, p $symbolstartpos)) }
   | e=callExpression(x) a=arguments
-    { (ECall(e, ANormal, a, p $symbolstartpos)) }
+    { (ECall(e, ANormal, a, CReturns, p $symbolstartpos)) }
   | e=callExpression(x) "[" e2=expression(in_allowed) "]"
     { (EAccess (e, ANormal,  e2)) }
   | e=callExpression(x) t=templateLiteral
     { ECallTemplate(e, t,p $symbolstartpos) }
-  | _super=T_SUPER a=arguments { ECall(vartok $startpos(_super) T_SUPER,ANormal, a, p $symbolstartpos) }
+  | _super=T_SUPER a=arguments { ECall(vartok $startpos(_super) T_SUPER,ANormal, a, CReturns, p $symbolstartpos) }
   | e=callExpression(x) "." i=methodName
     { EDot (e,ANormal,i) }
   | e=callExpression(x) "." i=privateIdentifier
@@ -610,7 +610,7 @@ optionalExpression(x):
 optionalChain:
    (* ?. Arguments *)
   | T_PLING_PERIOD a=arguments
-    { fun e -> ECall(e, ANullish, a, p $symbolstartpos) }
+    { fun e -> ECall(e, ANullish, a, CReturns, p $symbolstartpos) }
   (* ?. [ Expression ] *)
   | T_PLING_PERIOD "[" e2=expression(in_allowed) "]"
     { fun e -> EAccess(e, ANullish, e2) }
@@ -625,7 +625,7 @@ optionalChain:
     { fun e -> EDotPrivate(e, ANullish, i) }
   (* OptionalChain Arguments *)
   | c=optionalChain a=arguments
-    { fun e -> ECall(c e, AChain, a, p $symbolstartpos) }
+    { fun e -> ECall(c e, AChain, a, CReturns, p $symbolstartpos) }
   (* OptionalChain [ Expression ] *)
   | c=optionalChain "[" e2=expression(in_allowed) "]"
     { fun e -> EAccess(c e, AChain, e2) }
@@ -1346,7 +1346,7 @@ asyncArrowFunction(in_):
 
 decorator:
   | T_AT e=decoratorMemberExpression            { e }
-  | T_AT e=decoratorMemberExpression a=arguments { ECall(e, ANormal, a, p $symbolstartpos) }
+  | T_AT e=decoratorMemberExpression a=arguments { ECall(e, ANormal, a, CReturns, p $symbolstartpos) }
   | T_AT "(" e=expression(in_allowed) ")"       { e }
 
 decoratorMemberExpression:

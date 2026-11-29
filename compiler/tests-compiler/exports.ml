@@ -40,7 +40,8 @@ let%expect_test "static eval of string get" =
           | body ->
               let body = List.filter_map clean_statement body in
               Some (Function_declaration (name, (k, param, body, loc1)), loc2))
-      | ( Expression_statement (ECall (EFun (name, (k, param, body, loc1)), ANormal, a, l))
+      | ( Expression_statement
+            (ECall (EFun (name, (k, param, body, loc1)), ANormal, a, ck, l))
         , loc ) -> (
           match List.filter use_jsoo_exports body with
           | [] -> None
@@ -48,7 +49,7 @@ let%expect_test "static eval of string get" =
               let body = List.filter_map clean_statement body in
               Some
                 ( Expression_statement
-                    (ECall (EFun (name, (k, param, body, loc1)), ANormal, a, l))
+                    (ECall (EFun (name, (k, param, body, loc1)), ANormal, a, ck, l))
                 , loc ))
       | _, _ -> Some st
     in

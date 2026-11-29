@@ -21,7 +21,7 @@ let%expect_test "Eliminates unused functions from functor" =
   (let open Js_of_ocaml_compiler in
    let open Stdlib in
    match app with
-   | Javascript.ECall (EVar (S { name = Utf8 name; _ }), _, _, _) -> (
+   | Javascript.ECall (EVar (S { name = Utf8 name; _ }), _, _, _, _) -> (
        let _, _, body, _ = find_function program name in
        (* Dead fields are compiled to 0. Omit them (but keep the tag) since the
           size of the Set.S signature depends on the OCaml version. *)
