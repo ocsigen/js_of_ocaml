@@ -54,8 +54,6 @@ try raise Not_found with
   print_fun_decl program (Some "some_name");
   [%expect
     {|
-    function some_name(param){
-     try{throw caml_maybe_attach_backtrace(Stdlib[8], 1);}catch(f){return 0;}
-    }
+    function some_name(param){try{caml_raise_exn(Stdlib[8]);}catch(f){return 0;}}
     //end
     |}]

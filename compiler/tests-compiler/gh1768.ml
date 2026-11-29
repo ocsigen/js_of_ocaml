@@ -43,7 +43,8 @@ let () =
        "use strict";
        var
         runtime = globalThis.jsoo_runtime,
-        caml_exn_with_arg = runtime.caml_exn_with_arg,
+        caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
+        caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
         caml_string_of_jsbytes = runtime.caml_string_of_jsbytes;
        function caml_call1(f, a0){
         return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -56,13 +57,16 @@ let () =
         _b_ = [0, caml_string_of_jsbytes("test.ml"), 4, 27];
        function h(x){x[1] = function(x, y){return x + y | 0;};}
        function f(param){
-        return [0, function(param){throw caml_exn_with_arg(Assert_failure, _b_);}];
+        return [0,
+                function(param){
+                 throw caml_maybe_attach_backtrace([0, Assert_failure, _b_], 1);
+                }];
        }
        var x = f();
        function g(param){return caml_call1(x[1], 7);}
        h(x);
        _a_ = [0, caml_string_of_jsbytes("test.ml"), 8, 2];
-       if(10 !== caml_call1(g(), 3)) throw caml_exn_with_arg(Assert_failure, _a_);
+       if(10 !== caml_call1(g(), 3)) caml_raise_exn_with_arg(Assert_failure, _a_);
        runtime.caml_register_global([0], "Test");
        return;
       }

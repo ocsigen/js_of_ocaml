@@ -74,10 +74,7 @@ let%expect_test "direct calls without --effects=cps" =
      function f(g, x){
       l[1] = [0, function(param){return 0;}, l[1]];
       try{caml_call1(g, x); return;}
-      catch(e$0){
-       var e = caml_wrap_exception(e$0);
-       throw caml_maybe_attach_backtrace(e, 0);
-      }
+      catch(e$0){var e = caml_wrap_exception(e$0); caml_reraise_exn(e);}
      }
      f(function(x){return x + 1 | 0;}, 7);
      f(function(x){return x * 2.;}, 4.);
@@ -88,10 +85,7 @@ let%expect_test "direct calls without --effects=cps" =
      function f(g, x){
       l[1] = [0, function(param){return 0;}, l[1]];
       try{caml_call1(g, x); return;}
-      catch(e$0){
-       var e = caml_wrap_exception(e$0);
-       throw caml_maybe_attach_backtrace(e, 0);
-      }
+      catch(e$0){var e = caml_wrap_exception(e$0); caml_reraise_exn(e);}
      }
      f(function(x){return x + 1 | 0;}, 7);
      f(function(x){return caml_call2(Stdlib[28], x, cst_a);}, cst_a);
@@ -180,10 +174,7 @@ let%expect_test "direct calls with --effects=cps" =
      function f(g, x){
       l[1] = [0, function(param, cont){return cont(0);}, l[1]];
       try{g(); return;}
-      catch(e$0){
-       var e = caml_wrap_exception(e$0);
-       throw caml_maybe_attach_backtrace(e, 0);
-      }
+      catch(e$0){var e = caml_wrap_exception(e$0); caml_reraise_exn(e);}
      }
      f(function(x){});
      f(function(x){});

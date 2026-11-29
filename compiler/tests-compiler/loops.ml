@@ -170,11 +170,7 @@ let for_for_while () =
         if(10 === j){if(10 === k) return 0; k = k + 1 | 0; break;}
         j = j + 1 | 0;
        }
-       else{
-        try{caml_div(k, j);}
-        catch(exn){throw caml_maybe_attach_backtrace(Stdlib[8], 1);}
-        id[1]++;
-       }
+       else{try{caml_div(k, j);}catch(exn){caml_raise_exn(Stdlib[8]);} id[1]++;}
      }
     }
     //end
@@ -252,7 +248,7 @@ let f t x =
      catch(exn){
       var exn$0 = caml_wrap_exception(exn);
       if(exn$0 === Stdlib[8]) return - 1;
-      throw caml_maybe_attach_backtrace(exn$0, 0);
+      caml_reraise_exn(exn$0);
      }
      if(val$0 && ! val$0[2]){
       var x$1 = val$0[1], x$0 = x$1;
@@ -262,7 +258,7 @@ let f t x =
         try{var val = caml_call2(Stdlib_Hashtbl[6], t, x$0);}
         catch(exn$0){
          var exn = caml_wrap_exception(exn$0);
-         if(exn !== Stdlib[3]) throw caml_maybe_attach_backtrace(exn, 0);
+         if(exn !== Stdlib[3]) caml_reraise_exn(exn);
          var _a_ = 0;
          break a;
         }
@@ -446,7 +442,7 @@ let add_substitute =
        }
        else{
         var start$0 = i$4 + 1 | 0;
-        if(lim$1 <= start$0) throw caml_maybe_attach_backtrace(Stdlib[8], 1);
+        if(lim$1 <= start$0) caml_raise_exn(Stdlib[8]);
         var opening = caml_string_get(s, start$0);
         a:
         {
@@ -485,12 +481,12 @@ let add_substitute =
          if(40 === opening)
           var closing = 41;
          else{
-          if(123 !== opening) throw caml_exn_with_arg(Assert_failure, _a_);
+          if(123 !== opening) caml_raise_exn_with_arg(Assert_failure, _a_);
           closing = 125;
          }
          var lim = caml_ml_string_length(s), k = 0, stop = new_start;
          for(;;){
-          if(lim <= stop) throw caml_maybe_attach_backtrace(Stdlib[8], 1);
+          if(lim <= stop) caml_raise_exn(Stdlib[8]);
           if(caml_string_get(s, stop) === opening){
            var i = stop + 1 | 0, k$0 = k + 1 | 0;
            k = k$0;
@@ -589,7 +585,7 @@ let () = print_endline (trim " ")
       if(i <= j){
        var len$0 = (j - i | 0) + 1 | 0;
        if(0 > i || 0 > len$0 || (caml_ml_bytes_length(s$0) - len$0 | 0) < i)
-        throw caml_exn_with_arg(Invalid_argument, s);
+        caml_raise_exn_with_arg(Invalid_argument, s);
        var r = caml_create_bytes(len$0);
        caml_blit_bytes(s$0, i, r, 0, len$0);
        var b = r;

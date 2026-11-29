@@ -47,4 +47,5 @@ Unless stated otherwise, the numbers in these notes were measured on an
 |---|---|---|
 | [Packed arrays: no holes in blocks](holey-arrays/README.md) | `generate.ml`, dead fields; `runtime/js/array.js`, `caml_array_alloc_packed` | **validated** on V8 (changed in #2609) |
 | [Calls through block fields: `.call(null, …)`](call/README.md) | `generate.ml`, `apply_fun_raw` | **counterproductive** (changed in #2613) |
+| [Raising exceptions from a runtime function](raise-function/README.md) | `generate.ml`, `throw_statement`; `runtime/js/fail.js`, `caml_raise_exn` | **validated** on V8 (changed in #2539) |
 | [Switch size limit](switch/README.md) | `config.ml`, `switch_size`; `generate.ml`, `build_switch` | **not validated** (obsolete; changed in #2612) |

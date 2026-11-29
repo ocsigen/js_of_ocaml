@@ -88,6 +88,7 @@ let%expect_test "direct calls with --effects=double-translation" =
         caml_get_global = runtime.caml_get_global,
         caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
         caml_pop_trap = runtime.caml_pop_trap,
+        caml_reraise_exn = runtime.caml_reraise_exn,
         caml_string_of_jsbytes = runtime.caml_string_of_jsbytes,
         caml_wrap_exception = runtime.caml_wrap_exception;
        function caml_call1(f, a0){
@@ -163,10 +164,7 @@ let%expect_test "direct calls with --effects=double-translation" =
         function f(g, x){
          l[1] = [0, function(param){return 0;}, l[1]];
          try{g(); return;}
-         catch(e$0){
-          var e = caml_wrap_exception(e$0);
-          throw caml_maybe_attach_backtrace(e, 0);
-         }
+         catch(e$0){var e = caml_wrap_exception(e$0); caml_reraise_exn(e);}
         }
         f(function(x){});
         f(function(x){});
@@ -178,10 +176,7 @@ let%expect_test "direct calls with --effects=double-translation" =
          var _f_ = l[1];
          l[1] = [0, _c_(), _f_];
          try{g(x); return;}
-         catch(e$0){
-          var e = caml_wrap_exception(e$0);
-          throw caml_maybe_attach_backtrace(e, 0);
-         }
+         catch(e$0){var e = caml_wrap_exception(e$0); caml_reraise_exn(e);}
         }
         function f$1(g, x, cont){
          var _f_ = l[1];

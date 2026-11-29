@@ -46,7 +46,7 @@ let wrap f =
      catch(exn$1){
       var exn = caml_wrap_exception(exn$1);
       for(;;){
-       if(exn[1] !== Nested) throw caml_maybe_attach_backtrace(exn, 1);
+       if(exn[1] !== Nested) caml_raise_exn(exn);
        var exn$0 = exn[2];
        exn = exn$0;
       }

@@ -553,7 +553,6 @@
     runtime = globalThis.jsoo_runtime,
     caml_atomic_cas_field = runtime.caml_atomic_cas_field,
     caml_create_bytes = runtime.caml_create_bytes,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_float_of_string = runtime.caml_float_of_string,
     caml_get_global_predef = runtime.caml_get_global_predef,
     caml_int_of_string = runtime.caml_int_of_string,
@@ -573,6 +572,8 @@
     caml_ml_set_binary_mode = runtime.caml_ml_set_binary_mode,
     caml_ml_set_channel_name = runtime.caml_ml_set_channel_name,
     caml_ml_string_length = runtime.caml_ml_string_length,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_concat = runtime.caml_string_concat,
     caml_string_of_bytes = runtime.caml_string_of_bytes,
     caml_sys_open = runtime.caml_sys_open,
@@ -599,10 +600,12 @@
     Undefined_recursive_module =
       caml_get_global_predef("Undefined_recursive_module");
    function failwith(s){
-     /*<<stdlib.ml:29:17>>*/ throw caml_exn_with_arg(Failure, s);
+     /*<<stdlib.ml:29:17>>*/ throw caml_maybe_attach_backtrace
+           ([0, Failure, s], 1);
     /*<<stdlib.ml:29:33>>*/ }
    function invalid_arg(s){
-     /*<<stdlib.ml:30:20>>*/ throw caml_exn_with_arg(Invalid_argument, s);
+     /*<<stdlib.ml:30:20>>*/ throw caml_maybe_attach_backtrace
+           ([0, Invalid_argument, s], 1);
     /*<<stdlib.ml:30:45>>*/ }
    var
     Exit =
@@ -652,7 +655,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn[1] === Failure)  /*<<stdlib.ml:273:20>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<stdlib.ml:273:24>>*/ }
    function valid_float_lexem(s1){
@@ -687,7 +690,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn[1] === Failure)  /*<<stdlib.ml:294:20>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<stdlib.ml:294:24>>*/ }
    function symbol(l1, l2){
@@ -763,7 +766,7 @@
      }
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn[1] !== Sys_error) throw caml_maybe_attach_backtrace(exn, 0);
+      if(exn[1] !== Sys_error) caml_reraise_exn(exn);
       _f_ = l;
      }
     }
@@ -831,8 +834,7 @@
      if(0 >= len)  /*<<stdlib.ml:426:19>>*/ return 0;
      var r =  /*<<stdlib.ml:427:12>>*/ caml_ml_input(ic, s, ofs, len);
       /*<<stdlib.ml:428:4>>*/ if(0 === r)
-       /*<<stdlib.ml:429:9>>*/ throw caml_maybe_attach_backtrace
-             (End_of_file, 1);
+       /*<<stdlib.ml:429:9>>*/ caml_raise_exn(End_of_file);
      var len$0 =  /*<<stdlib.ml:430:9>>*/ len - r | 0, ofs$0 = ofs + r | 0;
      ofs = ofs$0;
      len = len$0;
@@ -870,8 +872,7 @@
      var n =  /*<<stdlib.ml:453:12>>*/ runtime.caml_ml_input_scan_line(chan);
       /*<<stdlib.ml:454:4>>*/ if(0 === n){
        /*<<stdlib.ml:454:18>>*/ if(! accu)
-        /*<<stdlib.ml:456:14>>*/ throw caml_maybe_attach_backtrace
-              (End_of_file, 1);
+        /*<<stdlib.ml:456:14>>*/ caml_raise_exn(End_of_file);
       var
        _f_ =
           /*<<stdlib.ml:457:45>>*/ build_result
@@ -1884,6 +1885,8 @@
     caml_lazy_update_to_forward = runtime.caml_lazy_update_to_forward,
     caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_obj_tag = runtime.caml_obj_tag,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -1897,8 +1900,7 @@
    function force_gen_lazy_block(only_val, blk){
      /*<<camlinternalLazy.ml:72:8>>*/ if
      (0 !== runtime.caml_lazy_update_to_forcing(blk))
-      /*<<camlinternalLazy.ml:75:9>>*/ throw caml_maybe_attach_backtrace
-            (Undefined, 1);
+      /*<<camlinternalLazy.ml:75:9>>*/ caml_raise_exn(Undefined);
      /*<<camlinternalLazy.ml:73:11>>*/ if(only_val){
      var closure$0 =  /*<<camlinternalLazy.ml:61:25>>*/ blk[1];
       /*<<camlinternalLazy.ml:62:2>>*/ blk[1] = 0;
@@ -1924,8 +1926,7 @@
               (e, 0);
        /*<<camlinternalLazy.ml:54:50>>*/ };
       /*<<camlinternalLazy.ml:55:4>>*/ runtime.caml_lazy_reset_to_lazy(blk);
-      /*<<camlinternalLazy.ml:55:19>>*/ throw caml_maybe_attach_backtrace
-            (e, 0);
+      /*<<camlinternalLazy.ml:55:19>>*/ caml_reraise_exn(e);
     }
     /*<<camlinternalLazy.ml:75:24>>*/ }
    function force_lazy_block(blk){
@@ -1936,8 +1937,7 @@
      /*<<camlinternalLazy.ml:100:2>>*/ if(t === Stdlib_Obj[13])
       /*<<camlinternalLazy.ml:101:28>>*/ return lzv[1];
      /*<<camlinternalLazy.ml:103:7>>*/ if(t === Stdlib_Obj[7])
-      /*<<camlinternalLazy.ml:103:35>>*/ throw caml_maybe_attach_backtrace
-            (Undefined, 1);
+      /*<<camlinternalLazy.ml:103:35>>*/ caml_raise_exn(Undefined);
      /*<<camlinternalLazy.ml:104:7>>*/ return t !== Stdlib_Obj[9]
             ? lzv
             :  /*<<camlinternalLazy.ml:105:7>>*/ force_gen_lazy_block
@@ -1966,10 +1966,10 @@
    var
     runtime = globalThis.jsoo_runtime,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_mutex_lock = runtime.caml_ml_mutex_lock,
     caml_ml_mutex_unlock = runtime.caml_ml_mutex_unlock,
     caml_obj_tag = runtime.caml_obj_tag,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -2086,7 +2086,7 @@
          /*<<lazy.ml:116:23>>*/ _a_ = _a_[1];
         var bt$0 = _a_[2], exn$0 = _a_[1];
          /*<<lazy.ml:119:6>>*/ runtime.caml_restore_raw_backtrace(exn$0, bt$0);
-        throw caml_maybe_attach_backtrace(exn$0, 0);
+        caml_reraise_exn(exn$0);
      }
     }
     /*<<lazy.ml:144:11>>*/ }
@@ -2113,9 +2113,9 @@
    "use strict";
    var
     runtime = globalThis.jsoo_runtime,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace;
+    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
             ? f(a0)
@@ -2889,7 +2889,7 @@
                /*<<seq.ml:636:17>>*/ return transpose(tails, _i_);
              }] /*<<seq.ml:636:32>>*/ ;
      /*<<seq.ml:632:11>>*/ if(is_empty(tails))  /*<<seq.ml:633:4>>*/ return 0;
-     /*<<seq.ml:632:27>>*/ throw caml_exn_with_arg(Assert_failure, _b_);
+     /*<<seq.ml:632:27>>*/ caml_raise_exn_with_arg(Assert_failure, _b_);
     /*<<seq.ml:636:33>>*/ }
    function _a_(remainders, xss, _g_){
      /*<<seq.ml:643:8>>*/ _g_ = caml_call1(xss, 0);
@@ -3788,9 +3788,9 @@
    "use strict";
    var
     runtime = globalThis.jsoo_runtime,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_format_int = runtime.caml_format_int,
     caml_hash = runtime.caml_hash,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
     Assert_failure = runtime.caml_get_global_predef("Assert_failure"),
     Stdlib = runtime.caml_get_global("Stdlib");
    function succ(u){
@@ -3886,12 +3886,12 @@
     _b_ = [0, cst_uchar_ml, 101, 18];
    function utf_8_byte_length(u){
      /*<<uchar.ml:101:9>>*/ if(0 > u)
-      /*<<uchar.ml:101:18>>*/ throw caml_exn_with_arg(Assert_failure, _b_);
+      /*<<uchar.ml:101:18>>*/ caml_raise_exn_with_arg(Assert_failure, _b_);
      /*<<uchar.ml:102:9>>*/ if(127 >= u)  /*<<uchar.ml:102:24>>*/ return 1;
      /*<<uchar.ml:103:9>>*/ if(2047 >= u)  /*<<uchar.ml:103:24>>*/ return 2;
      /*<<uchar.ml:104:9>>*/ if(65535 >= u)  /*<<uchar.ml:104:24>>*/ return 3;
      /*<<uchar.ml:105:9>>*/ if(1114111 < u)
-      /*<<uchar.ml:106:7>>*/ throw caml_exn_with_arg(Assert_failure, _a_);
+      /*<<uchar.ml:106:7>>*/ caml_raise_exn_with_arg(Assert_failure, _a_);
      /*<<uchar.ml:105:26>>*/ return 4;
     /*<<uchar.ml:106:19>>*/ }
    var
@@ -3899,10 +3899,10 @@
     _d_ = [0, cst_uchar_ml, 109, 18];
    function utf_16_byte_length(u){
      /*<<uchar.ml:109:9>>*/ if(0 > u)
-      /*<<uchar.ml:109:18>>*/ throw caml_exn_with_arg(Assert_failure, _d_);
+      /*<<uchar.ml:109:18>>*/ caml_raise_exn_with_arg(Assert_failure, _d_);
      /*<<uchar.ml:110:9>>*/ if(65535 >= u)  /*<<uchar.ml:110:24>>*/ return 2;
      /*<<uchar.ml:111:9>>*/ if(1114111 < u)
-      /*<<uchar.ml:112:7>>*/ throw caml_exn_with_arg(Assert_failure, _c_);
+      /*<<uchar.ml:112:7>>*/ caml_raise_exn_with_arg(Assert_failure, _c_);
      /*<<uchar.ml:111:26>>*/ return 4;
     /*<<uchar.ml:112:19>>*/ }
    var
@@ -3953,7 +3953,7 @@
    var
     runtime = globalThis.jsoo_runtime,
     caml_compare = runtime.caml_compare,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace;
+    caml_raise_exn = runtime.caml_raise_exn;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
             ? f(a0)
@@ -4542,8 +4542,7 @@
     /*<<list.ml:214:30>>*/ }
    function assoc(x, _b_){
      /*<<list.ml:216:14>>*/ for(;;){
-     if(! _b_)
-       /*<<list.ml:217:10>>*/ throw caml_maybe_attach_backtrace(Stdlib[8], 1);
+     if(! _b_)  /*<<list.ml:217:10>>*/ caml_raise_exn(Stdlib[8]);
      var
       l =  /*<<list.ml:216:14>>*/ _b_[2],
       _b_ = _b_[1],
@@ -4569,8 +4568,7 @@
     /*<<list.ml:222:65>>*/ }
    function assq(x, _b_){
      /*<<list.ml:224:13>>*/ for(;;){
-     if(! _b_)
-       /*<<list.ml:225:10>>*/ throw caml_maybe_attach_backtrace(Stdlib[8], 1);
+     if(! _b_)  /*<<list.ml:225:10>>*/ caml_raise_exn(Stdlib[8]);
      var
       l =  /*<<list.ml:224:13>>*/ _b_[2],
       _b_ = _b_[1],
@@ -4626,8 +4624,7 @@
    }
    function find(p, _b_){
      /*<<list.ml:249:13>>*/ for(;;){
-     if(! _b_)
-       /*<<list.ml:250:10>>*/ throw caml_maybe_attach_backtrace(Stdlib[8], 1);
+     if(! _b_)  /*<<list.ml:250:10>>*/ caml_raise_exn(Stdlib[8]);
      var l =  /*<<list.ml:249:13>>*/ _b_[2], x = _b_[1];
       /*<<list.ml:251:17>>*/ if(caml_call1(p, x))
        /*<<list.ml:251:26>>*/ return x;
@@ -5776,9 +5773,9 @@
     caml_array_make = runtime.caml_array_make,
     caml_array_sub = runtime.caml_array_sub,
     caml_check_bound = runtime.caml_check_bound,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -6405,7 +6402,7 @@
         /*<<array.ml:386:11>>*/ return i31 + 1 | 0;
      }
       /*<<array.ml:387:11>>*/ if(i31 < l)  /*<<array.ml:387:27>>*/ return i31;
-      /*<<array.ml:387:36>>*/ throw caml_exn_with_arg(Bottom, i);
+      /*<<array.ml:387:36>>*/ caml_raise_exn_with_arg(Bottom, i);
      /*<<array.ml:387:52>>*/ }
     var
      l =  /*<<array.ml:415:2>>*/ a.length - 1,
@@ -6433,7 +6430,7 @@
       }
       catch(exn$0){
        var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-       if(exn[1] !== Bottom) throw caml_maybe_attach_backtrace(exn, 0);
+       if(exn[1] !== Bottom) caml_reraise_exn(exn);
        var i$0 = exn[2];
         /*<<array.ml:398:61>>*/ caml_check_bound(a, i$0)[i$0 + 1] = e$1;
       }
@@ -6460,12 +6457,12 @@
       }
       catch(exn){
        var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-       if(exn$0[1] !== Bottom) throw caml_maybe_attach_backtrace(exn$0, 0);
+       if(exn$0[1] !== Bottom) caml_reraise_exn(exn$0);
        var i$2 = exn$0[2], i$3 =  /*<<array.ml:420:4>>*/ i$2;
        for(;;){
         var father =  /*<<array.ml:406:4>>*/ (i$3 - 1 | 0) / 3 | 0;
          /*<<array.ml:407:4>>*/ if(i$3 === father)
-         throw caml_exn_with_arg(Assert_failure, _a_);
+         caml_raise_exn_with_arg(Assert_failure, _a_);
          /*<<array.ml:408:11>>*/ if
          (0
           <=
@@ -7301,13 +7298,14 @@
     caml_bytes_unsafe_get = runtime.caml_bytes_unsafe_get,
     caml_bytes_unsafe_set = runtime.caml_bytes_unsafe_set,
     caml_create_bytes = runtime.caml_create_bytes,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_fill_bytes = runtime.caml_fill_bytes,
     caml_get_global = runtime.caml_get_global,
     caml_int32_bswap = runtime.caml_int32_bswap,
     caml_int64_bswap = runtime.caml_int64_bswap,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_bytes_length = runtime.caml_ml_bytes_length,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_of_bytes = runtime.caml_string_of_bytes,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
@@ -7853,8 +7851,7 @@
    function index_rec(s, lim, i$1, c){
     var i =  /*<<bytes.ml:312:2>>*/ i$1;
     for(;;){
-     if(lim <= i)
-       /*<<bytes.ml:312:19>>*/ throw caml_maybe_attach_backtrace(Stdlib[8], 1);
+     if(lim <= i)  /*<<bytes.ml:312:19>>*/ caml_raise_exn(Stdlib[8]);
       /*<<bytes.ml:313:2>>*/ if(caml_bytes_unsafe_get(s, i) === c)
        /*<<bytes.ml:313:29>>*/ return i;
      var i$0 =  /*<<bytes.ml:313:36>>*/ i + 1 | 0;
@@ -7898,8 +7895,7 @@
    function rindex_rec(s, i$1, c){
     var i =  /*<<bytes.ml:342:2>>*/ i$1;
     for(;;){
-     if(0 > i)
-       /*<<bytes.ml:342:16>>*/ throw caml_maybe_attach_backtrace(Stdlib[8], 1);
+     if(0 > i)  /*<<bytes.ml:342:16>>*/ caml_raise_exn(Stdlib[8]);
       /*<<bytes.ml:343:2>>*/ if(caml_bytes_unsafe_get(s, i) === c)
        /*<<bytes.ml:343:29>>*/ return i;
      var i$0 =  /*<<bytes.ml:343:36>>*/ i - 1 | 0;
@@ -7945,7 +7941,7 @@
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
       if(exn === Stdlib[8])  /*<<bytes.ml:377:59>>*/ return 0;
-       /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+       /*<<?>>*/ caml_reraise_exn(exn);
      }
      /*<<bytes.ml:375:4>>*/ return Stdlib[1]
             ("String.contains_from / Bytes.contains_from") /*<<bytes.ml:377:64>>*/ ;
@@ -7959,7 +7955,7 @@
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
       if(exn === Stdlib[8])  /*<<bytes.ml:388:58>>*/ return 0;
-       /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+       /*<<?>>*/ caml_reraise_exn(exn);
      }
      /*<<bytes.ml:386:4>>*/ return Stdlib[1]
             ("String.rcontains_from / Bytes.rcontains_from") /*<<bytes.ml:388:63>>*/ ;
@@ -8348,7 +8344,7 @@
      max =  /*<<bytes.ml:652:2>>*/ caml_ml_bytes_length(b) - 1 | 0,
      u$0 =  /*<<bytes.ml:653:8>>*/ Stdlib_Uchar[10](u);
      /*<<bytes.ml:654:11>>*/ if(0 > u$0)
-      /*<<bytes.ml:654:20>>*/ throw caml_exn_with_arg(Assert_failure, _c_);
+      /*<<bytes.ml:654:20>>*/ caml_raise_exn_with_arg(Assert_failure, _c_);
      /*<<bytes.ml:655:11>>*/ if(127 >= u$0){
       /*<<bytes.ml:656:6>>*/ caml_bytes_set(b, i, u$0);
       /*<<bytes.ml:656:21>>*/ return 1;
@@ -8373,7 +8369,7 @@
                3) /*<<bytes.ml:679:21>>*/ ;
     }
      /*<<bytes.ml:671:11>>*/ if(1114111 < u$0)
-      /*<<bytes.ml:679:9>>*/ throw caml_exn_with_arg(Assert_failure, _b_);
+      /*<<bytes.ml:679:9>>*/ caml_raise_exn_with_arg(Assert_failure, _b_);
     var last =  /*<<bytes.ml:672:6>>*/ i + 3 | 0;
      /*<<bytes.ml:673:6>>*/ return max < last
             ? 0
@@ -8578,7 +8574,7 @@
      /*<<bytes.ml:764:2>>*/ if(0 <= i && max >= i){
      var u$0 =  /*<<bytes.ml:765:8>>*/ Stdlib_Uchar[10](u);
       /*<<bytes.ml:766:11>>*/ if(0 > u$0)
-       /*<<bytes.ml:766:20>>*/ throw caml_exn_with_arg(Assert_failure, _e_);
+       /*<<bytes.ml:766:20>>*/ caml_raise_exn_with_arg(Assert_failure, _e_);
       /*<<bytes.ml:767:11>>*/ if(65535 >= u$0){
       var last$0 =  /*<<bytes.ml:768:6>>*/ i + 1 | 0;
        /*<<bytes.ml:769:6>>*/ return max < last$0
@@ -8586,7 +8582,7 @@
               : ( /*<<bytes.ml:769:33>>*/ unsafe_set_uint16_be(b, i, u$0), 2) /*<<bytes.ml:777:21>>*/ ;
      }
       /*<<bytes.ml:770:11>>*/ if(1114111 < u$0)
-       /*<<bytes.ml:777:9>>*/ throw caml_exn_with_arg(Assert_failure, _d_);
+       /*<<bytes.ml:777:9>>*/ caml_raise_exn_with_arg(Assert_failure, _d_);
      var last =  /*<<bytes.ml:771:6>>*/ i + 3 | 0;
       /*<<bytes.ml:772:6>>*/ if(max < last)  /*<<bytes.ml:772:25>>*/ return 0;
      var
@@ -8658,7 +8654,7 @@
      /*<<bytes.ml:818:2>>*/ if(0 <= i && max >= i){
      var u$0 =  /*<<bytes.ml:819:8>>*/ Stdlib_Uchar[10](u);
       /*<<bytes.ml:820:11>>*/ if(0 > u$0)
-       /*<<bytes.ml:820:20>>*/ throw caml_exn_with_arg(Assert_failure, _g_);
+       /*<<bytes.ml:820:20>>*/ caml_raise_exn_with_arg(Assert_failure, _g_);
       /*<<bytes.ml:821:11>>*/ if(65535 >= u$0){
       var last$0 =  /*<<bytes.ml:822:6>>*/ i + 1 | 0;
        /*<<bytes.ml:823:6>>*/ return max < last$0
@@ -8666,7 +8662,7 @@
               : ( /*<<bytes.ml:823:33>>*/ unsafe_set_uint16_le(b, i, u$0), 2) /*<<bytes.ml:831:21>>*/ ;
      }
       /*<<bytes.ml:824:11>>*/ if(1114111 < u$0)
-       /*<<bytes.ml:831:9>>*/ throw caml_exn_with_arg(Assert_failure, _f_);
+       /*<<bytes.ml:831:9>>*/ caml_raise_exn_with_arg(Assert_failure, _f_);
      var last =  /*<<bytes.ml:825:6>>*/ i + 3 | 0;
       /*<<bytes.ml:826:6>>*/ if(max < last)  /*<<bytes.ml:826:25>>*/ return 0;
      var
@@ -8810,8 +8806,10 @@
     caml_blit_string = runtime.caml_blit_string,
     caml_check_bound = runtime.caml_check_bound,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_string_length = runtime.caml_ml_string_length,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_raise_exn_notrace = runtime.caml_raise_exn_notrace,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_equal = runtime.caml_string_equal,
     caml_string_get = runtime.caml_string_get,
     caml_string_hash = runtime.caml_string_hash,
@@ -9065,9 +9063,7 @@
    function index_rec(s, lim, i$1, c){
     var i =  /*<<string.ml:143:2>>*/ i$1;
     for(;;){
-     if(lim <= i)
-       /*<<string.ml:143:19>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[8], 1);
+     if(lim <= i)  /*<<string.ml:143:19>>*/ caml_raise_exn(Stdlib[8]);
       /*<<string.ml:144:2>>*/ if(caml_string_unsafe_get(s, i) === c)
        /*<<string.ml:144:29>>*/ return i;
      var i$0 =  /*<<string.ml:144:36>>*/ i + 1 | 0;
@@ -9111,9 +9107,7 @@
    function rindex_rec(s, i$1, c){
     var i =  /*<<string.ml:173:2>>*/ i$1;
     for(;;){
-     if(0 > i)
-       /*<<string.ml:173:16>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[8], 1);
+     if(0 > i)  /*<<string.ml:173:16>>*/ caml_raise_exn(Stdlib[8]);
       /*<<string.ml:174:2>>*/ if(caml_string_unsafe_get(s, i) === c)
        /*<<string.ml:174:29>>*/ return i;
      var i$0 =  /*<<string.ml:174:36>>*/ i - 1 | 0;
@@ -9159,7 +9153,7 @@
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
       if(exn === Stdlib[8])  /*<<string.ml:207:59>>*/ return 0;
-       /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+       /*<<?>>*/ caml_reraise_exn(exn);
      }
      /*<<string.ml:205:4>>*/ return Stdlib[1]
             ("String.contains_from / Bytes.contains_from") /*<<string.ml:207:64>>*/ ;
@@ -9173,7 +9167,7 @@
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
       if(exn === Stdlib[8])  /*<<string.ml:217:58>>*/ return 0;
-       /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+       /*<<?>>*/ caml_reraise_exn(exn);
      }
      /*<<string.ml:215:4>>*/ return Stdlib[1]
             ("String.rcontains_from / Bytes.rcontains_from") /*<<string.ml:217:63>>*/ ;
@@ -9304,7 +9298,7 @@
            }
           }
            /*<<string.ml:268:12>>*/ if(i$1 <= memory)
-            /*<<string.ml:268:34>>*/ throw Stdlib[3];
+            /*<<string.ml:268:34>>*/ caml_raise_exn_notrace(Stdlib[3]);
            /*<<string.ml:269:12>>*/ j[1] = j[1] + p | 0;
            /*<<string.ml:269:26>>*/ memory = (sublen - p | 0) - 1 | 0;
           break;
@@ -9344,7 +9338,7 @@
            }
           }
            /*<<string.ml:284:12>>*/ if(0 > i$5)
-            /*<<string.ml:284:27>>*/ throw Stdlib[3];
+            /*<<string.ml:284:27>>*/ caml_raise_exn_notrace(Stdlib[3]);
            /*<<string.ml:284:51>>*/ j[1] = j[1] + q | 0;
           break;
          }
@@ -9356,7 +9350,7 @@
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
       if(exn === Stdlib[3])  /*<<string.ml:289:17>>*/ return j[1];
-       /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+       /*<<?>>*/ caml_reraise_exn(exn);
      }
     }
      /*<<string.ml:253:46>>*/ return invalid_start(start, slen) /*<<string.ml:289:19>>*/ ;
@@ -9518,7 +9512,7 @@
            }
           }
            /*<<string.ml:350:12>>*/ if(i$5 <= memory)
-            /*<<string.ml:350:34>>*/ throw Stdlib[3];
+            /*<<string.ml:350:34>>*/ caml_raise_exn_notrace(Stdlib[3]);
            /*<<string.ml:351:12>>*/ j[1] = j[1] + p | 0;
            /*<<string.ml:351:26>>*/ memory = (sublen - p | 0) - 1 | 0;
           break;
@@ -9570,7 +9564,7 @@
            }
           }
            /*<<string.ml:366:12>>*/ if(0 > i$9)
-            /*<<string.ml:366:27>>*/ throw Stdlib[3];
+            /*<<string.ml:366:27>>*/ caml_raise_exn_notrace(Stdlib[3]);
            /*<<string.ml:366:51>>*/ j[1] = j[1] + q | 0;
           break;
          }
@@ -9585,7 +9579,7 @@
         /*<<string.ml:374:6>>*/ return (slen - 1 | 0)
               - (j[1] + (sublen - 1 | 0) | 0)
               | 0;
-       /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+       /*<<?>>*/ caml_reraise_exn(exn);
      }
     }
      /*<<string.ml:327:46>>*/ return invalid_start(start, slen) /*<<string.ml:374:36>>*/ ;
@@ -10646,7 +10640,6 @@
     runtime = globalThis.jsoo_runtime,
     caml_array_make = runtime.caml_array_make,
     caml_check_bound = runtime.caml_check_bound,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_float_compare = runtime.caml_float_compare,
     caml_floatarray_concat = runtime.caml_floatarray_concat,
     caml_floatarray_create = runtime.caml_floatarray_create,
@@ -10654,8 +10647,9 @@
     caml_floatarray_sub = runtime.caml_floatarray_sub,
     caml_get_global = runtime.caml_get_global,
     caml_hash = runtime.caml_hash,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_nextafter_float = runtime.caml_nextafter_float,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_signbit_float = runtime.caml_signbit_float,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
@@ -11219,7 +11213,7 @@
         /*<<float.ml:461:13>>*/ return i31 + 1 | 0;
      }
       /*<<float.ml:462:13>>*/ if(i31 < l)  /*<<float.ml:462:29>>*/ return i31;
-      /*<<float.ml:462:38>>*/ throw caml_exn_with_arg(Bottom, i);
+      /*<<float.ml:462:38>>*/ caml_raise_exn_with_arg(Bottom, i);
      /*<<float.ml:462:54>>*/ }
     var
      l =  /*<<float.ml:490:4>>*/ a.length - 1,
@@ -11247,7 +11241,7 @@
       }
       catch(exn$0){
        var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-       if(exn[1] !== Bottom) throw caml_maybe_attach_backtrace(exn, 0);
+       if(exn[1] !== Bottom) caml_reraise_exn(exn);
        var i$0 = exn[2];
         /*<<float.ml:473:63>>*/ caml_check_bound(a, i$0)[i$0 + 1] = e$1;
       }
@@ -11274,12 +11268,12 @@
       }
       catch(exn){
        var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-       if(exn$0[1] !== Bottom) throw caml_maybe_attach_backtrace(exn$0, 0);
+       if(exn$0[1] !== Bottom) caml_reraise_exn(exn$0);
        var i$2 = exn$0[2], i$3 =  /*<<float.ml:495:6>>*/ i$2;
        for(;;){
         var father =  /*<<float.ml:481:6>>*/ (i$3 - 1 | 0) / 3 | 0;
          /*<<float.ml:482:6>>*/ if(i$3 === father)
-         throw caml_exn_with_arg(Assert_failure, _a_);
+         caml_raise_exn_with_arg(Assert_failure, _a_);
          /*<<float.ml:483:13>>*/ if
          (0
           <=
@@ -11659,12 +11653,12 @@
    var
     runtime = globalThis.jsoo_runtime,
     caml_div = runtime.caml_div,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
     caml_hash = runtime.caml_hash,
     caml_int_compare = runtime.caml_int_compare,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_mul = runtime.caml_mul,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception,
     Stdlib = caml_get_global("Stdlib"),
     Stdlib_Sys = caml_get_global("Stdlib__Sys"),
@@ -11685,8 +11679,8 @@
         /*<<int32.ml:61:14>>*/ };
    else{
      /*<<?>>*/ if(64 !== match)
-      /*<<int32.ml:67:6>>*/ throw caml_exn_with_arg
-            (Assert_failure, [0, "int32.ml", 67, 6]);
+      /*<<int32.ml:67:6>>*/ caml_raise_exn_with_arg
+      (Assert_failure, [0, "int32.ml", 67, 6]);
      /*<<int32.ml:65:6>>*/ unsigned_to_int =
      function(n){
        /*<<int32.ml:65:15>>*/ return [0, n & -1];
@@ -11702,7 +11696,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn[1] === Stdlib[7])  /*<<int32.ml:76:20>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<int32.ml:76:24>>*/ }
    function equal(x, y){ /*<<int32.ml:81:31>>*/ return x === y ? 1 : 0;}
@@ -11899,7 +11893,7 @@
     caml_int64_sub = runtime.caml_int64_sub,
     caml_int64_to_int32 = runtime.caml_int64_to_int32,
     caml_int64_xor = runtime.caml_int64_xor,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception,
     _a_ = caml_int64_create_lo_mi_hi(3355443, 3355443, 13107),
     zero = caml_int64_create_lo_mi_hi(0, 0, 0),
@@ -11941,7 +11935,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn[1] === Stdlib[7])  /*<<int64.ml:64:20>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<int64.ml:64:24>>*/ }
    function compare(x, y){
@@ -12193,8 +12187,8 @@
     caml_hash = runtime.caml_hash,
     caml_int64_of_int32 = runtime.caml_int64_of_int32,
     caml_int_compare = runtime.caml_int_compare,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_mul = runtime.caml_mul,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception,
     Stdlib_Int32 = caml_get_global("Stdlib__Int32"),
     Stdlib_Int64 = caml_get_global("Stdlib__Int64"),
@@ -12225,7 +12219,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn[1] === Stdlib[7])  /*<<nativeint.ml:63:20>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<nativeint.ml:63:24>>*/ }
    function equal(x, y){
@@ -12659,7 +12653,8 @@
     caml_check_bound = runtime.caml_check_bound,
     caml_fresh_oo_id = runtime.caml_fresh_oo_id,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -12748,8 +12743,7 @@
          arg = arg$0;
          break;
         case 1:
-          /*<<parsing.ml:139:8>>*/ throw caml_maybe_attach_backtrace
-                (Parse_error, 1);
+          /*<<parsing.ml:139:8>>*/ caml_raise_exn(Parse_error);
         case 2:
           /*<<parsing.ml:148:8>>*/ grow_stacks(0);
           /*<<parsing.ml:148:21>>*/ cmd = 2;
@@ -12770,7 +12764,7 @@
          }
          catch(exn$0){
           var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-          if(exn !== Parse_error) throw caml_maybe_attach_backtrace(exn, 0);
+          if(exn !== Parse_error) caml_reraise_exn(exn);
            /*<<parsing.ml:145:12>>*/ cmd = 5;
           arg = 0;
          }
@@ -12811,7 +12805,7 @@
                ? 1
                : 0 /*<<parsing.ml:182:50>>*/ ;
        /*<<parsing.ml:183:64>>*/ };
-      /*<<parsing.ml:184:8>>*/ throw caml_maybe_attach_backtrace(exn$0, 0);
+      /*<<parsing.ml:184:8>>*/ caml_reraise_exn(exn$0);
     }
     /*<<parsing.ml:184:17>>*/ }
    function peek_val(env, n){
@@ -12914,9 +12908,9 @@
    "use strict";
    var
     runtime = globalThis.jsoo_runtime,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace;
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
             ? f(a0)
@@ -13074,9 +13068,7 @@
         }
         function min_elt(_i_){
           /*<<set.ml:179:22>>*/ for(;;){
-          if(! _i_)
-            /*<<set.ml:180:17>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+          if(! _i_)  /*<<set.ml:180:17>>*/ caml_raise_exn(Stdlib[8]);
           var l =  /*<<set.ml:179:22>>*/ _i_[1];
           if(! l){var v = _i_[2];  /*<<set.ml:181:28>>*/ return v;}
            /*<<set.ml:179:22>>*/ _i_ = l;
@@ -13092,9 +13084,7 @@
          /*<<set.ml:187:32>>*/ }
         function max_elt(_i_){
           /*<<set.ml:189:22>>*/ for(;;){
-          if(! _i_)
-            /*<<set.ml:190:17>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+          if(! _i_)  /*<<set.ml:190:17>>*/ caml_raise_exn(Stdlib[8]);
            /*<<set.ml:189:22>>*/ if(! _i_[3]){
            var v = _i_[2];
             /*<<set.ml:191:28>>*/ return v;
@@ -13529,9 +13519,7 @@
         }
         function find(x, _i_){
           /*<<set.ml:454:17>>*/ for(;;){
-          if(! _i_)
-            /*<<set.ml:455:17>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+          if(! _i_)  /*<<set.ml:455:17>>*/ caml_raise_exn(Stdlib[8]);
           var
            r =  /*<<set.ml:454:17>>*/ _i_[3],
            v = _i_[2],
@@ -13543,9 +13531,7 @@
          /*<<set.ml:459:46>>*/ }
         function find_first(f, _i_){
           /*<<set.ml:470:23>>*/ for(;;){
-          if(! _i_)
-            /*<<set.ml:472:10>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+          if(! _i_)  /*<<set.ml:472:10>>*/ caml_raise_exn(Stdlib[8]);
           var
            r$0 =  /*<<set.ml:470:23>>*/ _i_[3],
            v0$1 = _i_[2],
@@ -13594,9 +13580,7 @@
          /*<<set.ml:495:30>>*/ }
         function find_last(f, _i_){
           /*<<set.ml:506:22>>*/ for(;;){
-          if(! _i_)
-            /*<<set.ml:508:10>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+          if(! _i_)  /*<<set.ml:508:10>>*/ caml_raise_exn(Stdlib[8]);
           var
            r$0 =  /*<<set.ml:506:22>>*/ _i_[3],
            v0$1 = _i_[2],
@@ -13782,8 +13766,8 @@
                l$0 =  /*<<set.ml:592:32>>*/ _i_[2],
                left = _i_[1];
                /*<<set.ml:593:10>>*/ if(! l$0)
-                /*<<set.ml:594:18>>*/ throw caml_exn_with_arg
-                      (Assert_failure, _c_);
+                /*<<set.ml:594:18>>*/ caml_raise_exn_with_arg
+                (Assert_failure, _c_);
               var
                l$1 =  /*<<set.ml:593:10>>*/ l$0[2],
                mid = l$0[1],
@@ -13951,9 +13935,9 @@
    "use strict";
    var
     runtime = globalThis.jsoo_runtime,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace;
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
             ? f(a0)
@@ -14097,9 +14081,7 @@
         }
         function find(x, _j_){
           /*<<map.ml:149:17>>*/ for(;;){
-          if(! _j_)
-            /*<<map.ml:151:10>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+          if(! _j_)  /*<<map.ml:151:10>>*/ caml_raise_exn(Stdlib[8]);
           var
            r =  /*<<map.ml:149:17>>*/ _j_[4],
            d = _j_[3],
@@ -14112,9 +14094,7 @@
          /*<<map.ml:155:46>>*/ }
         function find_first(f, _j_){
           /*<<map.ml:166:23>>*/ for(;;){
-          if(! _j_)
-            /*<<map.ml:168:10>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+          if(! _j_)  /*<<map.ml:168:10>>*/ caml_raise_exn(Stdlib[8]);
           var
            r$0 =  /*<<map.ml:166:23>>*/ _j_[4],
            d0$1 = _j_[3],
@@ -14176,9 +14156,7 @@
          /*<<map.ml:191:30>>*/ }
         function find_last(f, _j_){
           /*<<map.ml:202:22>>*/ for(;;){
-          if(! _j_)
-            /*<<map.ml:204:10>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+          if(! _j_)  /*<<map.ml:204:10>>*/ caml_raise_exn(Stdlib[8]);
           var
            r$0 =  /*<<map.ml:202:22>>*/ _j_[4],
            d0$1 = _j_[3],
@@ -14266,9 +14244,7 @@
          /*<<map.ml:242:49>>*/ }
         function min_binding(_j_){
           /*<<map.ml:244:26>>*/ for(;;){
-          if(! _j_)
-            /*<<map.ml:245:17>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+          if(! _j_)  /*<<map.ml:245:17>>*/ caml_raise_exn(Stdlib[8]);
           var l =  /*<<map.ml:244:26>>*/ _j_[1];
           if(! l){
            var d = _j_[3], v = _j_[2];
@@ -14290,9 +14266,7 @@
          /*<<map.ml:252:36>>*/ }
         function max_binding(_j_){
           /*<<map.ml:254:26>>*/ for(;;){
-          if(! _j_)
-            /*<<map.ml:255:17>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+          if(! _j_)  /*<<map.ml:255:17>>*/ caml_raise_exn(Stdlib[8]);
            /*<<map.ml:254:26>>*/ if(! _j_[4]){
            var d = _j_[3], v = _j_[2];
             /*<<map.ml:256:32>>*/ return [0, v, d];
@@ -14588,7 +14562,7 @@
          }
          else if(! s2)  /*<<map.ml:410:26>>*/ return 0;
           /*<<map.ml:409:6>>*/ if(! s2)
-           /*<<map.ml:418:10>>*/ throw caml_exn_with_arg(Assert_failure, _b_);
+           /*<<map.ml:418:10>>*/ caml_raise_exn_with_arg(Assert_failure, _b_);
          var
           r2$0 =  /*<<map.ml:409:6>>*/ s2[4],
           d2$0 = s2[3],
@@ -14977,7 +14951,7 @@
    var
     runtime = globalThis.jsoo_runtime,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
+    caml_raise_exn = runtime.caml_raise_exn,
     Stdlib_Seq = caml_get_global("Stdlib__Seq"),
     Stdlib_List = caml_get_global("Stdlib__List"),
     Empty = [248, "Stdlib.Stack.Empty", runtime.caml_fresh_oo_id(0)];
@@ -14999,8 +14973,7 @@
     /*<<stack.ml:26:50>>*/ }
    function pop(s){
     var match =  /*<<stack.ml:29:2>>*/ s[1];
-    if(! match)
-      /*<<stack.ml:31:14>>*/ throw caml_maybe_attach_backtrace(Empty, 1);
+    if(! match)  /*<<stack.ml:31:14>>*/ caml_raise_exn(Empty);
     var tl =  /*<<stack.ml:29:2>>*/ match[2], hd = match[1];
      /*<<stack.ml:30:14>>*/ s[1] = tl;
      /*<<stack.ml:30:25>>*/ s[2] = s[2] - 1 | 0;
@@ -15016,8 +14989,7 @@
     /*<<stack.ml:36:18>>*/ }
    function drop(s){
     var match =  /*<<stack.ml:39:2>>*/ s[1];
-    if(! match)
-      /*<<stack.ml:41:10>>*/ throw caml_maybe_attach_backtrace(Empty, 1);
+    if(! match)  /*<<stack.ml:41:10>>*/ caml_raise_exn(Empty);
     var tl =  /*<<stack.ml:39:2>>*/ match[2];
      /*<<stack.ml:40:15>>*/ s[1] = tl;
      /*<<stack.ml:40:26>>*/ s[2] = s[2] - 1 | 0;
@@ -15025,8 +14997,7 @@
     /*<<stack.ml:41:21>>*/ }
    function top(s){
     var match =  /*<<stack.ml:44:2>>*/ s[1];
-    if(! match)
-      /*<<stack.ml:46:13>>*/ throw caml_maybe_attach_backtrace(Empty, 1);
+    if(! match)  /*<<stack.ml:46:13>>*/ caml_raise_exn(Empty);
     var hd =  /*<<stack.ml:44:2>>*/ match[1];
      /*<<stack.ml:45:13>>*/ return hd;
     /*<<stack.ml:46:24>>*/ }
@@ -15095,7 +15066,7 @@
    "use strict";
    var
     runtime = globalThis.jsoo_runtime,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace;
+    caml_raise_exn = runtime.caml_raise_exn;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
             ? f(a0)
@@ -15128,8 +15099,7 @@
    }
    function peek(q){
     var match =  /*<<queue.ml:59:2>>*/ q[2];
-    if(! match)
-      /*<<queue.ml:60:11>>*/ throw caml_maybe_attach_backtrace(Empty, 1);
+    if(! match)  /*<<queue.ml:60:11>>*/ caml_raise_exn(Empty);
     var content =  /*<<queue.ml:59:2>>*/ match[1];
      /*<<queue.ml:61:24>>*/ return content;
     /*<<queue.ml:61:31>>*/ }
@@ -15141,8 +15111,7 @@
     /*<<queue.ml:66:36>>*/ }
    function take(q){
     var match =  /*<<queue.ml:72:2>>*/ q[2];
-    if(! match)
-      /*<<queue.ml:73:11>>*/ throw caml_maybe_attach_backtrace(Empty, 1);
+    if(! match)  /*<<queue.ml:73:11>>*/ caml_raise_exn(Empty);
     var content =  /*<<queue.ml:72:2>>*/ match[1];
     if(match[2]){
      var next = match[2];
@@ -15168,8 +15137,7 @@
     /*<<queue.ml:91:16>>*/ }
    function drop(q){
     var match =  /*<<queue.ml:97:2>>*/ q[2];
-    if(! match)
-      /*<<queue.ml:98:11>>*/ throw caml_maybe_attach_backtrace(Empty, 1);
+    if(! match)  /*<<queue.ml:98:11>>*/ caml_raise_exn(Empty);
      /*<<queue.ml:97:2>>*/ if(! match[2])
       /*<<queue.ml:100:4>>*/ return clear(q) /*<<queue.ml:103:19>>*/ ;
     var next =  /*<<queue.ml:97:2>>*/ match[2];
@@ -15313,13 +15281,14 @@
     caml_bytes_set = runtime.caml_bytes_set,
     caml_bytes_unsafe_set = runtime.caml_bytes_unsafe_set,
     caml_create_bytes = runtime.caml_create_bytes,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
     caml_int32_bswap = runtime.caml_int32_bswap,
     caml_int64_bswap = runtime.caml_int64_bswap,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_bytes_length = runtime.caml_ml_bytes_length,
     caml_ml_string_length = runtime.caml_ml_string_length,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_get = runtime.caml_string_get,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
@@ -15560,8 +15529,7 @@
      }
       /*<<buffer.ml:204:2>>*/ b[2] = b[2] + already_read | 0;
       /*<<buffer.ml:213:2>>*/ if(already_read < to_read$1)
-       /*<<buffer.ml:213:18>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[12], 1);
+       /*<<buffer.ml:213:18>>*/ caml_raise_exn(Stdlib[12]);
       /*<<buffer.ml:214:2>>*/ return 0;
     }
     /*<<buffer.ml:214:4>>*/ }
@@ -15591,8 +15559,7 @@
        var start =  /*<<buffer.ml:271:9>>*/ i$4 + 1 | 0;
         /*<<buffer.ml:272:9>>*/ try{
          /*<<buffer.ml:247:2>>*/ if(lim$1 <= start)
-          /*<<buffer.ml:247:23>>*/ throw caml_maybe_attach_backtrace
-                (Stdlib[8], 1);
+          /*<<buffer.ml:247:23>>*/ caml_raise_exn(Stdlib[8]);
         var opening =  /*<<buffer.ml:248:8>>*/ caml_string_get(s, start);
         a:
         {
@@ -15623,8 +15590,7 @@
              /*<<buffer.ml:239:4>>*/ stop$0 = lim$0;
            }
             /*<<buffer.ml:257:5>>*/ if(stop$0 === start)
-             /*<<buffer.ml:257:26>>*/ throw caml_maybe_attach_backtrace
-                   (Stdlib[8], 1);
+             /*<<buffer.ml:257:26>>*/ caml_raise_exn(Stdlib[8]);
            var
             val =
                /*<<buffer.ml:258:38>>*/ [0,
@@ -15639,8 +15605,8 @@
           var closing =  /*<<buffer.ml:220:11>>*/ 41;
          else{
            /*<<buffer.ml:219:14>>*/ if(123 !== opening)
-            /*<<buffer.ml:222:9>>*/ throw caml_exn_with_arg
-                  (Assert_failure, _a_);
+            /*<<buffer.ml:222:9>>*/ caml_raise_exn_with_arg
+            (Assert_failure, _a_);
            /*<<buffer.ml:221:11>>*/ closing = 125;
          }
          var
@@ -15649,8 +15615,7 @@
           stop = new_start;
          for(;;){
            /*<<buffer.ml:230:4>>*/ if(lim <= stop)
-            /*<<buffer.ml:230:21>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+            /*<<buffer.ml:230:21>>*/ caml_raise_exn(Stdlib[8]);
            /*<<buffer.ml:231:7>>*/ if(caml_string_get(s, stop) === opening){
            var i =  /*<<buffer.ml:231:28>>*/ stop + 1 | 0, k$0 = k + 1 | 0;
            k = k$0;
@@ -15676,7 +15641,7 @@
        }
        catch(exn$0){
         var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-        if(exn !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn, 0);
+        if(exn !== Stdlib[8]) caml_reraise_exn(exn);
          /*<<buffer.ml:277:11>>*/ add_char(b, 36);
          /*<<buffer.ml:277:25>>*/ previous = 32;
         i$4 = start;
@@ -15910,9 +15875,9 @@
    "use strict";
    var
     runtime = globalThis.jsoo_runtime,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_mutex_lock = runtime.caml_ml_mutex_lock,
     caml_ml_mutex_unlock = runtime.caml_ml_mutex_unlock,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -15927,7 +15892,7 @@
     catch(e$0){
      var e =  /*<<?>>*/ caml_wrap_exception(e$0);
       /*<<mutex.ml:33:4>>*/ caml_ml_mutex_unlock(m);
-      /*<<mutex.ml:33:12>>*/ throw caml_maybe_attach_backtrace(e, 0);
+      /*<<mutex.ml:33:12>>*/ caml_reraise_exn(e);
     }
      /*<<mutex.ml:30:4>>*/ caml_ml_mutex_unlock(m);
      /*<<mutex.ml:30:12>>*/ return x;
@@ -15971,8 +15936,8 @@
    "use strict";
    var
     runtime = globalThis.jsoo_runtime,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
     Stdlib_Mutex = caml_get_global("Stdlib__Mutex"),
     Stdlib_Condition = caml_get_global("Stdlib__Condition"),
     Stdlib = caml_get_global("Stdlib");
@@ -15991,8 +15956,8 @@
       /*<<semaphore.ml:36:30>>*/ return Stdlib_Mutex[4](s[1]) /*<<semaphore.ml:41:5>>*/ ;
     }
      /*<<semaphore.ml:39:4>>*/ Stdlib_Mutex[4](s[1]);
-     /*<<semaphore.ml:39:22>>*/ throw caml_exn_with_arg
-           (Stdlib[11], "Semaphore.Counting.release: overflow");
+     /*<<semaphore.ml:39:22>>*/ caml_raise_exn_with_arg
+     (Stdlib[11], "Semaphore.Counting.release: overflow");
     /*<<semaphore.ml:41:5>>*/ }
    function acquire(s){
      /*<<semaphore.ml:44:2>>*/ Stdlib_Mutex[2](s[1]);
@@ -16063,13 +16028,14 @@
     caml_blit_string = runtime.caml_blit_string,
     caml_bytes_set = runtime.caml_bytes_set,
     caml_create_bytes = runtime.caml_create_bytes,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_format_float = runtime.caml_format_float,
     caml_format_int = runtime.caml_format_int,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_string_length = runtime.caml_ml_string_length,
     caml_notequal = runtime.caml_notequal,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_get = runtime.caml_string_get,
     caml_string_unsafe_get = runtime.caml_string_unsafe_get,
     caml_trampoline = runtime.caml_trampoline,
@@ -17543,8 +17509,8 @@
                   case 14:
                    break e;
                 }
-                /*<<camlinternalFormat.ml:836:26>>*/ throw caml_exn_with_arg
-                      (Assert_failure, _o_);
+                /*<<camlinternalFormat.ml:836:26>>*/ caml_raise_exn_with_arg
+                (Assert_failure, _o_);
               case 9:
                var
                 rest1$8 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[3],
@@ -17583,8 +17549,8 @@
                   case 8:
                    break f;
                 }
-                /*<<camlinternalFormat.ml:846:28>>*/ throw caml_exn_with_arg
-                      (Assert_failure, _p_);
+                /*<<camlinternalFormat.ml:846:28>>*/ caml_raise_exn_with_arg
+                (Assert_failure, _p_);
               case 10:
                var rest1$9 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[1];
                if(typeof ty2 !== "number" && 10 === ty2[0]){
@@ -17592,8 +17558,8 @@
                  /*<<camlinternalFormat.ml:813:47>>*/ return [10,
                         trans(rest1$9, rest2$9)] /*<<camlinternalFormat.ml:813:66>>*/ ;
                }
-                /*<<camlinternalFormat.ml:814:21>>*/ throw caml_exn_with_arg
-                      (Assert_failure, _q_);
+                /*<<camlinternalFormat.ml:814:21>>*/ caml_raise_exn_with_arg
+                (Assert_failure, _q_);
               case 11:
                var rest1$10 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[1];
                if(typeof ty2 !== "number")
@@ -17605,8 +17571,8 @@
                   case 10:
                    break a;
                 }
-                /*<<camlinternalFormat.ml:818:21>>*/ throw caml_exn_with_arg
-                      (Assert_failure, _r_);
+                /*<<camlinternalFormat.ml:818:21>>*/ caml_raise_exn_with_arg
+                (Assert_failure, _r_);
               case 12:
                var rest1$11 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[1];
                if(typeof ty2 !== "number")
@@ -17620,8 +17586,8 @@
                   case 11:
                    break b;
                 }
-                /*<<camlinternalFormat.ml:822:19>>*/ throw caml_exn_with_arg
-                      (Assert_failure, _s_);
+                /*<<camlinternalFormat.ml:822:19>>*/ caml_raise_exn_with_arg
+                (Assert_failure, _s_);
               case 13:
                var rest1$12 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[1];
                if(typeof ty2 !== "number")
@@ -17637,8 +17603,8 @@
                   case 12:
                    break c;
                 }
-                /*<<camlinternalFormat.ml:826:22>>*/ throw caml_exn_with_arg
-                      (Assert_failure, _t_);
+                /*<<camlinternalFormat.ml:826:22>>*/ caml_raise_exn_with_arg
+                (Assert_failure, _t_);
               default:
                var rest1$13 =  /*<<camlinternalFormat.ml:803:17>>*/ ty1[1];
                if(typeof ty2 !== "number")
@@ -17656,11 +17622,11 @@
                   case 13:
                    break d;
                 }
-                /*<<camlinternalFormat.ml:831:30>>*/ throw caml_exn_with_arg
-                      (Assert_failure, _u_);
+                /*<<camlinternalFormat.ml:831:30>>*/ caml_raise_exn_with_arg
+                (Assert_failure, _u_);
             }
-             /*<<camlinternalFormat.ml:851:23>>*/ throw caml_exn_with_arg
-                   (Assert_failure, _n_);
+             /*<<camlinternalFormat.ml:851:23>>*/ caml_raise_exn_with_arg
+             (Assert_failure, _n_);
            }
             /*<<camlinternalFormat.ml:803:17>>*/ if(typeof ty2 === "number")
              /*<<camlinternalFormat.ml:849:34>>*/ return 0;
@@ -17679,30 +17645,30 @@
               break f;
              case 9: break;
              default:
-               /*<<camlinternalFormat.ml:850:23>>*/ throw caml_exn_with_arg
-                     (Assert_failure, _f_);
+               /*<<camlinternalFormat.ml:850:23>>*/ caml_raise_exn_with_arg
+               (Assert_failure, _f_);
            }
           }
-           /*<<camlinternalFormat.ml:847:28>>*/ throw caml_exn_with_arg
-                 (Assert_failure, _h_);
+           /*<<camlinternalFormat.ml:847:28>>*/ caml_raise_exn_with_arg
+           (Assert_failure, _h_);
          }
-          /*<<camlinternalFormat.ml:837:26>>*/ throw caml_exn_with_arg
-                (Assert_failure, _g_);
+          /*<<camlinternalFormat.ml:837:26>>*/ caml_raise_exn_with_arg
+          (Assert_failure, _g_);
         }
-         /*<<camlinternalFormat.ml:832:30>>*/ throw caml_exn_with_arg
-               (Assert_failure, _m_);
+         /*<<camlinternalFormat.ml:832:30>>*/ caml_raise_exn_with_arg
+         (Assert_failure, _m_);
        }
-        /*<<camlinternalFormat.ml:827:22>>*/ throw caml_exn_with_arg
-              (Assert_failure, _l_);
+        /*<<camlinternalFormat.ml:827:22>>*/ caml_raise_exn_with_arg
+        (Assert_failure, _l_);
       }
-       /*<<camlinternalFormat.ml:823:19>>*/ throw caml_exn_with_arg
-             (Assert_failure, _k_);
+       /*<<camlinternalFormat.ml:823:19>>*/ caml_raise_exn_with_arg
+       (Assert_failure, _k_);
      }
-      /*<<camlinternalFormat.ml:819:21>>*/ throw caml_exn_with_arg
-            (Assert_failure, _j_);
+      /*<<camlinternalFormat.ml:819:21>>*/ caml_raise_exn_with_arg
+      (Assert_failure, _j_);
     }
-     /*<<camlinternalFormat.ml:815:21>>*/ throw caml_exn_with_arg
-           (Assert_failure, _i_);
+     /*<<camlinternalFormat.ml:815:21>>*/ caml_raise_exn_with_arg
+     (Assert_failure, _i_);
     /*<<camlinternalFormat.ml:851:35>>*/ }
    function fmtty_of_fmt(fmtty$4){
     var fmtty =  /*<<camlinternalFormat.ml:863:13>>*/ fmtty$4;
@@ -17910,8 +17876,7 @@
      var rest = fmtty[1], padty$0 = pad[1];
       /*<<camlinternalFormat.ml:980:38>>*/ return [0, [1, padty$0], rest];
     }
-     /*<<camlinternalFormat.ml:981:9>>*/ throw caml_maybe_attach_backtrace
-           (Type_mismatch, 1);
+     /*<<camlinternalFormat.ml:981:9>>*/ caml_raise_exn(Type_mismatch);
     /*<<camlinternalFormat.ml:981:28>>*/ }
    function type_padprec(pad, prec, fmtty){
     var
@@ -17929,15 +17894,13 @@
      var rest = match$0[1], pad$0 = match[1];
       /*<<camlinternalFormat.ml:995:4>>*/ return [0, pad$0, 1, rest];
     }
-     /*<<camlinternalFormat.ml:996:35>>*/ throw caml_maybe_attach_backtrace
-           (Type_mismatch, 1);
+     /*<<camlinternalFormat.ml:996:35>>*/ caml_raise_exn(Type_mismatch);
     /*<<camlinternalFormat.ml:996:54>>*/ }
    function type_format(fmt, fmtty){
     var
      _$_ =  /*<<camlinternalFormat.ml:1008:25>>*/ type_format_gen(fmt, fmtty);
      /*<<camlinternalFormat.ml:1008:50>>*/ if(typeof _$_[2] !== "number")
-      /*<<camlinternalFormat.ml:1010:9>>*/ throw caml_maybe_attach_backtrace
-            (Type_mismatch, 1);
+      /*<<camlinternalFormat.ml:1010:9>>*/ caml_raise_exn(Type_mismatch);
     var fmt$0 =  /*<<camlinternalFormat.ml:1008:50>>*/ _$_[1];
      /*<<camlinternalFormat.ml:1009:42>>*/ return fmt$0;
     /*<<camlinternalFormat.ml:1010:28>>*/ }
@@ -17991,8 +17954,7 @@
                 [2, pad$0, fmt$2],
                 fmtty$1];
        }
-        /*<<camlinternalFormat.ml:1030:34>>*/ throw caml_maybe_attach_backtrace
-              (Type_mismatch, 1);
+        /*<<camlinternalFormat.ml:1030:34>>*/ caml_raise_exn(Type_mismatch);
       case 3:
        var
         fmt_rest$2 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[2],
@@ -18013,8 +17975,7 @@
                 [3, pad$2, fmt$3],
                 fmtty$2];
        }
-        /*<<camlinternalFormat.ml:1037:34>>*/ throw caml_maybe_attach_backtrace
-              (Type_mismatch, 1);
+        /*<<camlinternalFormat.ml:1037:34>>*/ caml_raise_exn(Type_mismatch);
       case 4:
        var
         fmt_rest$3 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[4],
@@ -18039,8 +18000,7 @@
                 [4, iconv, pad$4, prec$0, fmt$4],
                 fmtty$3];
        }
-        /*<<camlinternalFormat.ml:1044:37>>*/ throw caml_maybe_attach_backtrace
-              (Type_mismatch, 1);
+        /*<<camlinternalFormat.ml:1044:37>>*/ caml_raise_exn(Type_mismatch);
       case 5:
        var
         fmt_rest$4 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[4],
@@ -18065,8 +18025,7 @@
                 [5, iconv$0, pad$6, prec$2, fmt$5],
                 fmtty$4];
        }
-        /*<<camlinternalFormat.ml:1051:37>>*/ throw caml_maybe_attach_backtrace
-              (Type_mismatch, 1);
+        /*<<camlinternalFormat.ml:1051:37>>*/ caml_raise_exn(Type_mismatch);
       case 6:
        var
         fmt_rest$5 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[4],
@@ -18091,8 +18050,7 @@
                 [6, iconv$1, pad$8, prec$4, fmt$6],
                 fmtty$5];
        }
-        /*<<camlinternalFormat.ml:1058:37>>*/ throw caml_maybe_attach_backtrace
-              (Type_mismatch, 1);
+        /*<<camlinternalFormat.ml:1058:37>>*/ caml_raise_exn(Type_mismatch);
       case 7:
        var
         fmt_rest$6 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[4],
@@ -18117,8 +18075,7 @@
                 [7, iconv$2, pad$10, prec$6, fmt$7],
                 fmtty$6];
        }
-        /*<<camlinternalFormat.ml:1065:37>>*/ throw caml_maybe_attach_backtrace
-              (Type_mismatch, 1);
+        /*<<camlinternalFormat.ml:1065:37>>*/ caml_raise_exn(Type_mismatch);
       case 8:
        var
         fmt_rest$7 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[4],
@@ -18143,8 +18100,7 @@
                 [8, fconv, pad$12, prec$8, fmt$8],
                 fmtty$7];
        }
-        /*<<camlinternalFormat.ml:1072:37>>*/ throw caml_maybe_attach_backtrace
-              (Type_mismatch, 1);
+        /*<<camlinternalFormat.ml:1072:37>>*/ caml_raise_exn(Type_mismatch);
       case 9:
        var
         fmt_rest$8 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[2],
@@ -18165,8 +18121,7 @@
                 [9, pad$14, fmt$9],
                 fmtty$8];
        }
-        /*<<camlinternalFormat.ml:1079:34>>*/ throw caml_maybe_attach_backtrace
-              (Type_mismatch, 1);
+        /*<<camlinternalFormat.ml:1079:34>>*/ caml_raise_exn(Type_mismatch);
       case 10:
        var
         fmt_rest$9 =  /*<<camlinternalFormat.ml:1018:19>>*/ fmt[1],
@@ -18211,8 +18166,7 @@
          pad_opt = fmt[1];
          /*<<camlinternalFormat.ml:1094:7>>*/ if
          (caml_notequal([0, sub_fmtty$0], [0, sub_fmtty]))
-          /*<<camlinternalFormat.ml:1094:56>>*/ throw caml_maybe_attach_backtrace
-                (Type_mismatch, 1);
+          /*<<camlinternalFormat.ml:1094:56>>*/ caml_raise_exn(Type_mismatch);
          /*<<camlinternalFormat.ml:1095:39>>*/ ___ =
          type_format_gen(fmt_rest$12, fmtty_rest$9);
         var
@@ -18242,8 +18196,7 @@
                [2]
               (sub_fmtty$1)],
             ___))
-          /*<<camlinternalFormat.ml:1100:6>>*/ throw caml_maybe_attach_backtrace
-                (Type_mismatch, 1);
+          /*<<camlinternalFormat.ml:1100:6>>*/ caml_raise_exn(Type_mismatch);
          /*<<camlinternalFormat.ml:1102:31>>*/ ___ =
           /*<<camlinternalFormat.ml:1102:6>>*/ type_format_gen
           (fmt_rest$13,
@@ -18433,11 +18386,9 @@
                 [23, 2, fmt$21],
                 fmtty$20];
        }
-        /*<<camlinternalFormat.ml:1185:11>>*/ throw caml_maybe_attach_backtrace
-              (Type_mismatch, 1);
+        /*<<camlinternalFormat.ml:1185:11>>*/ caml_raise_exn(Type_mismatch);
     }
-     /*<<camlinternalFormat.ml:1135:9>>*/ throw caml_maybe_attach_backtrace
-           (Type_mismatch, 1);
+     /*<<camlinternalFormat.ml:1135:9>>*/ caml_raise_exn(Type_mismatch);
     /*<<camlinternalFormat.ml:1135:28>>*/ }
    function type_ignored_param_one(ign, fmt, fmtty){
     var
@@ -18592,8 +18543,7 @@
          sub2_fmtty$0 = sub_fmtty[1];
          /*<<camlinternalFormat.ml:1254:7>>*/ if
          (caml_notequal([0, sub2_fmtty$0], [0, sub2_fmtty]))
-          /*<<camlinternalFormat.ml:1254:58>>*/ throw caml_maybe_attach_backtrace
-                (Type_mismatch, 1);
+          /*<<camlinternalFormat.ml:1254:58>>*/ caml_raise_exn(Type_mismatch);
          /*<<camlinternalFormat.ml:1256:6>>*/ ___ =
          type_ignored_format_substituti(sub_fmtty_rest$15, fmt, fmtty_rest$7);
         var
@@ -18624,8 +18574,7 @@
                [2]
               (sub1_fmtty$0)],
             ___))
-          /*<<camlinternalFormat.ml:1262:9>>*/ throw caml_maybe_attach_backtrace
-                (Type_mismatch, 1);
+          /*<<camlinternalFormat.ml:1262:9>>*/ caml_raise_exn(Type_mismatch);
          /*<<camlinternalFormat.ml:1263:53>>*/ ___ =
          [0, CamlinternalFormatBasics[2](sub2_fmtty$1)];
          /*<<camlinternalFormat.ml:1263:17>>*/ if
@@ -18635,8 +18584,7 @@
                [2]
               (sub2_fmtty$2)],
             ___))
-          /*<<camlinternalFormat.ml:1264:9>>*/ throw caml_maybe_attach_backtrace
-                (Type_mismatch, 1);
+          /*<<camlinternalFormat.ml:1264:9>>*/ caml_raise_exn(Type_mismatch);
         var
          sub_fmtty$0 =
             /*<<camlinternalFormat.ml:1265:27>>*/  /*<<camlinternalFormat.ml:1265:21>>*/ trans
@@ -18727,8 +18675,7 @@
        }
        break;
     }
-     /*<<camlinternalFormat.ml:1277:9>>*/ throw caml_maybe_attach_backtrace
-           (Type_mismatch, 1);
+     /*<<camlinternalFormat.ml:1277:9>>*/ caml_raise_exn(Type_mismatch);
     /*<<camlinternalFormat.ml:1277:28>>*/ }
    function recast(fmt, fmtty){
     var ___ =  /*<<camlinternalFormat.ml:1312:29>>*/ symm(fmtty);
@@ -19317,8 +19264,8 @@
             }
             break;
            case 19:
-             /*<<camlinternalFormat.ml:1558:4>>*/ throw caml_exn_with_arg
-                   (Assert_failure, _w_);
+             /*<<camlinternalFormat.ml:1558:4>>*/ caml_raise_exn_with_arg
+             (Assert_failure, _w_);
            case 20:
              /*<<camlinternalFormat.ml:1518:17>>*/ _Z_ = 9; continue a;
            case 21:
@@ -19580,8 +19527,8 @@
    function make_ignored_param$0(counter, k, acc, ign, fmt){
      /*<<camlinternalFormat.ml:1613:21>>*/ if(typeof ign === "number"){
      if(2 === ign)
-       /*<<camlinternalFormat.ml:1626:39>>*/ throw caml_exn_with_arg
-             (Assert_failure, _x_);
+       /*<<camlinternalFormat.ml:1626:39>>*/ caml_raise_exn_with_arg
+       (Assert_failure, _x_);
       /*<<camlinternalFormat.ml:1613:21>>*/ return counter < 50
              ? make_invalid_arg(counter + 1 | 0, k, acc, fmt)
              : caml_trampoline_return(make_invalid_arg, [0, k, acc, fmt]) /*<<camlinternalFormat.ml:1629:65>>*/ ;
@@ -19685,11 +19632,11 @@
          /*<<camlinternalFormat.ml:1648:40>>*/ return make_from_fmtty
                 (k, acc, rest$11, fmt) /*<<camlinternalFormat.ml:1648:70>>*/ ;} /*<<camlinternalFormat.ml:1648:31>>*/ ;
       case 13:
-        /*<<camlinternalFormat.ml:1649:31>>*/ throw caml_exn_with_arg
-              (Assert_failure, _y_);
+        /*<<camlinternalFormat.ml:1649:31>>*/ caml_raise_exn_with_arg
+        (Assert_failure, _y_);
       default:
-        /*<<camlinternalFormat.ml:1650:31>>*/ throw caml_exn_with_arg
-              (Assert_failure, _z_);
+        /*<<camlinternalFormat.ml:1650:31>>*/ caml_raise_exn_with_arg
+        (Assert_failure, _z_);
     }
     /*<<camlinternalFormat.ml:1655:61>>*/ }
    function make_from_fmtty(k, acc, fmtty, fmt){
@@ -19956,8 +19903,8 @@
                  }
                  break;
                 case 19:
-                  /*<<camlinternalFormat.ml:1830:8>>*/ throw caml_exn_with_arg
-                        (Assert_failure, _A_);
+                  /*<<camlinternalFormat.ml:1830:8>>*/ caml_raise_exn_with_arg
+                  (Assert_failure, _A_);
                 case 21:
                  break i;
                 case 23:
@@ -20511,7 +20458,7 @@
      }
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn[1] !== Stdlib[7]) throw caml_maybe_attach_backtrace(exn, 0);
+      if(exn[1] !== Stdlib[7]) caml_reraise_exn(exn);
        /*<<camlinternalFormat.ml:2024:40>>*/ indent =
         /*<<camlinternalFormat.ml:2024:26>>*/ invalid_box(0);
      }
@@ -21502,8 +21449,8 @@
              /*<<camlinternalFormat.ml:2928:13>>*/ counter = 2;
             break b;
            }
-            /*<<camlinternalFormat.ml:2928:34>>*/ throw caml_exn_with_arg
-                  (Assert_failure, _T_);
+            /*<<camlinternalFormat.ml:2928:34>>*/ caml_raise_exn_with_arg
+            (Assert_failure, _T_);
           }
            /*<<camlinternalFormat.ml:2470:9>>*/ if(get_ign(0)){
            var
@@ -21625,8 +21572,8 @@
              /*<<camlinternalFormat.ml:2984:20>>*/ kind = 5;
             break b;
            }
-            /*<<camlinternalFormat.ml:2986:11>>*/ throw caml_exn_with_arg
-                  (Assert_failure, _V_);
+            /*<<camlinternalFormat.ml:2986:11>>*/ caml_raise_exn_with_arg
+            (Assert_failure, _V_);
           }
           var
            fconv =  /*<<camlinternalFormat.ml:2987:4>>*/ [0, flag, kind],
@@ -21966,8 +21913,7 @@
                 /*<<camlinternalFormat.ml:2695:32>>*/ caml_string_get
                 (str, str_ind$0);
            if(_W_)
-             /*<<camlinternalFormat.ml:2695:58>>*/ throw caml_maybe_attach_backtrace
-                   (Stdlib[8], 1);
+             /*<<camlinternalFormat.ml:2695:58>>*/ caml_raise_exn(Stdlib[8]);
            var
             str_ind_1 =
                /*<<camlinternalFormat.ml:2696:24>>*/ parse_spaces
@@ -22018,8 +21964,7 @@
                  (str_ind_4, end_ind);
               /*<<camlinternalFormat.ml:2708:19>>*/ if
               (62 !== caml_string_get(str, str_ind_5))
-               /*<<camlinternalFormat.ml:2708:47>>*/ throw caml_maybe_attach_backtrace
-                     (Stdlib[8], 1);
+               /*<<camlinternalFormat.ml:2708:47>>*/ caml_raise_exn(Stdlib[8]);
              var
               s$0 =
                  /*<<camlinternalFormat.ml:2709:24>>*/ Stdlib_String[21]
@@ -22028,11 +21973,9 @@
               next_ind = str_ind_5 + 1 | 0;
              break a;
             }
-             /*<<camlinternalFormat.ml:2711:21>>*/ throw caml_maybe_attach_backtrace
-                   (Stdlib[8], 1);
+             /*<<camlinternalFormat.ml:2711:21>>*/ caml_raise_exn(Stdlib[8]);
            }
-            /*<<camlinternalFormat.ml:2713:15>>*/ throw caml_maybe_attach_backtrace
-                  (Stdlib[8], 1);
+            /*<<camlinternalFormat.ml:2713:15>>*/ caml_raise_exn(Stdlib[8]);
           }
           catch(exn$0){
            var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
@@ -22041,8 +21984,7 @@
             next_ind = str_ind$0;
            }
            else{
-            if(exn[1] !== Stdlib[7])
-             throw caml_maybe_attach_backtrace(exn, 0);
+            if(exn[1] !== Stdlib[7]) caml_reraise_exn(exn);
             formatting_lit$0 = formatting_lit;
             next_ind = str_ind$0;
            }
@@ -22082,8 +22024,7 @@
                  (str_ind_2$0, end_ind);
               /*<<camlinternalFormat.ml:2730:13>>*/ if
               (62 !== caml_string_get(str, str_ind_3$0))
-               /*<<camlinternalFormat.ml:2730:41>>*/ throw caml_maybe_attach_backtrace
-                     (Stdlib[8], 1);
+               /*<<camlinternalFormat.ml:2730:41>>*/ caml_raise_exn(Stdlib[8]);
              var
               s$1 =
                  /*<<camlinternalFormat.ml:2731:18>>*/ Stdlib_String[21]
@@ -22101,7 +22042,7 @@
           catch(exn){
            var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
            if(exn$0 !== Stdlib[8] && exn$0[1] !== Stdlib[7])
-            throw caml_maybe_attach_backtrace(exn$0, 0);
+            caml_reraise_exn(exn$0);
             /*<<camlinternalFormat.ml:2735:8>>*/ _W_ = 0;
           }
            /*<<camlinternalFormat.ml:2723:4>>*/ if(_W_){
@@ -22149,19 +22090,16 @@
     function parse_tag(is_open_tag, str_ind, end_ind){
       /*<<camlinternalFormat.ml:2668:4>>*/ try{
       if(str_ind === end_ind)
-        /*<<camlinternalFormat.ml:2669:32>>*/ throw caml_maybe_attach_backtrace
-              (Stdlib[8], 1);
+        /*<<camlinternalFormat.ml:2669:32>>*/ caml_raise_exn(Stdlib[8]);
        /*<<camlinternalFormat.ml:2670:12>>*/ if
        (60 !== caml_string_get(str, str_ind))
-        /*<<camlinternalFormat.ml:2682:8>>*/ throw caml_maybe_attach_backtrace
-              (Stdlib[8], 1);
+        /*<<camlinternalFormat.ml:2682:8>>*/ caml_raise_exn(Stdlib[8]);
       var
        ind =
           /*<<camlinternalFormat.ml:2672:18>>*/ Stdlib_String[57]
           (str, str_ind + 1 | 0, 62);
        /*<<camlinternalFormat.ml:2673:8>>*/ if(end_ind <= ind)
-        /*<<camlinternalFormat.ml:2673:31>>*/ throw caml_maybe_attach_backtrace
-              (Stdlib[8], 1);
+        /*<<camlinternalFormat.ml:2673:31>>*/ caml_raise_exn(Stdlib[8]);
       var
        sub_str =
           /*<<camlinternalFormat.ml:2674:22>>*/ Stdlib_String[21]
@@ -22180,7 +22118,7 @@
      }
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn, 0);
+      if(exn !== Stdlib[8]) caml_reraise_exn(exn);
       var
        fmt_rest =
           /*<<camlinternalFormat.ml:2684:29>>*/ parse(str_ind, end_ind)[1],
@@ -22417,8 +22355,8 @@
        next_ind = _W_[1];
        /*<<camlinternalFormat.ml:2862:8>>*/ return [0, next_ind, - n | 0];
      }
-      /*<<camlinternalFormat.ml:2866:11>>*/ throw caml_exn_with_arg
-            (Assert_failure, _R_);
+      /*<<camlinternalFormat.ml:2866:11>>*/ caml_raise_exn_with_arg
+      (Assert_failure, _R_);
      /*<<camlinternalFormat.ml:2866:23>>*/ }
     function add_literal(lit_start, str_ind, fmt){
      var
@@ -22632,8 +22570,8 @@
        }
       else{
         /*<<camlinternalFormat.ml:2932:4>>*/ if(! space)
-         /*<<camlinternalFormat.ml:2964:28>>*/ throw caml_exn_with_arg
-               (Assert_failure, _U_);
+         /*<<camlinternalFormat.ml:2964:28>>*/ caml_raise_exn_with_arg
+         (Assert_failure, _U_);
         /*<<camlinternalFormat.ml:2957:6>>*/ if(! legacy_behavior$0)
          /*<<camlinternalFormat.ml:2959:11>>*/ return incompatible_flag
                 (pct_ind, str_ind, symb, cst$1) /*<<camlinternalFormat.ml:2964:40>>*/ ;
@@ -22669,7 +22607,7 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn !== Type_mismatch) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn !== Type_mismatch) caml_reraise_exn(exn);
      var _W_ =  /*<<camlinternalFormat.ml:3011:10>>*/ string_of_fmtty(fmtty);
       /*<<camlinternalFormat.ml:3011:33>>*/ return caml_call2
              (failwith_message(_d_), str, _W_);
@@ -22693,7 +22631,7 @@
      if(exn === Type_mismatch)
        /*<<camlinternalFormat.ml:3019:4>>*/ return caml_call2
               (failwith_message(_d_), str, str$0) /*<<camlinternalFormat.ml:3020:66>>*/ ;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<camlinternalFormat.ml:3020:66>>*/ }
     /*<<?>>*/ runtime.caml_register_global
@@ -22881,11 +22819,13 @@
     runtime = globalThis.jsoo_runtime,
     caml_check_bound = runtime.caml_check_bound,
     caml_equal = runtime.caml_equal,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_fresh_oo_id = runtime.caml_fresh_oo_id,
     caml_get_global = runtime.caml_get_global,
     caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_string_length = runtime.caml_ml_string_length,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_get = runtime.caml_string_get,
     caml_sys_argv = runtime.caml_sys_argv,
     caml_wrap_exception = runtime.caml_wrap_exception;
@@ -22923,8 +22863,7 @@
    function assoc3(x, l$0){
     var l =  /*<<arg.ml:64:2>>*/ l$0;
     for(;;){
-     if(! l)
-       /*<<arg.ml:65:10>>*/ throw caml_maybe_attach_backtrace(Stdlib[8], 1);
+     if(! l)  /*<<arg.ml:65:10>>*/ caml_raise_exn(Stdlib[8]);
      var match =  /*<<arg.ml:64:2>>*/ l[1], y2 = match[2], y1 = match[1];
       /*<<arg.ml:66:26>>*/ if(caml_equal(y1, x))
        /*<<arg.ml:66:36>>*/ return y2;
@@ -22950,7 +22889,7 @@
    }
    var cst_help$0 =  /*<<?>>*/ "-help", _c_ = [0, cst_help$0];
    function help_action(param){
-     /*<<arg.ml:91:21>>*/ throw caml_exn_with_arg(Stop, _c_);
+     /*<<arg.ml:91:21>>*/ throw caml_maybe_attach_backtrace([0, Stop, _c_], 1);
     /*<<arg.ml:91:51>>*/ }
    var cst_help =  /*<<?>>*/ "--help";
    function add_help(speclist){
@@ -22961,14 +22900,14 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn !== Stdlib[8]) caml_reraise_exn(exn);
       /*<<arg.ml:97:12>>*/ add1 = [0, [0, _o_, [0, help_action], _p_], 0];
     }
      /*<<arg.ml:94:2>>*/ _o_ = cst_help;
     try{ /*<<arg.ml:99:15>>*/ assoc3(_o_, speclist); var add2 = 0;}
     catch(exn){
      var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-     if(exn$0 !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn$0, 0);
+     if(exn$0 !== Stdlib[8]) caml_reraise_exn(exn$0);
       /*<<arg.ml:101:12>>*/ add2 = [0, [0, _o_, [0, help_action], _p_], 0];
     }
      /*<<arg.ml:103:13>>*/ _p_ = Stdlib[37](add1, add2);
@@ -23099,7 +23038,7 @@
        }
        catch(exn){
         var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-        if(exn$0 !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn$0, 0);
+        if(exn$0 !== Stdlib[8]) caml_reraise_exn(exn$0);
         try{
          var
           i =  /*<<arg.ml:71:10>>*/ Stdlib_String[61](s, 61),
@@ -23114,8 +23053,8 @@
         catch(exn){
          var exn$1 =  /*<<?>>*/ caml_wrap_exception(exn);
          if(exn$1 === Stdlib[8])
-           /*<<arg.ml:163:28>>*/ throw caml_exn_with_arg(Stop, [0, s]);
-          /*<<?>>*/ throw caml_maybe_attach_backtrace(exn$1, 0);
+           /*<<arg.ml:163:28>>*/ caml_raise_exn_with_arg(Stop, [0, s]);
+          /*<<?>>*/ caml_reraise_exn(exn$1);
         }
        }
        let s$0 =  /*<<arg.ml:181:8>>*/ s, follow$0 = follow;
@@ -23125,8 +23064,8 @@
             /*<<arg.ml:166:10>>*/ if(! follow$0)
              /*<<arg.ml:167:20>>*/ return;
            var arg =  /*<<arg.ml:166:10>>*/ follow$0[1];
-            /*<<arg.ml:168:24>>*/ throw caml_exn_with_arg
-                  (Stop, [1, s$0, arg, "no argument"]);
+            /*<<arg.ml:168:24>>*/ caml_raise_exn_with_arg
+            (Stop, [1, s$0, arg, "no argument"]);
            /*<<arg.ml:168:68>>*/ },
         get_arg =
            /*<<arg.ml:169:8>>*/ function(_o_){
@@ -23136,7 +23075,7 @@
            }
             /*<<arg.ml:172:14>>*/ if
             ((current[1] + 1 | 0) >= argv[1].length - 1)
-             /*<<arg.ml:173:19>>*/ throw caml_exn_with_arg(Stop, [2, s$0]);
+             /*<<arg.ml:173:19>>*/ caml_raise_exn_with_arg(Stop, [2, s$0]);
             /*<<arg.ml:172:58>>*/ _o_ = current[1] + 1 | 0;
            return caml_check_bound(argv[1], _o_)[_o_ + 1] /*<<arg.ml:172:78>>*/ ;
            /*<<arg.ml:174:27>>*/ },
@@ -23158,8 +23097,8 @@
                arg =  /*<<arg.ml:184:22>>*/ get_arg$0(0),
                _o_ =  /*<<arg.ml:185:24>>*/ Stdlib[31](arg);
                /*<<arg.ml:185:46>>*/ if(! _o_)
-                /*<<arg.ml:186:22>>*/ throw caml_exn_with_arg
-                      (Stop, [1, s$0, arg, "a boolean"]);
+                /*<<arg.ml:186:22>>*/ caml_raise_exn_with_arg
+                (Stop, [1, s$0, arg, "a boolean"]);
               var s =  /*<<arg.ml:185:46>>*/ _o_[1];
                /*<<arg.ml:187:24>>*/ caml_call1(f$0, s);
                /*<<arg.ml:189:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
@@ -23189,8 +23128,8 @@
                arg$1 =  /*<<arg.ml:209:22>>*/ get_arg$0(0),
                _n_ =  /*<<arg.ml:210:24>>*/ Stdlib[34](arg$1);
                /*<<arg.ml:210:45>>*/ if(! _n_)
-                /*<<arg.ml:211:22>>*/ throw caml_exn_with_arg
-                      (Stop, [1, s$0, arg$1, cst_an_integer]);
+                /*<<arg.ml:211:22>>*/ caml_raise_exn_with_arg
+                (Stop, [1, s$0, arg$1, cst_an_integer]);
               var x =  /*<<arg.ml:210:45>>*/ _n_[1];
                /*<<arg.ml:212:24>>*/ caml_call1(f$2, x);
                /*<<arg.ml:214:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
@@ -23200,8 +23139,8 @@
                arg$2 =  /*<<arg.ml:216:22>>*/ get_arg$0(0),
                _o_ =  /*<<arg.ml:217:24>>*/ Stdlib[34](arg$2);
                /*<<arg.ml:217:45>>*/ if(! _o_)
-                /*<<arg.ml:218:22>>*/ throw caml_exn_with_arg
-                      (Stop, [1, s$0, arg$2, cst_an_integer]);
+                /*<<arg.ml:218:22>>*/ caml_raise_exn_with_arg
+                (Stop, [1, s$0, arg$2, cst_an_integer]);
               var x$0 =  /*<<arg.ml:217:45>>*/ _o_[1];
                /*<<arg.ml:219:24>>*/ r$2[1] = x$0;
                /*<<arg.ml:221:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
@@ -23211,8 +23150,8 @@
                arg$3 =  /*<<arg.ml:223:22>>*/ get_arg$0(0),
                _n_ =  /*<<arg.ml:224:24>>*/ Stdlib[36](arg$3);
                /*<<arg.ml:224:47>>*/ if(! _n_)
-                /*<<arg.ml:225:22>>*/ throw caml_exn_with_arg
-                      (Stop, [1, s$0, arg$3, _o_]);
+                /*<<arg.ml:225:22>>*/ caml_raise_exn_with_arg
+                (Stop, [1, s$0, arg$3, _o_]);
               var x$1 =  /*<<arg.ml:224:47>>*/ _n_[1];
                /*<<arg.ml:226:24>>*/ caml_call1(f$3, x$1);
                /*<<arg.ml:228:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
@@ -23222,8 +23161,8 @@
                arg$4 =  /*<<arg.ml:230:22>>*/ get_arg$0(0),
                _n_ =  /*<<arg.ml:231:24>>*/ Stdlib[36](arg$4);
                /*<<arg.ml:231:47>>*/ if(! _n_)
-                /*<<arg.ml:232:22>>*/ throw caml_exn_with_arg
-                      (Stop, [1, s$0, arg$4, _o_]);
+                /*<<arg.ml:232:22>>*/ caml_raise_exn_with_arg
+                (Stop, [1, s$0, arg$4, _o_]);
               var x$2 =  /*<<arg.ml:231:47>>*/ _n_[1];
                /*<<arg.ml:233:24>>*/ r$3[1] = x$2;
                /*<<arg.ml:235:12>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
@@ -23241,10 +23180,10 @@
                 /*<<arg.ml:199:14>>*/ caml_call1(f$4, arg$5);
                 /*<<arg.ml:199:19>>*/ return consume_arg$0(0) /*<<arg.ml:264:54>>*/ ;
               }
-               /*<<arg.ml:203:44>>*/ _n_ = cst;
-              _n_ = make_symlist(_n_, " ", _n_, symb);
-               /*<<arg.ml:202:42>>*/ throw caml_exn_with_arg
-                     (Stop, [1, s$0, arg$5, Stdlib[28]("one of: ", _n_)]);
+               /*<<arg.ml:203:44>>*/ _o_ = cst;
+              _o_ = make_symlist(_o_, " ", _o_, symb);
+               /*<<arg.ml:202:42>>*/ caml_raise_exn_with_arg
+               (Stop, [1, s$0, arg$5, Stdlib[28]("one of: ", _o_)]);
              case 12:
               var f$5 =  /*<<arg.ml:181:31>>*/ _n_[1];
                /*<<arg.ml:240:12>>*/ no_arg$0(0);
@@ -23276,9 +23215,9 @@
              default:
               var f$7 =  /*<<arg.ml:181:31>>*/ _n_[1];
                /*<<arg.ml:254:12>>*/ if(! allow_expand)
-                /*<<arg.ml:255:14>>*/ throw caml_exn_with_arg
-                      (Stdlib[6],
-                       "Arg.Expand is only allowed with Arg.parse_and_expand_argv_dynamic");
+                /*<<arg.ml:255:14>>*/ caml_raise_exn_with_arg
+                (Stdlib[6],
+                 "Arg.Expand is only allowed with Arg.parse_and_expand_argv_dynamic");
               var
                arg$6 =  /*<<arg.ml:257:22>>*/ get_arg$0(0),
                newarg =  /*<<arg.ml:258:25>>*/ caml_call1(f$7, arg$6);
@@ -23311,14 +23250,11 @@
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
       if(exn[1] === Bad){
        var m = exn[2];
-        /*<<arg.ml:268:26>>*/ throw caml_maybe_attach_backtrace
-              (convert_error([3, m]), 1);
+        /*<<arg.ml:268:26>>*/ caml_raise_exn(convert_error([3, m]));
       }
-       /*<<?>>*/ if(exn[1] !== Stop)
-       throw caml_maybe_attach_backtrace(exn, 0);
+       /*<<?>>*/ if(exn[1] !== Stop) caml_reraise_exn(exn);
       var e = exn[2];
-       /*<<arg.ml:269:27>>*/ throw caml_maybe_attach_backtrace
-             (convert_error(e), 1);
+       /*<<arg.ml:269:27>>*/ caml_raise_exn(convert_error(e));
      }
       /*<<arg.ml:271:4>>*/ current[1]++;
     }
@@ -23350,7 +23286,7 @@
        /*<<arg.ml:290:15>>*/ caml_call1(Stdlib_Printf[3](_a_), msg$0);
        /*<<arg.ml:290:31>>*/ return Stdlib[99](2) /*<<arg.ml:291:39>>*/ ;
      }
-      /*<<?>>*/ if(exn[1] !== Help) throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ if(exn[1] !== Help) caml_reraise_exn(exn);
      var msg$1 = exn[2];
       /*<<arg.ml:291:16>>*/ caml_call1(Stdlib_Printf[2](_a_), msg$1);
       /*<<arg.ml:291:31>>*/ return Stdlib[99](0) /*<<arg.ml:291:39>>*/ ;
@@ -23368,7 +23304,7 @@
        /*<<arg.ml:298:15>>*/ caml_call1(Stdlib_Printf[3](_a_), msg$0);
        /*<<arg.ml:298:31>>*/ return Stdlib[99](2) /*<<arg.ml:299:39>>*/ ;
      }
-      /*<<?>>*/ if(exn[1] !== Help) throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ if(exn[1] !== Help) caml_reraise_exn(exn);
      var msg$1 = exn[2];
       /*<<arg.ml:299:16>>*/ caml_call1(Stdlib_Printf[2](_a_), msg$1);
       /*<<arg.ml:299:31>>*/ return Stdlib[99](0) /*<<arg.ml:299:39>>*/ ;
@@ -23390,7 +23326,7 @@
        /*<<arg.ml:308:15>>*/ caml_call1(Stdlib_Printf[3](_a_), msg$0);
        /*<<arg.ml:308:31>>*/ return Stdlib[99](2) /*<<arg.ml:309:39>>*/ ;
      }
-      /*<<?>>*/ if(exn[1] !== Help) throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ if(exn[1] !== Help) caml_reraise_exn(exn);
      var msg$1 = exn[2];
       /*<<arg.ml:309:16>>*/ caml_call1(Stdlib_Printf[2](_a_), msg$1);
       /*<<arg.ml:309:31>>*/ return Stdlib[99](0) /*<<arg.ml:309:39>>*/ ;
@@ -23413,12 +23349,12 @@
     }
     catch(exn$1){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$1);
-     if(exn !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn !== Stdlib[8]) caml_reraise_exn(exn);
      try{var n =  /*<<arg.ml:322:18>>*/ Stdlib_String[61](s, 32);}
      catch(exn){
       var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
       if(exn$0 === Stdlib[8])  /*<<arg.ml:324:31>>*/ return len;
-       /*<<?>>*/ throw caml_maybe_attach_backtrace(exn$0, 0);
+       /*<<?>>*/ caml_reraise_exn(exn$0);
      }
       /*<<arg.ml:323:13>>*/ return loop(n + 1 | 0) /*<<arg.ml:325:9>>*/ ;
     }
@@ -23536,7 +23472,7 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn !== Stdlib[12]) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn !== Stdlib[12]) caml_reraise_exn(exn);
       /*<<arg.ml:391:5>>*/ if(0 < Stdlib_Buffer[7](buf))
        /*<<arg.ml:391:32>>*/ stash(0);
       /*<<arg.ml:392:2>>*/ Stdlib[93](ic);
@@ -23597,8 +23533,8 @@
     caml_check_bound = runtime.caml_check_bound,
     caml_get_exception_raw_backtra = runtime.caml_get_exception_raw_backtrace,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_obj_tag = runtime.caml_obj_tag,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -23791,7 +23727,7 @@
       _v_ =  /*<<printexc.ml:90:39>>*/ to_string(x);
       /*<<printexc.ml:90:4>>*/ caml_call1(Stdlib_Printf[3](_a_), _v_);
       /*<<printexc.ml:91:4>>*/ Stdlib[63](Stdlib[40]);
-      /*<<printexc.ml:91:16>>*/ throw caml_maybe_attach_backtrace(x, 0);
+      /*<<printexc.ml:91:16>>*/ caml_reraise_exn(x);
     }
     /*<<printexc.ml:92:11>>*/ }
    function catch$(fct, arg){
@@ -24091,7 +24027,7 @@
      }
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn !== Stdlib[9]) throw caml_maybe_attach_backtrace(exn, 0);
+      if(exn !== Stdlib[9]) caml_reraise_exn(exn);
        /*<<printexc.ml:362:8>>*/ _p_ =
        Stdlib[53]("Fatal error: out of memory in uncaught exception handler");
      }
@@ -24151,10 +24087,10 @@
     caml_array_make = runtime.caml_array_make,
     caml_check_bound = runtime.caml_check_bound,
     caml_domain_dls_get = runtime.caml_domain_dls_get,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_domain_id = runtime.caml_ml_domain_id,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -24254,7 +24190,7 @@
         /*<<domain.ml:184:26>>*/ caml_check_bound(st$0, idx)[idx + 1];
      /*<<domain.ml:185:38>>*/ if(updated_obj !== none)
       /*<<domain.ml:78:25>>*/ return updated_obj;
-     /*<<domain.ml:187:13>>*/ throw caml_exn_with_arg(Assert_failure, _a_);
+     /*<<domain.ml:187:13>>*/ caml_raise_exn_with_arg(Assert_failure, _a_);
     /*<<domain.ml:189:7>>*/ }
    function set_initial_keys(l){
      /*<<domain.ml:199:4>>*/ return Stdlib_List[19]
@@ -24281,8 +24217,8 @@
        function(param){ /*<<domain.ml:218:44>>*/ }];
    function before_first_spawn(f){
      /*<<domain.ml:221:5>>*/ if(Stdlib_Atomic[3](first_domain_spawned))
-      /*<<domain.ml:222:4>>*/ throw caml_exn_with_arg
-            (Stdlib[6], "first domain already spawned");
+      /*<<domain.ml:222:4>>*/ caml_raise_exn_with_arg
+      (Stdlib[6], "first domain already spawned");
     var old_f =  /*<<domain.ml:223:7>>*/ first_spawn_function[1];
     function new_f(param){
       /*<<domain.ml:225:19>>*/ caml_call1(old_f, 0);
@@ -24344,7 +24280,7 @@
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
       try{ /*<<domain.ml:285:13>>*/ do_at_exit(0);}catch(exn){}
-       /*<<domain.ml:286:8>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+       /*<<domain.ml:286:8>>*/ caml_reraise_exn(exn);
      }
       /*<<domain.ml:279:8>>*/ do_at_exit(0);
       /*<<domain.ml:279:21>>*/ return res;
@@ -24371,7 +24307,7 @@
      /*<<domain.ml:301:40>>*/ _a_ = _a_[1];
     var bt = _a_[2], ex = _a_[1];
      /*<<domain.ml:303:22>>*/ runtime.caml_restore_raw_backtrace(ex, bt);
-    throw caml_maybe_attach_backtrace(ex, 0);
+    caml_reraise_exn(ex);
     /*<<domain.ml:303:57>>*/ }
    var
     count =  /*<<domain.ml:237:56>>*/ runtime.caml_domain_count,
@@ -24404,7 +24340,7 @@
    var
     runtime = globalThis.jsoo_runtime,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_restore_raw_backtrace = runtime.caml_restore_raw_backtrace,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
@@ -24464,7 +24400,7 @@
        bt =  /*<<fun.ml:31:15>>*/ Stdlib_Printexc[12](0),
        exn =  /*<<fun.ml:32:6>>*/ [0, Finally_raised, e];
       caml_restore_raw_backtrace(exn, bt);
-      throw caml_maybe_attach_backtrace(exn, 0);
+      caml_reraise_exn(exn);
      }
      /*<<fun.ml:32:57>>*/ }
      /*<<fun.ml:34:2>>*/ try{
@@ -24476,7 +24412,7 @@
       work_bt =  /*<<fun.ml:37:20>>*/ Stdlib_Printexc[12](0);
       /*<<fun.ml:38:6>>*/ finally_no_exn(0);
       /*<<fun.ml:38:23>>*/ caml_restore_raw_backtrace(work_exn, work_bt);
-     throw caml_maybe_attach_backtrace(work_exn, 0);
+     caml_reraise_exn(work_exn);
     }
      /*<<fun.ml:35:14>>*/ finally_no_exn(0);
      /*<<fun.ml:35:31>>*/ return result;
@@ -24734,9 +24670,9 @@
     caml_ba_dim_1 = runtime.caml_ba_dim_1,
     caml_create_bytes = runtime.caml_create_bytes,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_bytes_length = runtime.caml_ml_bytes_length,
     caml_ml_input_bigarray = runtime.caml_ml_input_bigarray,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -24795,7 +24731,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn === Stdlib[12])  /*<<in_channel.ml:57:29>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
      /*<<in_channel.ml:56:9>>*/ return [0, c];
     /*<<in_channel.ml:57:33>>*/ }
@@ -24806,7 +24742,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn === Stdlib[12])  /*<<in_channel.ml:62:29>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
      /*<<in_channel.ml:61:9>>*/ return [0, n];
     /*<<in_channel.ml:62:33>>*/ }
@@ -24817,7 +24753,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn === Stdlib[12])  /*<<in_channel.ml:67:29>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
      /*<<in_channel.ml:66:9>>*/ return [0, s];
     /*<<in_channel.ml:67:33>>*/ }
@@ -24842,7 +24778,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn === Stdlib[12])  /*<<in_channel.ml:83:29>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<in_channel.ml:83:33>>*/ }
    function really_input_bigarray(ic, buf, ofs$1, len$1){
@@ -24878,7 +24814,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn === Stdlib[12])  /*<<in_channel.ml:101:29>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
      /*<<in_channel.ml:100:9>>*/ return [0, s];
     /*<<in_channel.ml:101:33>>*/ }
@@ -24931,7 +24867,7 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn[1] !== Stdlib[11]) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn[1] !== Stdlib[11]) caml_reraise_exn(exn);
       /*<<in_channel.ml:159:6>>*/ initial_size = -1;
     }
     var
@@ -24955,7 +24891,7 @@
      var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
      if(exn$0 === Stdlib[12])
        /*<<in_channel.ml:176:8>>*/ return Stdlib_Bytes[44](buf) /*<<in_channel.ml:193:5>>*/ ;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn$0, 0);
+      /*<<?>>*/ caml_reraise_exn(exn$0);
     }
     var
      buf$2 =
@@ -24986,7 +24922,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn === Stdlib[12])  /*<<in_channel.ml:198:29>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     var
      block =  /*<<in_channel.ml:197:12>>*/ [0, line, 24029],
@@ -24998,7 +24934,7 @@
      }
      catch(exn){
       var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-      if(exn$0 !== Stdlib[12]) throw caml_maybe_attach_backtrace(exn$0, 0);
+      if(exn$0 !== Stdlib[12]) caml_reraise_exn(exn$0);
        /*<<in_channel.ml:198:29>>*/ dst[offset + 1] = 0;
        /*<<in_channel.ml:197:34>>*/ return block;
      }
@@ -25015,7 +24951,7 @@
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
       if(exn === Stdlib[12])  /*<<in_channel.ml:203:29>>*/ return accu;
-       /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+       /*<<?>>*/ caml_reraise_exn(exn);
      }
      var accu$0 =  /*<<in_channel.ml:202:25>>*/ caml_call2(f, accu, line);
       /*<<in_channel.ml:202:38>>*/ accu = accu$0;
@@ -25180,12 +25116,12 @@
     caml_bytes_unsafe_set = runtime.caml_bytes_unsafe_set,
     caml_create_bytes = runtime.caml_create_bytes,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_md5_bytes = runtime.caml_md5_bytes,
     caml_md5_chan = runtime.caml_md5_chan,
     caml_md5_string = runtime.caml_md5_string,
     caml_ml_bytes_length = runtime.caml_ml_bytes_length,
     caml_ml_string_length = runtime.caml_ml_string_length,
+    caml_raise_exn = runtime.caml_raise_exn,
     caml_string_get = runtime.caml_string_get,
     Stdlib = caml_get_global("Stdlib"),
     Stdlib_In_channel = caml_get_global("Stdlib__In_channel"),
@@ -25305,8 +25241,7 @@
         _a_ =  /*<<digest.ml:116:44>>*/ Stdlib_Int[14](buf_size, toread$0),
         n =  /*<<digest.ml:116:18>>*/ Stdlib_In_channel[16](ic, buf, 0, _a_);
         /*<<digest.ml:117:10>>*/ if(0 === n)
-         /*<<digest.ml:118:15>>*/ throw caml_maybe_attach_backtrace
-               (Stdlib[12], 1);
+         /*<<digest.ml:118:15>>*/ caml_raise_exn(Stdlib[12]);
         /*<<digest.ml:120:12>>*/ caml_blake2_update(ctx, buf, 0, n);
        var toread$1 =  /*<<digest.ml:120:30>>*/ toread$0 - n | 0;
        toread$0 = toread$1;
@@ -26535,7 +26470,8 @@
     caml_compare = runtime.caml_compare,
     caml_get_global = runtime.caml_get_global,
     caml_hash = runtime.caml_hash,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -26775,10 +26711,9 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      /*<<hashtbl.ml:181:16>>*/ if(old_trav)
-      throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<hashtbl.ml:181:16>>*/ if(old_trav) caml_reraise_exn(exn);
       /*<<hashtbl.ml:182:4>>*/ flip_ongoing_traversal(h);
-      /*<<hashtbl.ml:182:28>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<hashtbl.ml:182:28>>*/ caml_reraise_exn(exn);
     }
     /*<<hashtbl.ml:183:13>>*/ }
    function filter_map_inplace(f, h){
@@ -26835,10 +26770,9 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      /*<<hashtbl.ml:214:16>>*/ if(old_trav)
-      throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<hashtbl.ml:214:16>>*/ if(old_trav) caml_reraise_exn(exn);
       /*<<hashtbl.ml:215:4>>*/ flip_ongoing_traversal(h);
-      /*<<hashtbl.ml:215:28>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<hashtbl.ml:215:28>>*/ caml_reraise_exn(exn);
     }
     /*<<hashtbl.ml:216:13>>*/ }
    function fold(f, h, init){
@@ -26883,10 +26817,9 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      /*<<hashtbl.ml:235:16>>*/ if(old_trav)
-      throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<hashtbl.ml:235:16>>*/ if(old_trav) caml_reraise_exn(exn);
       /*<<hashtbl.ml:236:4>>*/ flip_ongoing_traversal(h);
-      /*<<hashtbl.ml:236:28>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<hashtbl.ml:236:28>>*/ caml_reraise_exn(exn);
     }
     /*<<hashtbl.ml:237:13>>*/ }
    function bucket_length(accu$1, _h_){
@@ -27029,14 +26962,12 @@
       _b_ =  /*<<hashtbl.ml:415:20>>*/ key_index(h, key),
       _b_ =  /*<<hashtbl.ml:415:12>>*/ caml_check_bound(h[2], _b_)[_b_ + 1];
       /*<<hashtbl.ml:415:36>>*/ if(! _b_)
-       /*<<hashtbl.ml:416:17>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[8], 1);
+       /*<<hashtbl.ml:416:17>>*/ caml_raise_exn(Stdlib[8]);
      var k1 =  /*<<hashtbl.ml:415:36>>*/ _b_[1], d1 = _b_[2], next1 = _b_[3];
       /*<<hashtbl.ml:418:13>>*/ if(caml_call2(H[1], key, k1))
        /*<<hashtbl.ml:418:33>>*/ return d1;
       /*<<hashtbl.ml:419:10>>*/ if(! next1)
-       /*<<hashtbl.ml:420:21>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[8], 1);
+       /*<<hashtbl.ml:420:21>>*/ caml_raise_exn(Stdlib[8]);
      var
       k2 =  /*<<hashtbl.ml:419:10>>*/ next1[1],
       d2 = next1[2],
@@ -27044,8 +26975,7 @@
       /*<<hashtbl.ml:422:17>>*/ if(caml_call2(H[1], key, k2))
        /*<<hashtbl.ml:422:37>>*/ return d2;
       /*<<hashtbl.ml:423:14>>*/ if(! next2)
-       /*<<hashtbl.ml:424:25>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[8], 1);
+       /*<<hashtbl.ml:424:25>>*/ caml_raise_exn(Stdlib[8]);
      var
       k3 =  /*<<hashtbl.ml:423:14>>*/ next2[1],
       d3 = next2[2],
@@ -27055,8 +26985,7 @@
       /*<<hashtbl.ml:426:35>>*/ _b_ = next3;
      for(;;){
        /*<<hashtbl.ml:408:21>>*/ if(! _b_)
-        /*<<hashtbl.ml:410:10>>*/ throw caml_maybe_attach_backtrace
-              (Stdlib[8], 1);
+        /*<<hashtbl.ml:410:10>>*/ caml_raise_exn(Stdlib[8]);
       var k =  /*<<hashtbl.ml:408:21>>*/ _b_[1], data = _b_[2], next = _b_[3];
        /*<<hashtbl.ml:412:13>>*/ if(caml_call2(H[1], key, k))
         /*<<hashtbl.ml:412:32>>*/ return data;
@@ -27389,14 +27318,12 @@
      _b_ =  /*<<hashtbl.ml:594:16>>*/ key_index(h, key),
      _b_ =  /*<<hashtbl.ml:594:8>>*/ caml_check_bound(h[2], _b_)[_b_ + 1];
      /*<<hashtbl.ml:594:32>>*/ if(! _b_)
-      /*<<hashtbl.ml:595:13>>*/ throw caml_maybe_attach_backtrace
-            (Stdlib[8], 1);
+      /*<<hashtbl.ml:595:13>>*/ caml_raise_exn(Stdlib[8]);
     var k1 =  /*<<hashtbl.ml:594:32>>*/ _b_[1], d1 = _b_[2], next1 = _b_[3];
      /*<<hashtbl.ml:597:9>>*/ if(0 === caml_compare(key, k1))
       /*<<hashtbl.ml:597:33>>*/ return d1;
      /*<<hashtbl.ml:598:6>>*/ if(! next1)
-      /*<<hashtbl.ml:599:17>>*/ throw caml_maybe_attach_backtrace
-            (Stdlib[8], 1);
+      /*<<hashtbl.ml:599:17>>*/ caml_raise_exn(Stdlib[8]);
     var
      k2 =  /*<<hashtbl.ml:598:6>>*/ next1[1],
      d2 = next1[2],
@@ -27404,8 +27331,7 @@
      /*<<hashtbl.ml:601:13>>*/ if(0 === caml_compare(key, k2))
       /*<<hashtbl.ml:601:37>>*/ return d2;
      /*<<hashtbl.ml:602:10>>*/ if(! next2)
-      /*<<hashtbl.ml:603:21>>*/ throw caml_maybe_attach_backtrace
-            (Stdlib[8], 1);
+      /*<<hashtbl.ml:603:21>>*/ caml_raise_exn(Stdlib[8]);
     var
      k3 =  /*<<hashtbl.ml:602:10>>*/ next2[1],
      d3 = next2[2],
@@ -27415,8 +27341,7 @@
      /*<<hashtbl.ml:605:31>>*/ _b_ = next3;
     for(;;){
       /*<<hashtbl.ml:587:17>>*/ if(! _b_)
-       /*<<hashtbl.ml:589:6>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[8], 1);
+       /*<<hashtbl.ml:589:6>>*/ caml_raise_exn(Stdlib[8]);
      var k =  /*<<hashtbl.ml:587:17>>*/ _b_[1], data = _b_[2], next = _b_[3];
       /*<<hashtbl.ml:591:9>>*/ if(0 === caml_compare(key, k))
        /*<<hashtbl.ml:591:32>>*/ return data;
@@ -27652,10 +27577,10 @@
     runtime = globalThis.jsoo_runtime,
     caml_array_make = runtime.caml_array_make,
     caml_check_bound = runtime.caml_check_bound,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
     caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
-    caml_mod = runtime.caml_mod;
+    caml_mod = runtime.caml_mod,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
             ? f(a0)
@@ -27747,7 +27672,7 @@
      }
       /*<<weak.ml:71:7>>*/ return 0;
     }
-     /*<<weak.ml:70:7>>*/ throw caml_exn_with_arg(Stdlib[6], "Weak.fill");
+     /*<<weak.ml:70:7>>*/ caml_raise_exn_with_arg(Stdlib[6], "Weak.fill");
     /*<<weak.ml:75:5>>*/ }
    function Make(H){
     var emptybucket =  /*<<weak.ml:102:20>>*/ create(0);
@@ -28170,10 +28095,12 @@
    var
     runtime = globalThis.jsoo_runtime,
     caml_bytes_get = runtime.caml_bytes_get,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
     caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_string_length = runtime.caml_ml_string_length,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_get = runtime.caml_string_get,
     caml_trampoline = runtime.caml_trampoline,
     caml_trampoline_return = runtime.caml_trampoline_return,
@@ -28216,7 +28143,7 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn !== Stdlib[12]) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn !== Stdlib[12]) caml_reraise_exn(exn);
       /*<<scanf.ml:174:6>>*/ ib[2] = null_char;
       /*<<scanf.ml:175:6>>*/ ib[3] = 0;
       /*<<scanf.ml:176:6>>*/ ib[1] = 1;
@@ -28231,7 +28158,7 @@
    function checked_peek_char(ib){
     var c =  /*<<scanf.ml:192:12>>*/ peek_char(ib);
      /*<<scanf.ml:193:4>>*/ if(ib[1])
-      /*<<scanf.ml:193:22>>*/ throw caml_maybe_attach_backtrace(Stdlib[12], 1);
+      /*<<scanf.ml:193:22>>*/ caml_raise_exn(Stdlib[12]);
      /*<<scanf.ml:194:4>>*/ return c;
     /*<<scanf.ml:194:5>>*/ }
    function end_of_input(ib){
@@ -28292,8 +28219,7 @@
      i =  /*<<scanf.ml:264:4>>*/ [0, 0];
     function next(param){
       /*<<scanf.ml:267:6>>*/ if(len <= i[1])
-       /*<<scanf.ml:267:24>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[12], 1);
+       /*<<scanf.ml:267:24>>*/ caml_raise_exn(Stdlib[12]);
      var c =  /*<<scanf.ml:268:14>>*/ caml_string_get(s, i[1]);
       /*<<scanf.ml:269:6>>*/ i[1]++;
       /*<<scanf.ml:270:6>>*/ return c;
@@ -28323,8 +28249,7 @@
        /*<<scanf.ml:333:66>>*/ return c;
      }
       /*<<scanf.ml:334:6>>*/ if(eof[1])
-       /*<<scanf.ml:334:19>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[12], 1);
+       /*<<scanf.ml:334:19>>*/ caml_raise_exn(Stdlib[12]);
       /*<<scanf.ml:335:15>>*/ lim[1] = Stdlib[84](ic, buf, 0, 1024);
       /*<<scanf.ml:336:8>>*/ return 0 === lim[1]
              ? (eof
@@ -28372,7 +28297,8 @@
        "Stdlib.Scanf.Scan_failure",
        runtime.caml_fresh_oo_id(0)];
    function bad_input(s){
-     /*<<scanf.ml:405:18>>*/ throw caml_exn_with_arg(Scan_failure, s);
+     /*<<scanf.ml:405:18>>*/ throw caml_maybe_attach_backtrace
+           ([0, Scan_failure, s], 1);
     /*<<scanf.ml:405:40>>*/ }
    var
     _d_ =
@@ -28488,7 +28414,7 @@
        case 32:
          /*<<scanf.ml:515:17>>*/ return 5;
      }
-     /*<<scanf.ml:516:9>>*/ throw caml_exn_with_arg(Assert_failure, _i_);
+     /*<<scanf.ml:516:9>>*/ caml_raise_exn_with_arg(Assert_failure, _i_);
     /*<<scanf.ml:516:21>>*/ }
    function token_int_literal(conv, ib){
      /*<<scanf.ml:523:2>>*/ switch(conv){
@@ -29330,8 +29256,7 @@
      /*<<scanf.ml:1122:20>>*/ if(x[1] === Scan_failure)
      var s = x[2];
     else{
-     if(x[1] !== Stdlib[7])
-       /*<<scanf.ml:1126:9>>*/ throw caml_maybe_attach_backtrace(x, 1);
+     if(x[1] !== Stdlib[7])  /*<<scanf.ml:1126:9>>*/ caml_raise_exn(x);
       /*<<scanf.ml:1122:20>>*/ s = x[2];
     }
     var i =  /*<<scanf.ml:1124:12>>*/ char_count(ib);
@@ -29648,8 +29573,7 @@
                  }
                  catch(exn$0){
                   var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-                  if(exn[1] !== Stdlib[7])
-                   throw caml_maybe_attach_backtrace(exn, 0);
+                  if(exn[1] !== Stdlib[7]) caml_reraise_exn(exn);
                   var
                    msg = exn[2],
                    fmt$2 =
@@ -29752,8 +29676,8 @@
                   _u_ =
                      /*<<scanf.ml:1412:16>>*/ make_scanf(ib, fmt$12, readers);
                   /*<<scanf.ml:1412:42>>*/ if(! _u_)
-                   /*<<scanf.ml:1414:13>>*/ throw caml_exn_with_arg
-                         (Assert_failure, _s_);
+                   /*<<scanf.ml:1414:13>>*/ caml_raise_exn_with_arg
+                   (Assert_failure, _s_);
                  var arg_rest =  /*<<scanf.ml:1412:42>>*/ _u_[2];
                   /*<<scanf.ml:1413:28>>*/ return arg_rest;
                 default:
@@ -29816,8 +29740,7 @@
             }
             catch(exn){
              var exn$0 =  /*<<?>>*/ caml_wrap_exception(exn);
-             if(exn$0[1] !== Stdlib[7])
-              throw caml_maybe_attach_backtrace(exn$0, 0);
+             if(exn$0[1] !== Stdlib[7]) caml_reraise_exn(exn$0);
              var
               msg$0 = exn$0[2],
               _u_ =  /*<<scanf.ml:1376:26>>*/ bad_input(msg$0),
@@ -30104,7 +30027,7 @@
       var exc =  /*<<?>>*/ caml_wrap_exception(exc$0);
       if
        (exc[1] !== Scan_failure && exc[1] !== Stdlib[7] && exc !== Stdlib[12]){
-       if(exc[1] !== Stdlib[6]) throw caml_maybe_attach_backtrace(exc, 0);
+       if(exc[1] !== Stdlib[6]) caml_reraise_exn(exc);
        var
         msg = exc[2],
         _u_ =  /*<<scanf.ml:1470:45>>*/ Stdlib_String[48](str),
@@ -30180,7 +30103,7 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn[1] !== Stdlib[7]) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn[1] !== Stdlib[7]) caml_reraise_exn(exn);
      var
       msg = exn[2],
       fmt =  /*<<scanf.ml:1506:39>>*/  /*<<scanf.ml:1506:26>>*/ bad_input(msg);
@@ -30277,11 +30200,12 @@
     caml_array_make = runtime.caml_array_make,
     caml_check_bound = runtime.caml_check_bound,
     caml_div = runtime.caml_div,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
     caml_get_public_method = runtime.caml_get_public_method,
     caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_obj_block = runtime.caml_obj_block,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_set_oo_id = runtime.caml_set_oo_id,
     caml_string_compare = runtime.caml_string_compare,
     caml_wrap_exception = runtime.caml_wrap_exception;
@@ -30429,7 +30353,7 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn !== Stdlib[8]) caml_reraise_exn(exn);
      var label =  /*<<camlinternalOO.ml:172:16>>*/ new_method(table);
       /*<<camlinternalOO.ml:173:29>>*/ table[3] =
       caml_call3(Meths[2], name, label, table[3]);
@@ -30469,7 +30393,7 @@
        /*<<camlinternalOO.ml:189:20>>*/ return caml_check_bound
                (table[2], label)
               [label + 1] /*<<camlinternalOO.ml:189:41>>*/ ;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<camlinternalOO.ml:189:41>>*/ }
    function to_list(arr){
@@ -30527,7 +30451,7 @@
        }
        catch(exn$0){
         var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-        if(exn !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn, 0);
+        if(exn !== Stdlib[8]) caml_reraise_exn(exn);
          /*<<camlinternalOO.ml:216:74>>*/ _k_ = 1;
        }
         /*<<camlinternalOO.ml:215:10>>*/ by_label[1] =
@@ -30604,7 +30528,7 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn !== Stdlib[8]) caml_reraise_exn(exn);
      var index =  /*<<camlinternalOO.ml:252:2>>*/ table[1];
       /*<<camlinternalOO.ml:253:2>>*/ table[1] = index + 1 | 0;
       /*<<camlinternalOO.ml:260:17>>*/ if(name !== "")
@@ -30670,9 +30594,9 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn === Stdlib[8])
-       /*<<camlinternalOO.ml:279:50>>*/ throw caml_exn_with_arg
-             (Assert_failure, _a_);
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+       /*<<camlinternalOO.ml:279:50>>*/ caml_raise_exn_with_arg
+       (Assert_failure, _a_);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<camlinternalOO.ml:279:62>>*/ }
    function get_variables(table, names){
@@ -30783,8 +30707,8 @@
     /*<<camlinternalOO.ml:342:33>>*/ }
    function dummy_class(loc){
     function undef(param){
-      /*<<camlinternalOO.ml:345:23>>*/ throw caml_exn_with_arg
-            (Stdlib[15], loc);
+      /*<<camlinternalOO.ml:345:23>>*/ throw caml_maybe_attach_backtrace
+            ([0, Stdlib[15], loc], 1);
      /*<<camlinternalOO.ml:345:61>>*/ }
      /*<<camlinternalOO.ml:346:2>>*/ return [0, undef, undef, 0];
     /*<<camlinternalOO.ml:346:38>>*/ }
@@ -30841,8 +30765,8 @@
    function get_data(param){
      /*<<camlinternalOO.ml:415:15>>*/ if(param)
       /*<<camlinternalOO.ml:417:19>>*/ return param[2];
-     /*<<camlinternalOO.ml:416:13>>*/ throw caml_exn_with_arg
-           (Assert_failure, _e_);
+     /*<<camlinternalOO.ml:416:13>>*/ caml_raise_exn_with_arg
+     (Assert_failure, _e_);
     /*<<camlinternalOO.ml:417:30>>*/ }
    var
     _b_ =
@@ -30866,8 +30790,8 @@
      }
     }
      /*<<camlinternalOO.ml:406:24>>*/ if(! tables)
-      /*<<camlinternalOO.ml:407:13>>*/ throw caml_exn_with_arg
-            (Assert_failure, _b_);
+      /*<<camlinternalOO.ml:407:13>>*/ caml_raise_exn_with_arg
+      (Assert_failure, _b_);
      /*<<camlinternalOO.ml:408:19>>*/ tables[2] = r$0;
      /*<<camlinternalOO.ml:428:20>>*/ return res;
     /*<<camlinternalOO.ml:429:5>>*/ }
@@ -30894,26 +30818,26 @@
       tables$1 =  /*<<camlinternalOO.ml:448:2>>*/ tables$0;
      for(;;){
        /*<<camlinternalOO.ml:412:14>>*/ if(! tables$1)
-        /*<<camlinternalOO.ml:413:13>>*/ throw caml_exn_with_arg
-              (Assert_failure, _d_);
+        /*<<camlinternalOO.ml:413:13>>*/ caml_raise_exn_with_arg
+        (Assert_failure, _d_);
        /*<<camlinternalOO.ml:435:21>>*/ if(tables$1[1] === key){
        var tables_data =  /*<<camlinternalOO.ml:436:12>>*/ get_data(tables$1);
         /*<<camlinternalOO.ml:436:27>>*/ if(! tables_data)
-         /*<<camlinternalOO.ml:437:17>>*/ throw caml_exn_with_arg
-               (Assert_failure, _g_);
+         /*<<camlinternalOO.ml:437:17>>*/ caml_raise_exn_with_arg
+         (Assert_failure, _g_);
        var i$0 =  /*<<camlinternalOO.ml:439:10>>*/ i - 1 | 0;
        i = i$0;
        tables$0 = tables_data;
        break;
       }
        /*<<camlinternalOO.ml:418:15>>*/ if(! tables$1)
-        /*<<camlinternalOO.ml:419:13>>*/ throw caml_exn_with_arg
-              (Assert_failure, _f_);
+        /*<<camlinternalOO.ml:419:13>>*/ caml_raise_exn_with_arg
+        (Assert_failure, _f_);
       var tables =  /*<<camlinternalOO.ml:420:19>>*/ tables$1[3];
        /*<<camlinternalOO.ml:441:27>>*/ if(! tables){
         /*<<camlinternalOO.ml:409:24>>*/ if(! tables$1)
-         /*<<camlinternalOO.ml:410:13>>*/ throw caml_exn_with_arg
-               (Assert_failure, _c_);
+         /*<<camlinternalOO.ml:410:13>>*/ caml_raise_exn_with_arg
+         (Assert_failure, _c_);
        var next =  /*<<camlinternalOO.ml:444:10>>*/ [0, key, 0, 0];
         /*<<camlinternalOO.ml:411:19>>*/ tables$1[3] = next;
         /*<<camlinternalOO.ml:445:30>>*/ return build_path
@@ -31235,10 +31159,11 @@
     runtime = globalThis.jsoo_runtime,
     caml_array_make = runtime.caml_array_make,
     caml_check_bound = runtime.caml_check_bound,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_obj_tag = runtime.caml_obj_tag,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -31629,8 +31554,7 @@
      /*<<dynarray.ml:514:2>>*/ if(capacity < length)
       /*<<dynarray.ml:515:4>>*/ invalid_length(length, capacity);
      /*<<dynarray.ml:605:31>>*/ if(! length)
-      /*<<dynarray.ml:607:21>>*/ throw caml_maybe_attach_backtrace
-            (Stdlib[8], 1);
+      /*<<dynarray.ml:607:21>>*/ caml_raise_exn(Stdlib[8]);
     var
      last =  /*<<dynarray.ml:608:2>>*/ length - 1 | 0,
      v$0 =  /*<<dynarray.ml:522:10>>*/ arr[last + 1],
@@ -31649,7 +31573,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn === Stdlib[8])  /*<<dynarray.ml:617:27>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
      /*<<dynarray.ml:618:9>>*/ return [0, x];
     /*<<dynarray.ml:618:15>>*/ }
@@ -31712,16 +31636,16 @@
      new_capacity =
         /*<<dynarray.ml:689:6>>*/ Stdlib[17](_I_, capacity_request);
      /*<<dynarray.ml:690:4>>*/ if(0 >= new_capacity)
-     throw caml_exn_with_arg(Assert_failure, _t_);
+     caml_raise_exn_with_arg(Assert_failure, _t_);
     var
      new_arr =
         /*<<dynarray.ml:692:6>>*/ extend(arr, a[1], a[3], new_capacity);
      /*<<dynarray.ml:693:4>>*/ a[2] = new_arr;
      /*<<dynarray.ml:695:4>>*/ if(0 > capacity_request)
-     throw caml_exn_with_arg(Assert_failure, _s_);
+     caml_raise_exn_with_arg(Assert_failure, _s_);
      /*<<dynarray.ml:696:4>>*/ if(capacity_request <= new_arr.length - 1)
      return 0;
-    throw caml_exn_with_arg(Assert_failure, _r_);
+    caml_raise_exn_with_arg(Assert_failure, _r_);
     /*<<dynarray.ml:697:5>>*/ }
    function ensure_extra_capacity(a, extra_capacity_request){
      /*<<dynarray.ml:700:29>>*/ return ensure_capacity
@@ -31847,18 +31771,18 @@
                   ? 1
                   : dst_arr.length - 1 < (dst_pos + blit_length | 0);
       if(_I_)
-        /*<<dynarray.ml:351:13>>*/ throw caml_exn_with_arg
-              (Assert_failure, _e_);
+        /*<<dynarray.ml:351:13>>*/ caml_raise_exn_with_arg
+        (Assert_failure, _e_);
        /*<<dynarray.ml:364:8>>*/ if(src_arr === dst_arr)
-       throw caml_exn_with_arg(Assert_failure, _f_);
+       caml_raise_exn_with_arg(Assert_failure, _f_);
        /*<<dynarray.ml:372:8>>*/ _I_ = blit_length - 1 | 0;
       if(_I_ >= 0){
        var i = 0;
        for(;;){
         var v =  /*<<dynarray.ml:373:18>>*/ src_arr[(src_pos + i | 0) + 1];
          /*<<dynarray.ml:376:33>>*/ if(v === src_dummy)
-          /*<<dynarray.ml:377:12>>*/ throw caml_exn_with_arg
-                (Dummy_found, src_pos + i | 0);
+          /*<<dynarray.ml:377:12>>*/ caml_raise_exn_with_arg
+          (Dummy_found, src_pos + i | 0);
          /*<<dynarray.ml:378:10>>*/ dst_arr[(dst_pos + i | 0) + 1] = v;
          /*<<dynarray.ml:379:35>>*/ if(_I_ === i) break;
         i = i + 1 | 0;
@@ -31870,7 +31794,7 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn[1] !== Dummy_found) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn[1] !== Dummy_found) caml_reraise_exn(exn);
      var i$0 = exn[2];
       /*<<dynarray.ml:800:4>>*/ return missing_element(i$0, src_length) /*<<dynarray.ml:800:47>>*/ ;
     }
@@ -32923,8 +32847,8 @@
         for(;;){
          var v$0 =  /*<<dynarray.ml:308:18>>*/ values[i$0 + 1];
           /*<<dynarray.ml:309:29>>*/ if(v$0 === dummy)
-           /*<<dynarray.ml:309:35>>*/ throw caml_exn_with_arg
-                 (Dummy_found, i$0);
+           /*<<dynarray.ml:309:35>>*/ caml_raise_exn_with_arg
+           (Dummy_found, i$0);
           /*<<dynarray.ml:310:10>>*/ a[i$0 + 1] = v$0;
           /*<<dynarray.ml:310:46>>*/ if(_w_ === i$0){_w_ = a; break a;}
          i$0 = i$0 + 1 | 0;
@@ -32939,7 +32863,7 @@
        for(;;){
         var v =  /*<<dynarray.ml:302:22>>*/ values[i + 1];
          /*<<dynarray.ml:302:50>>*/ if(v === dummy)
-          /*<<dynarray.ml:302:56>>*/ throw caml_exn_with_arg(Dummy_found, i);
+          /*<<dynarray.ml:302:56>>*/ caml_raise_exn_with_arg(Dummy_found, i);
          /*<<dynarray.ml:302:50>>*/ if(_w_ === i){_w_ = values; break;}
         i = i + 1 | 0;
        }
@@ -32949,7 +32873,7 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn[1] !== Dummy_found) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn[1] !== Dummy_found) caml_reraise_exn(exn);
      var
       i$1 = exn[2],
       values$0 =
@@ -33039,10 +32963,10 @@
    "use strict";
    var
     runtime = globalThis.jsoo_runtime,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_string_length = runtime.caml_ml_string_length,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_get = runtime.caml_string_get,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
@@ -33722,7 +33646,7 @@
      msg =  /*<<format.ml:883:34>>*/ _N_[1],
      _N_ =
         /*<<format.ml:885:28>>*/ Stdlib[28]("Format.pp_set_geometry: ", msg);
-     /*<<format.ml:885:62>>*/ throw caml_exn_with_arg(Stdlib[6], _N_);
+     /*<<format.ml:885:62>>*/ caml_raise_exn_with_arg(Stdlib[6], _N_);
     /*<<format.ml:887:39>>*/ }
    function pp_safe_set_geometry(state, max_indent, margin){
     var geometry =  /*<<format.ml:890:2>>*/ [0, max_indent, margin];
@@ -33997,7 +33921,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn[1] === Stdlib[11])  /*<<format.ml:1113:22>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<format.ml:1113:24>>*/ }
    var
@@ -35411,9 +35335,9 @@
    var
     runtime = globalThis.jsoo_runtime,
     caml_check_bound = runtime.caml_check_bound,
-    caml_exn_with_arg = runtime.caml_exn_with_arg,
     caml_get_global = runtime.caml_get_global,
-    caml_obj_tag = runtime.caml_obj_tag;
+    caml_obj_tag = runtime.caml_obj_tag,
+    caml_raise_exn_with_arg = runtime.caml_raise_exn_with_arg;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
             ? f(a0)
@@ -35445,8 +35369,8 @@
              function(x){
               var fn =  /*<<camlinternalMod.ml:28:38>>*/ modu[i$1 + 1];
                /*<<camlinternalMod.ml:29:9>>*/ if(fn$0 === fn)
-                /*<<camlinternalMod.ml:30:11>>*/ throw caml_exn_with_arg
-                      (Stdlib[15], loc);
+                /*<<camlinternalMod.ml:30:11>>*/ caml_raise_exn_with_arg
+                (Stdlib[15], loc);
                /*<<camlinternalMod.ml:32:11>>*/ return caml_call1(fn, x) /*<<camlinternalMod.ml:32:16>>*/ ;
              };
           let fn$0 = fn;
@@ -35463,8 +35387,8 @@
              function(_c_){
               var l =  /*<<camlinternalMod.ml:37:28>>*/ modu[i$0 + 1];
                /*<<camlinternalMod.ml:38:11>>*/ if(l$0 === l)
-                /*<<camlinternalMod.ml:39:13>>*/ throw caml_exn_with_arg
-                      (Stdlib[15], loc);
+                /*<<camlinternalMod.ml:39:13>>*/ caml_raise_exn_with_arg
+                (Stdlib[15], loc);
                /*<<camlinternalMod.ml:41:13>>*/ _c_ = caml_obj_tag(l);
               return 250 === _c_
                       ? l[1]
@@ -35532,8 +35456,8 @@
            j = j + 1 | 0;
           }
          }
-          /*<<camlinternalMod.ml:72:22>>*/ throw caml_exn_with_arg
-                (Assert_failure, _a_);
+          /*<<camlinternalMod.ml:72:22>>*/ caml_raise_exn_with_arg
+          (Assert_failure, _a_);
         }
          /*<<camlinternalMod.ml:68:5>>*/ modu[i + 1] = n$0;
        }
@@ -35548,8 +35472,8 @@
      }
       /*<<camlinternalMod.ml:82:2>>*/ return 0;
     }
-     /*<<camlinternalMod.ml:81:19>>*/ throw caml_exn_with_arg
-           (Assert_failure, _b_);
+     /*<<camlinternalMod.ml:81:19>>*/ caml_raise_exn_with_arg
+     (Assert_failure, _b_);
     /*<<camlinternalMod.ml:84:6>>*/ }
    function update_mod(shape, o, n){
      /*<<camlinternalMod.ml:87:2>>*/ if
@@ -35913,7 +35837,8 @@
     caml_array_make = runtime.caml_array_make,
     caml_check_bound = runtime.caml_check_bound,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
+    caml_raise_exn = runtime.caml_raise_exn,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_wrap_exception = runtime.caml_wrap_exception;
    function caml_call1(f, a0){
     return (f.l >= 0 ? f.l : f.l = f.length) === 1
@@ -36150,8 +36075,7 @@
          [_c_ + 1];
       /*<<ephemeron.ml:241:51>>*/ for(;;){
        /*<<ephemeron.ml:218:21>>*/ if(! _c_)
-        /*<<ephemeron.ml:220:10>>*/ throw caml_maybe_attach_backtrace
-              (Stdlib[8], 1);
+        /*<<ephemeron.ml:220:10>>*/ caml_raise_exn(Stdlib[8]);
       var hk =  /*<<ephemeron.ml:218:21>>*/ _c_[1], rest = _c_[3], c = _c_[2];
        /*<<ephemeron.ml:221:31>>*/ if(hkey === hk)
         /*<<ephemeron.ml:222:22>>*/ if(! caml_call2(H[3], c, key)){
@@ -36237,8 +36161,7 @@
       var param = l;
       for(;;){
         /*<<ephemeron.ml:290:31>>*/ if(! param)
-         /*<<ephemeron.ml:291:19>>*/ throw caml_maybe_attach_backtrace
-               (Stdlib[8], 1);
+         /*<<ephemeron.ml:291:19>>*/ caml_raise_exn(Stdlib[8]);
        var
         hk =  /*<<ephemeron.ml:290:31>>*/ param[1],
         next = param[3],
@@ -36256,7 +36179,7 @@
      }
      catch(exn$0){
       var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-      if(exn !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn, 0);
+      if(exn !== Stdlib[8]) caml_reraise_exn(exn);
       var
        container =  /*<<ephemeron.ml:304:24>>*/ caml_call2(H[1], key, info);
        /*<<ephemeron.ml:305:8>>*/ caml_check_bound(h[2], i)[i + 1] = [0, hkey, container, l];
@@ -36837,20 +36760,17 @@
     var l =  /*<<ephemeron.ml:631:12>>*/ length$1(eph);
      /*<<ephemeron.ml:632:4>>*/ try{
      if(l !== keys.length - 1)
-       /*<<ephemeron.ml:633:37>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[3], 1);
+       /*<<ephemeron.ml:633:37>>*/ caml_raise_exn(Stdlib[3]);
      var _c_ =  /*<<ephemeron.ml:634:6>>*/ l - 1 | 0;
      if(_c_ >= 0){
       var i = 0;
       for(;;){
        var match =  /*<<ephemeron.ml:635:14>>*/ get_key$0(eph, i);
         /*<<ephemeron.ml:635:27>>*/ if(! match)
-         /*<<ephemeron.ml:636:18>>*/ throw caml_maybe_attach_backtrace
-               (Stdlib[3], 1);
+         /*<<ephemeron.ml:636:18>>*/ caml_raise_exn(Stdlib[3]);
        var k =  /*<<ephemeron.ml:635:27>>*/ match[1];
         /*<<ephemeron.ml:637:27>>*/ if(k !== caml_check_bound(keys, i)[i + 1])
-         /*<<ephemeron.ml:638:20>>*/ throw caml_maybe_attach_backtrace
-               (Stdlib[3], 1);
+         /*<<ephemeron.ml:638:20>>*/ caml_raise_exn(Stdlib[3]);
         /*<<ephemeron.ml:637:35>>*/ if(_c_ === i) break;
        i = i + 1 | 0;
       }
@@ -36860,7 +36780,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn === Stdlib[3])  /*<<ephemeron.ml:641:17>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<ephemeron.ml:641:21>>*/ }
    function MakeSeeded$2(H){
@@ -37024,8 +36944,7 @@
    function test_keys$0(k, e){
      /*<<ephemeron.ml:711:6>>*/ try{
       /*<<ephemeron.ml:712:11>>*/ if(length$1(e) !== k.length - 1)
-       /*<<ephemeron.ml:712:43>>*/ throw caml_maybe_attach_backtrace
-             (Stdlib[3], 1);
+       /*<<ephemeron.ml:712:43>>*/ caml_raise_exn(Stdlib[3]);
      var _a_ =  /*<<ephemeron.ml:713:8>>*/ k.length - 2 | 0;
      if(_a_ >= 0){
       var i = 0;
@@ -37039,8 +36958,7 @@
          continue;
         }
        }
-        /*<<ephemeron.ml:716:17>>*/ throw caml_maybe_attach_backtrace
-              (Stdlib[3], 1);
+        /*<<ephemeron.ml:716:17>>*/ caml_raise_exn(Stdlib[3]);
       }
      }
      return 1;
@@ -37048,7 +36966,7 @@
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
      if(exn === Stdlib[3])  /*<<ephemeron.ml:719:19>>*/ return 0;
-      /*<<?>>*/ throw caml_maybe_attach_backtrace(exn, 0);
+      /*<<?>>*/ caml_reraise_exn(exn);
     }
     /*<<ephemeron.ml:719:24>>*/ }
    function remove$1(b, k){
@@ -37123,8 +37041,8 @@
     runtime = globalThis.jsoo_runtime,
     caml_equal = runtime.caml_equal,
     caml_get_global = runtime.caml_get_global,
-    caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
     caml_ml_string_length = runtime.caml_ml_string_length,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_get = runtime.caml_string_get,
     caml_trampoline = runtime.caml_trampoline,
     caml_trampoline_return = runtime.caml_trampoline_return,
@@ -37244,7 +37162,7 @@
    }
    catch(exn$0){
     var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-    if(exn !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn, 0);
+    if(exn !== Stdlib[8]) caml_reraise_exn(exn);
     temp_dir_name = "/tmp";
    }
    function quote(s){
@@ -37857,9 +37775,9 @@
      }
      catch(e$0){
       var e =  /*<<?>>*/ caml_wrap_exception(e$0);
-      if(e[1] !== Stdlib[11]) throw caml_maybe_attach_backtrace(e, 0);
+      if(e[1] !== Stdlib[11]) caml_reraise_exn(e);
        /*<<filename.ml:349:6>>*/ if(20 <= counter)
-        /*<<filename.ml:349:28>>*/ throw caml_maybe_attach_backtrace(e, 0);
+        /*<<filename.ml:349:28>>*/ caml_reraise_exn(e);
       var counter$0 =  /*<<filename.ml:349:41>>*/ counter + 1 | 0;
       counter = counter$0;
      }
@@ -37889,9 +37807,9 @@
      }
      catch(e$0){
       var e =  /*<<?>>*/ caml_wrap_exception(e$0);
-      if(e[1] !== Stdlib[11]) throw caml_maybe_attach_backtrace(e, 0);
+      if(e[1] !== Stdlib[11]) caml_reraise_exn(e);
        /*<<filename.ml:361:6>>*/ if(20 <= counter)
-        /*<<filename.ml:361:28>>*/ throw caml_maybe_attach_backtrace(e, 0);
+        /*<<filename.ml:361:28>>*/ caml_reraise_exn(e);
       var counter$0 =  /*<<filename.ml:361:41>>*/ counter + 1 | 0;
       counter = counter$0;
      }
@@ -37918,9 +37836,9 @@
      }
      catch(e$0){
       var e =  /*<<?>>*/ caml_wrap_exception(e$0);
-      if(e[1] !== Stdlib[11]) throw caml_maybe_attach_backtrace(e, 0);
+      if(e[1] !== Stdlib[11]) caml_reraise_exn(e);
        /*<<filename.ml:372:6>>*/ if(20 <= counter)
-        /*<<filename.ml:372:28>>*/ throw caml_maybe_attach_backtrace(e, 0);
+        /*<<filename.ml:372:28>>*/ caml_reraise_exn(e);
       var counter$0 =  /*<<filename.ml:372:41>>*/ counter + 1 | 0;
       counter = counter$0;
      }
@@ -38805,6 +38723,8 @@
     caml_fresh_oo_id = runtime.caml_fresh_oo_id,
     caml_get_global = runtime.caml_get_global,
     caml_maybe_attach_backtrace = runtime.caml_maybe_attach_backtrace,
+    caml_raise_exn_notrace = runtime.caml_raise_exn_notrace,
+    caml_reraise_exn = runtime.caml_reraise_exn,
     caml_restore_raw_backtrace = runtime.caml_restore_raw_backtrace,
     caml_wrap_exception = runtime.caml_wrap_exception,
     jsoo_effect_not_supported = runtime.jsoo_effect_not_supported;
@@ -38913,7 +38833,7 @@
     }
     function effc(eff, k){
       /*<<effect.ml:115:6>>*/ if(eff === Initial_setup)
-       /*<<effect.ml:116:29>>*/ throw [0, E, k];
+       /*<<effect.ml:116:29>>*/ caml_raise_exn_notrace([0, E, k]);
       /*<<effect.ml:117:13>>*/ return error(0) /*<<effect.ml:117:21>>*/ ;
     }
     var s =  /*<<effect.ml:119:12>>*/ caml_alloc_stack(error, error, effc);
@@ -38923,7 +38843,7 @@
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
-     if(exn[1] !== E) throw caml_maybe_attach_backtrace(exn, 0);
+     if(exn[1] !== E) caml_reraise_exn(exn);
      var k = exn[2];
       /*<<effect.ml:121:23>>*/ return k;
     }
