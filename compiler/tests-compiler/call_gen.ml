@@ -64,10 +64,7 @@ module M1 = struct
       //end
       function f_prime(g){
        try{return caml_call2(g, 1, 2);}
-       catch(e$0){
-        var e = caml_wrap_exception(e$0);
-        throw caml_maybe_attach_backtrace(e, 0);
-       }
+       catch(e$0){var e = caml_wrap_exception(e$0); caml_reraise_exn(e);}
       }
       //end
       function g(param){

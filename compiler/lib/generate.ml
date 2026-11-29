@@ -332,7 +332,10 @@ module Share = struct
         ; "caml_wrap_exception"
         ; "caml_list_of_js_array"
         ; "caml_maybe_attach_backtrace"
-        ; "caml_exn_with_arg"
+        ; "caml_raise_exn"
+        ; "caml_reraise_exn"
+        ; "caml_raise_exn_notrace"
+        ; "caml_raise_exn_with_arg"
         ; "jsoo_effect_not_supported"
         ; "caml_int64_create_lo_mi_hi"
         ; "caml_stack_check_depth"
@@ -1707,39 +1710,50 @@ let _ =
   register_un_prim "caml_js_typeof" `Mutator (fun cx _ -> J.EUn (J.Typeof, cx))
 
 (****)
-(* when raising ocaml exception and [improved_stacktrace] is enabled,
-   tag the ocaml exception with a Javascript error (that contain js stacktrace).
-   {[ throw e ]}
-   becomes
-   {[ throw (caml_exn_with_js_backtrace(e,false)) ]}
-*)
-let throw_statement ctx cx k loc =
+(* An exception is raised by calling a runtime function which performs the
+   throw, and attaches a backtrace if needed: [caml_raise_exn(e);]. As far
+   as the JavaScript syntax goes, control continues after the call. This is
+   harmless: the code generator knows that it does not (the [never] flag of
+   [compile_conditional]), and the analyses performed on the generated
+   code just see more paths than there are.
+
+   Throwing from a small dedicated function is cheaper than an inline
+   [throw]: V8 computes the source location of each throw, which takes a
+   time proportional to the size of the code preceding the throw in the
+   function (see compiler/perf-notes/raise-function).
+
+   When [inline] is set, we use a [throw] statement instead. This is for
+   functions which do nothing but raise an exception, such as [failwith]:
+   they are already small dedicated functions, and going through a second
+   one would only add the cost of a call. *)
+let throw_statement ~inline ctx cx k loc =
+  let call name args =
+    [ ( J.Expression_statement
+          (J.call (Share.get_prim (runtime_fun ctx) name ctx.share) args loc)
+      , loc )
+    ]
+  in
   match (k : [ `Normal | `Reraise | `Notrace ]), cx with
-  | `Notrace, _ -> [ J.Throw_statement cx, loc ]
-  (* [raise (E arg)]: the exception is built and the backtrace attached by
-     a single runtime function. *)
-  | `Normal, J.EArr [ J.Element (J.ENum tag); J.Element exn; J.Element arg ]
-    when J.Num.is_zero tag && Primitive.exists "caml_exn_with_arg" ->
-      [ ( J.Throw_statement
-            (J.call
-               (Share.get_prim (runtime_fun ctx) "caml_exn_with_arg" ctx.share)
-               [ exn; arg ]
-               loc)
-        , loc )
-      ]
-  | ((`Normal | `Reraise) as m), _ ->
+  | `Notrace, _ when inline -> [ J.Throw_statement cx, loc ]
+  | ((`Normal | `Reraise) as m), _ when inline ->
       let force =
         match m with
-        | `Normal -> true
-        | `Reraise -> false
+        | `Normal -> 1
+        | `Reraise -> 0
       in
       [ ( J.Throw_statement
             (J.call
                (Share.get_prim (runtime_fun ctx) "caml_maybe_attach_backtrace" ctx.share)
-               [ cx; (if force then int 1 else int 0) ]
+               [ cx; int force ]
                loc)
         , loc )
       ]
+  (* [raise (E arg)]: the exception is also built by the runtime function *)
+  | `Normal, J.EArr [ J.Element (J.ENum tag); J.Element exn; J.Element arg ]
+    when J.Num.is_zero tag -> call "caml_raise_exn_with_arg" [ exn; arg ]
+  | `Normal, _ -> call "caml_raise_exn" [ cx ]
+  | `Reraise, _ -> call "caml_reraise_exn" [ cx ]
+  | `Notrace, _ -> call "caml_raise_exn_notrace" [ cx ]
 
 let remove_unused_tail_args ctx exact trampolined args =
   if exact && not trampolined
@@ -2705,7 +2719,9 @@ and compile_conditional st queue ~fall_through loc last scope_stack : _ * _ =
         let instrs =
           let* cx = access ~ctx x in
           let* loc = statement_loc loc in
-          return (throw_statement st.ctx cx k loc)
+          (* A function made of a single block does nothing but raise *)
+          let inline = Addr.Set.cardinal (Structure.get_nodes st.structure) = 1 in
+          return (throw_statement ~inline st.ctx cx k loc)
         in
         true, flush_all queue loc instrs
     | Stop ->

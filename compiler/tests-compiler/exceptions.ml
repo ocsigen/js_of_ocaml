@@ -37,27 +37,24 @@ let prevent_inline = some_name
     {|
     function some_name(param){
      try{
-      try{throw caml_maybe_attach_backtrace(Stdlib[8], 1);}
+      try{caml_raise_exn(Stdlib[8]);}
       catch(x$0){var x = caml_wrap_exception(x$0), i = x;}
      }
      catch(i$0){i = caml_wrap_exception(i$0);}
-     throw caml_maybe_attach_backtrace(i, 1);
+     caml_raise_exn(i);
     }
     //end
     |}];
   print_fun_decl (program ~debug:false) None;
   [%expect
     {|
-    function _a_(_b_){
+    function _a_(_a_){
      try{
-      try{throw caml_maybe_attach_backtrace(Stdlib[8], 1);}
-      catch(_b_){var _a_ = caml_wrap_exception(_b_);}
+      try{caml_raise_exn(Stdlib[8]);}
+      catch(_c_){var _b_ = caml_wrap_exception(_c_);}
      }
-     catch(_b_){
-      _a_ = caml_wrap_exception(_b_);
-      throw caml_maybe_attach_backtrace(_a_, 1);
-     }
-     throw caml_maybe_attach_backtrace(_a_, 1);
+     catch(_b_){_a_ = caml_wrap_exception(_b_); caml_raise_exn(_a_);}
+     caml_raise_exn(_b_);
     }
     //end
     |}]

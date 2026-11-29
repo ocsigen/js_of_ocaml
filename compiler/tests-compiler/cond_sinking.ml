@@ -252,7 +252,7 @@ let%expect_test "in a try body" =
      }
      catch(exn){
       c = caml_wrap_exception(exn);
-      if(c !== Stdlib[3]) throw caml_maybe_attach_backtrace(c, 0);
+      if(c !== Stdlib[3]) caml_reraise_exn(c);
      }
      return use(r[1]);
     }

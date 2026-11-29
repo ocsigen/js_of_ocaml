@@ -111,7 +111,10 @@ From +effect.js:
 jsoo_effect_not_supported
 
 From +fail.js:
-caml_exn_with_arg
+caml_raise_exn
+caml_raise_exn_notrace
+caml_raise_exn_with_arg
+caml_reraise_exn
 
 From +fs.js:
 caml_ba_map_file

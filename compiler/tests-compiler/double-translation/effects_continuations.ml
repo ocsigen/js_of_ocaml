@@ -107,28 +107,23 @@ let%expect_test "test-compiler/lib-effects/test1.ml" =
      try{var n = caml_int_of_string(s);}
      catch(exn$0){
       var exn = caml_wrap_exception(exn$0);
-      if(exn[1] !== Stdlib[7]) throw caml_maybe_attach_backtrace(exn, 0);
+      if(exn[1] !== Stdlib[7]) caml_reraise_exn(exn);
       n = 0;
      }
-     try{
-      if(caml_string_equal(s, cst))
-       throw caml_maybe_attach_backtrace(Stdlib[8], 1);
-      var m = 7;
-     }
+     try{if(caml_string_equal(s, cst)) caml_raise_exn(Stdlib[8]); var m = 7;}
      catch(exn){
       var exn$0 = caml_wrap_exception(exn);
-      if(exn$0 !== Stdlib[8]) throw caml_maybe_attach_backtrace(exn$0, 0);
+      if(exn$0 !== Stdlib[8]) caml_reraise_exn(exn$0);
       m = 0;
      }
      try{
-      if(caml_string_equal(s, cst))
-       throw caml_maybe_attach_backtrace(Stdlib[8], 1);
+      if(caml_string_equal(s, cst)) caml_raise_exn(Stdlib[8]);
       return [0, [0, caml_call1(Stdlib[79], cst_toto), n, m]];
      }
      catch(exn){
       var exn$1 = caml_wrap_exception(exn);
       if(exn$1 === Stdlib[8]) return 0;
-      throw caml_maybe_attach_backtrace(exn$1, 0);
+      caml_reraise_exn(exn$1);
      }
     }
     //end
@@ -142,11 +137,7 @@ let%expect_test "test-compiler/lib-effects/test1.ml" =
       }
       n = 0;
      }
-     try{
-      if(caml_string_equal(s, cst))
-       throw caml_maybe_attach_backtrace(Stdlib[8], 1);
-      var m = 7;
-     }
+     try{if(caml_string_equal(s, cst)) caml_raise_exn(Stdlib[8]); var m = 7;}
      catch(exn$0){
       var exn$1 = caml_wrap_exception(exn$0);
       if(exn$1 !== Stdlib[8]){

@@ -114,11 +114,7 @@ let%expect_test "test-compiler/lib-effects/test1.ml" =
       }
       n = 0;
      }
-     try{
-      if(caml_string_equal(s, cst))
-       throw caml_maybe_attach_backtrace(Stdlib[8], 1);
-      var m = 7;
-     }
+     try{if(caml_string_equal(s, cst)) caml_raise_exn(Stdlib[8]); var m = 7;}
      catch(exn){
       var exn$0 = caml_wrap_exception(exn);
       if(exn$0 !== Stdlib[8]){
