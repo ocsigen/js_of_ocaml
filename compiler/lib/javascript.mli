@@ -207,7 +207,7 @@ and expression =
   *)
   | EBin of binop * expression * expression
   | EUn of unop * expression
-  | ECall of expression * access_kind * arguments * location
+  | ECall of expression * access_kind * arguments * call_kind * location
   | ECallTemplate of expression * template * location
   | EAccess of expression * access_kind * expression
   | EDot of expression * access_kind * identifier
@@ -253,6 +253,10 @@ and access_kind =
   | ANormal (* [a.b]: not part of an optional chain *)
   | ANullish (* [a?.b] *)
   | AChain (* [.c] in [a?.b.c]: part of the optional chain of its object *)
+
+and call_kind =
+  | CReturns (* an ordinary call *)
+  | CNoReturn (* the function never returns: it always raises an exception *)
 
 (****)
 
@@ -483,6 +487,9 @@ val dot : expression -> identifier -> expression
 val array : expression list -> expression
 
 val call : expression -> expression list -> location -> expression
+
+val call_noreturn : expression -> expression list -> location -> expression
+(** A call to a function which never returns (see {!call_kind}). *)
 
 val variable_declaration :
   ?kind:variable_declaration_kind -> (ident * initialiser) list -> statement

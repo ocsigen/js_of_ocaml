@@ -355,7 +355,7 @@ and expression =
   | EAssignTarget of assignment_target
   | EBin of binop * expression * expression
   | EUn of unop * expression
-  | ECall of expression * access_kind * arguments * location
+  | ECall of expression * access_kind * arguments * call_kind * location
   | ECallTemplate of expression * template * location
   | EAccess of expression * access_kind * expression
   | EDot of expression * access_kind * identifier
@@ -400,6 +400,10 @@ and access_kind =
   | ANormal (* [a.b]: not part of an optional chain *)
   | ANullish (* [a?.b] *)
   | AChain (* [.c] in [a?.b.c]: part of the optional chain of its object *)
+
+and call_kind =
+  | CReturns (* an ordinary call *)
+  | CNoReturn (* the function never returns: it always raises an exception *)
 
 (****)
 
@@ -665,7 +669,7 @@ end)
 
 let rec is_optional_chain e =
   match e with
-  | ECall (e, kind, _, _)
+  | ECall (e, kind, _, _, _)
   | EAccess (e, kind, _)
   | EDot (e, kind, _)
   | EDotPrivate (e, kind, _) -> (
@@ -682,7 +686,10 @@ let variable_declaration ?(kind = Var) l =
 
 let array l = EArr (List.map l ~f:(fun x -> Element x))
 
-let call f args loc = ECall (f, ANormal, List.map args ~f:(fun x -> Arg x), loc)
+let call f args loc = ECall (f, ANormal, List.map args ~f:(fun x -> Arg x), CReturns, loc)
+
+let call_noreturn f args loc =
+  ECall (f, ANormal, List.map args ~f:(fun x -> Arg x), CNoReturn, loc)
 
 let list list = { list; rest = None }
 

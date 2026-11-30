@@ -74,8 +74,11 @@ end = struct
         let open Javascript in
         (match x with
         | ECall
-            (EVar (S { name = Utf8 "caml_named_value"; _ }), _, [ Arg (EStr (Utf8 v)) ], _)
-          -> all := StringSet.add v !all
+            ( EVar (S { name = Utf8 "caml_named_value"; _ })
+            , _
+            , [ Arg (EStr (Utf8 v)) ]
+            , _
+            , _ ) -> all := StringSet.add v !all
         | _ -> ());
         self#expression x
     end

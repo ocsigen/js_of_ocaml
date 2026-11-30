@@ -154,6 +154,7 @@ let rec is_allocation_expr assignments expr =
              })
       , _
       , args
+      , _
       , _ ) ->
       (* These functions are used to define constants. With separate
          compilation, a different naming scheme is used, but we mostly

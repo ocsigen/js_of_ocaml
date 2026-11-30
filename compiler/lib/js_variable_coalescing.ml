@@ -362,6 +362,10 @@ let build_cfg stmts candidates param_vars =
   let rec visit_stmt context exit stmt =
     match stmt with
     | Block stmts -> visit_stmts context exit stmts
+    | Expression_statement (ECall (_, _, _, CNoReturn, _) as e) ->
+        (* Control does not continue after the call, as for a [throw] *)
+        let u, _ = expr_use_def e in
+        add_node (Use u) []
     | Expression_statement e ->
         let u, d = expr_use_def e in
         let entry = add_node (DefUse (d, u)) [ exit ] in

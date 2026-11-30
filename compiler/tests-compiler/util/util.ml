@@ -560,6 +560,7 @@ class find_double_function_declaration r n =
                               , Utf8 "caml_cps_closure" ) )
                         , _
                         , [ Arg e1; Arg e2 ]
+                        , _
                         , _ )
                     , _ ) ) as var_decl ->
                 let decls = var_decl, e1, e2 in

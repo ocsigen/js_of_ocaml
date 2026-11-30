@@ -41,7 +41,8 @@ class macro_mapper ~flags =
             super#expression x
       in
       match x with
-      | J.ECall (J.EVar (J.S { name = Utf8 name; _ }), (ANormal | ANullish), args, _) -> (
+      | J.ECall (J.EVar (J.S { name = Utf8 name; _ }), (ANormal | ANullish), args, _, _)
+        -> (
           match name, args with
           | "FLAG", [ J.Arg (J.EStr (Utf8 s)) ] ->
               at_link_time (fun () ->

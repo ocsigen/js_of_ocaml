@@ -438,7 +438,7 @@ struct
           (* We force parens around the function in that case.*)
           false
       | ECallTemplate (e, _, _)
-      | ECall (e, ANormal, _, _)
+      | ECall (e, ANormal, _, _, _)
       | EAccess (e, ANormal, _)
       | EDot (e, ANormal, _)
       | EDotPrivate (e, ANormal, _)
@@ -446,7 +446,7 @@ struct
           (* The optional chain is put between parentheses *)
           false
       | ECallTemplate (e, _, _)
-      | ECall (e, _, _, _)
+      | ECall (e, _, _, _, _)
       | EAccess (e, _, _)
       | EDot (e, _, _)
       | EDotPrivate (e, _, _) -> traverse CallOrMemberExpression e
@@ -500,7 +500,7 @@ struct
           (* We force parens around the function in that case.*)
           false
       | ECallTemplate (e, _, _)
-      | ECall (e, _, _, _)
+      | ECall (e, _, _, _, _)
       | EAccess (e, _, _)
       | EDot (e, _, _)
       | EDotPrivate (e, _, _) -> traverse CallOrMemberExpression e
@@ -718,7 +718,7 @@ struct
         then (
           PP.string f ")";
           PP.end_group f)
-    | ECall (e, access_kind, el, loc) ->
+    | ECall (e, access_kind, el, _, loc) ->
         (* Need parentheses also if within an expression [new e] *)
         if Prec.(l = NewExpression || l > CallOrMemberExpression)
         then (

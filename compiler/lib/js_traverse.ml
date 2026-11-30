@@ -558,13 +558,13 @@ class map : mapper =
           if phys_equal e1' e1 && phys_equal t' t && phys_equal loc' loc
           then x
           else ECallTemplate (e1', t', loc')
-      | ECall (e1, ak, e2, loc) ->
+      | ECall (e1, ak, e2, ck, loc) ->
           let e1' = m#expression e1 in
           let e2' = List.map_sharing e2 ~f:m#argument in
           let loc' = m#loc loc in
           if phys_equal e1' e1 && phys_equal e2' e2 && phys_equal loc' loc
           then x
-          else ECall (e1', ak, e2', loc')
+          else ECall (e1', ak, e2', ck, loc')
       | EAccess (e1, ak, e2) ->
           let e1' = m#expression e1 in
           let e2' = m#expression e2 in
@@ -965,7 +965,7 @@ class iter : iterator =
                     m#method_ x
                 | TargetPropertySpread e -> m#expression e))
       | EUn (_, e1) -> m#expression e1
-      | ECall (e1, _ak, e2, _) ->
+      | ECall (e1, _ak, e2, _, _) ->
           m#expression e1;
           List.iter e2 ~f:m#argument
       | ECallTemplate (e1, a, _) ->
@@ -1103,6 +1103,7 @@ let share_constant js =
             ( EVar (S { var = None; name = Utf8 "require"; _ })
             , (ANormal | ANullish)
             , [ Arg (EStr _) ]
+            , _
             , _ ) -> ()
         | EStr _ | ENum _ -> (
             match ExprTbl.find count e with
@@ -1168,6 +1169,7 @@ let share_constant js =
               ( EVar (S { var = None; name = Utf8 "require"; _ })
               , (ANormal | ANullish)
               , [ Arg (EStr _) ]
+              , _
               , _ ) -> e
           | (EStr _ | ENum _) as x -> (
               match ExprTbl.find_opt all x with

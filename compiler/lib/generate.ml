@@ -1712,10 +1712,9 @@ let _ =
 (****)
 (* An exception is raised by calling a runtime function which performs the
    throw, and attaches a backtrace if needed: [caml_raise_exn(e);]. As far
-   as the JavaScript syntax goes, control continues after the call. This is
-   harmless: the code generator knows that it does not (the [never] flag of
-   [compile_conditional]), and the analyses performed on the generated
-   code just see more paths than there are.
+   as the JavaScript syntax goes, control continues after the call. The
+   call is thus marked as never returning ([Javascript.CNoReturn]), for
+   the passes which analyze the control flow of the generated code.
 
    Throwing from a small dedicated function is cheaper than an inline
    [throw]: V8 computes the source location of each throw, which takes a
@@ -1729,7 +1728,7 @@ let _ =
 let throw_statement ~inline ctx cx k loc =
   let call name args =
     [ ( J.Expression_statement
-          (J.call (Share.get_prim (runtime_fun ctx) name ctx.share) args loc)
+          (J.call_noreturn (Share.get_prim (runtime_fun ctx) name ctx.share) args loc)
       , loc )
     ]
   in

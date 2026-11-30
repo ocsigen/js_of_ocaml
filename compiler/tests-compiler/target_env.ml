@@ -71,7 +71,7 @@ class find_require r =
 
     method! expression e =
       (match e with
-      | ECall (EVar (Jsoo.Javascript.S { name = Utf8 "require"; loc; _ }), _, args, _)
+      | ECall (EVar (Jsoo.Javascript.S { name = Utf8 "require"; loc; _ }), _, args, _, _)
         -> (
           match args with
           | [ Arg name ] -> (
