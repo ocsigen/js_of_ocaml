@@ -104,7 +104,7 @@ function caml_obj_set_tag(x, tag) {
   SET_TAG(x, tag);
   return 0;
 }
-//Provides: caml_obj_block const (const,const)
+//Provides: caml_obj_block (const,const)
 //Requires: caml_check_array_length, caml_check_float_array_length
 //Requires: caml_array_alloc_packed, caml_floatarray_alloc_packed
 function caml_obj_block(tag, size) {

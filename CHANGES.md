@@ -163,6 +163,10 @@
 * Runtime: the marshaling primitives (`Marshal.to_string`, `Marshal.to_bytes`,
   `Marshal.from_bytes`, `Marshal.data_size`) are no longer annotated as
   mutable, so that an ignored call which raises is not removed (#2552, #2554)
+* Runtime: the primitives which can raise `Invalid_argument` (`Array.make`,
+  `Array.append`, `Bytes.create`, formatting with an invalid format, ...) are
+  no longer annotated as pure or mutable, so that an ignored call is not
+  removed
 * Runtime/JS: `Marshal` keeps the sign of `-0.`, which was read back as `+0.`
   (#2650)
 * Runtime: `Str.replace_matched` raises `Invalid_argument` when a group
