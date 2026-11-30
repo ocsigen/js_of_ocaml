@@ -19,7 +19,7 @@
 open! Stdlib
 open Code
 
-let debug = Debug.find "raising-calls"
+let stats = Debug.find "stats"
 
 let times = Debug.find "times"
 
@@ -132,27 +132,30 @@ let cold_exceptions ?info p =
             | _ -> false)
           s
 
-let f ~in_cps ~trampolined_calls p info =
-  let t = Timer.make () in
-  let call_info = Call_graph_analysis.f p info in
-  let cold = cold_exceptions ~info p in
-  let cold_raises =
-    Addr.Map.fold
-      (fun _ block s ->
-        match block.branch with
-        | Raise (x, _) when cold x -> Var.Set.add x s
-        | _ -> s)
-      p.blocks
-      Var.Set.empty
-  in
-  (* With effects, the result of a CPS call or of a trampolined call is
-     not tested: such calls are not rewritten, so that they call the
-     wrapper of a wrapped function, and the functions only called
-     directly that they call cannot be raising. A CPS call to a function
-     with a CPS version (double translation) is fine, as it calls the
-     CPS version. CPS functions cannot be raising: their result is the
-     one of their continuation. *)
-  let cps_site x = Var.Set.mem x in_cps || Var.Set.mem x trampolined_calls in
+(* The exceptions raised by a [Raise] which are seldom caught, and are
+   thus thrown *)
+let cold_raises ~cold p =
+  Addr.Map.fold
+    (fun _ block s ->
+      match block.branch with
+      | Raise (x, _) when cold x -> Var.Set.add x s
+      | _ -> s)
+    p.blocks
+    Var.Set.empty
+
+(* With effects, the result of a CPS call or of a trampolined call is
+   not tested: such calls are not rewritten, so that they call the
+   wrapper of a wrapped function, and the functions only called
+   directly that they call cannot be raising. A CPS call to a function
+   with a CPS version (double translation) is fine, as it calls the
+   CPS version. CPS functions cannot be raising: their result is the
+   one of their continuation. *)
+let cps_site ~in_cps ~trampolined_calls x =
+  Var.Set.mem x in_cps || Var.Set.mem x trampolined_calls
+
+(* The functions called at a CPS or trampolined call site whose result
+   is not tested *)
+let unchecked_callees ~in_cps ~trampolined_calls p info =
   let unchecked_callees = Var.Hashtbl.create 16 in
   if not (Var.Set.is_empty in_cps && Var.Set.is_empty trampolined_calls)
   then
@@ -160,7 +163,7 @@ let f ~in_cps ~trampolined_calls p info =
       (fun _ block ->
         List.iter block.body ~f:(fun i ->
             match i with
-            | Let (x, Apply { f; _ }) when cps_site x -> (
+            | Let (x, Apply { f; _ }) when cps_site ~in_cps ~trampolined_calls x -> (
                 if Var.idx f < Var.Tbl.length info.Global_flow.info_approximation
                 then
                   match Var.Tbl.get info.Global_flow.info_approximation f with
@@ -176,13 +179,28 @@ let f ~in_cps ~trampolined_calls p info =
                         known)
             | _ -> ()))
       p.blocks;
+  unchecked_callees
+
+type known_call =
+  { caller : Var.t option  (** The function performing the call *)
+  ; pc : Addr.t  (** The block containing the call *)
+  ; x : Var.t  (** The variable bound to the result *)
+  ; f : Var.t  (** The variable called *)
+  ; g : Var.t  (** The function called *)
+  ; in_handler : bool
+  }
+
+(* The raising functions, and the known calls whose result can be
+   tested *)
+let raising_functions ~in_cps ~trampolined_calls ~cold p info call_info =
+  let unchecked_callees = unchecked_callees ~in_cps ~trampolined_calls p info in
   let known_calls = ref [] in
   let raising =
     Call_graph_analysis.raising_functions
       ~cold
-      ~on_call:(fun h pc x ~f g ~in_handler ->
-        if not (cps_site x)
-        then known_calls := (h, pc, x, f, g, in_handler) :: !known_calls)
+      ~on_call:(fun caller pc x ~f g ~in_handler ->
+        if not (cps_site ~in_cps ~trampolined_calls x)
+        then known_calls := { caller; pc; x; f; g; in_handler } :: !known_calls)
       p
       info
       call_info
@@ -200,16 +218,53 @@ let f ~in_cps ~trampolined_calls p info =
           || Var.Hashtbl.mem unchecked_callees f
              && Call_graph_analysis.direct_calls_only call_info f))
   in
-  (* The bodies of the raising functions which can be called through
-     closures *)
+  raising, !known_calls
+
+(* Where a call to a raising function is performed: under a handler;
+   in a raising function, in tail position or not; outside of a
+   raising function, where the exception is thrown *)
+type context =
+  [ `Handler
+  | `Tail
+  | `Return
+  | `Throw
+  ]
+
+let call_context p raising { caller; pc; x; in_handler; _ } =
+  if in_handler
+  then `Handler
+  else
+    match caller with
+    | Some h when Var.Hashtbl.mem raising h -> (
+        let block = Addr.Map.find pc p.blocks in
+        match block.branch, last_instr block.body with
+        | Return y, Some (Let (x', _)) when Var.equal x y && Var.equal x x' -> `Tail
+        | _ -> `Return)
+    | Some _ | None -> `Throw
+
+type plan =
+  { bodies : Var.t Var.Hashtbl.t
+        (** The bodies of the raising functions which can be called
+            through closures *)
+  ; throw_wrappers : Var.t Var.Hashtbl.t
+        (** The throwing wrappers of raising functions only called
+            directly *)
+  ; body_props : unit Var.Hashtbl.t
+        (** Wrapped functions whose body is retrieved through the wrapper
+            at some call site *)
+  ; calls : (Var.t * context) Var.Hashtbl.t
+        (** The calls to raising functions, with the function called and
+            where the call is performed *)
+  ; call_blocks : unit Addr.Hashtbl.t  (** The blocks containing these calls *)
+  }
+
+let plan p call_info raising known_calls =
   let bodies = Var.Hashtbl.create 16 in
   Var.Hashtbl.iter
     (fun f () ->
       if not (Call_graph_analysis.direct_calls_only call_info f)
       then Var.Hashtbl.replace bodies f (Var.fork f))
     raising;
-  (* The calls to raising functions, with the function called and
-     where the call is performed, and the blocks containing them *)
   let calls = Var.Hashtbl.create 128 in
   let call_blocks = Addr.Hashtbl.create 128 in
   (* Raising functions only called directly get a wrapper as well
@@ -217,25 +272,11 @@ let f ~in_cps ~trampolined_calls p info =
      in non-raising functions: this is shorter than testing the result
      at each call site. *)
   let throw_counts = Var.Hashtbl.create 16 in
-  (* Wrapped functions whose body is retrieved through the wrapper at
-     some call site *)
   let body_props = Var.Hashtbl.create 16 in
-  List.iter !known_calls ~f:(fun (h, pc, x, f, g, in_handler) ->
+  List.iter known_calls ~f:(fun ({ pc; x; f; g; _ } as call) ->
       if Var.Hashtbl.mem raising g
       then (
-        let context =
-          if in_handler
-          then `Handler
-          else
-            match h with
-            | Some h when Var.Hashtbl.mem raising h -> (
-                let block = Addr.Map.find pc p.blocks in
-                match block.branch, last_instr block.body with
-                | Return y, Some (Let (x', _)) when Var.equal x y && Var.equal x x' ->
-                    `Tail
-                | _ -> `Return)
-            | Some _ | None -> `Throw
-        in
+        let context = call_context p raising call in
         Var.Hashtbl.replace calls x (g, context);
         Addr.Hashtbl.replace call_blocks pc ();
         if Poly.equal context `Throw
@@ -252,139 +293,179 @@ let f ~in_cps ~trampolined_calls p info =
   Var.Hashtbl.iter
     (fun f n -> if n >= 3 then Var.Hashtbl.replace throw_wrappers f (Var.fork f))
     throw_counts;
-  let raising_calls = ref Var.Set.empty in
-  let free_pc = ref p.free_pc in
-  let new_blocks = ref [] in
-  let rewrite_call x f args exact =
-    match Var.Hashtbl.find_opt calls x with
-    | Some (g, context) -> (
-        match context, Var.Hashtbl.find_opt bodies g with
-        | `Throw, Some _ ->
-            (* The wrapper throws the exception *)
-            [ Let (x, Apply { f; args; exact }) ]
-        | `Throw, None when Var.Hashtbl.mem throw_wrappers f ->
-            [ Let (x, Apply { f = Var.Hashtbl.find throw_wrappers f; args; exact }) ]
-        | (`Throw | `Return | `Handler | `Tail), None ->
-            (* A sentinel value returned by a tail call is returned as is *)
-            if not (Poly.equal context `Tail)
-            then raising_calls := Var.Set.add x !raising_calls;
-            [ Let (x, Apply { f; args; exact }) ]
-        | (`Return | `Handler | `Tail), Some body ->
-            if not (Poly.equal context `Tail)
-            then raising_calls := Var.Set.add x !raising_calls;
-            if Var.equal f g
-            then [ Let (x, Apply { f = body; args; exact }) ]
-            else
-              (* The body is only in scope where the function is: get
-                 it from the wrapper *)
-              let f' = Var.fork f in
-              [ Let (f', Prim (Extern ("%caml_raising_body", None), [ Pv f ]))
-              ; Let (x, Apply { f = f'; args; exact })
-              ])
-    | None -> [ Let (x, Apply { f; args; exact }) ]
-  in
-  let wrapper params cloc callee =
-    let params' = List.map ~f:Var.fork params in
-    let res = Var.fresh () in
-    let pc = !free_pc in
-    incr free_pc;
-    new_blocks :=
-      ( pc
-      , { params = []
-        ; body = [ Let (res, Apply { f = callee; args = params'; exact = true }) ]
-        ; branch = Return res
-        } )
-      :: !new_blocks;
-    raising_calls := Var.Set.add res !raising_calls;
-    Closure (params', (pc, []), cloc)
-  in
-  (* The wrappers are given their bodies after a whole group of
-     closures, which may be mutually recursive (an event may occur
-     between two closures of a group, see [Generate.collect_closures]).
-     The rewritten instructions [acc] are in reverse order, as are
-     [closures] and [setters]. *)
-  let rec rewrite_body l closures setters acc =
-    let flush acc = setters @ closures @ acc in
-    match l with
-    | (Let (g, Closure (params, cont, cloc)) as i) :: rem -> (
-        match Var.Hashtbl.find_opt bodies g, Var.Hashtbl.find_opt throw_wrappers g with
-        | Some body, _ ->
-            let setters =
-              if Var.Hashtbl.mem body_props g
-              then
-                Let
-                  ( Var.fresh ()
-                  , Prim (Extern ("%caml_set_raising_body", None), [ Pv g; Pv body ]) )
-                :: setters
-              else setters
-            in
-            rewrite_body
-              rem
-              (Let (g, wrapper params cloc body)
-              :: Let (body, Closure (params, cont, cloc))
-              :: closures)
-              setters
-              acc
-        | None, Some g' ->
-            rewrite_body
-              rem
-              (Let (g', wrapper params cloc g) :: i :: closures)
-              setters
-              acc
-        | None, None -> rewrite_body rem (i :: closures) setters acc)
-    | (Event _ as i) :: (Let (_, Closure _) :: _ as rem) ->
-        rewrite_body rem (i :: closures) setters acc
-    | Let (x, Apply { f; args; exact }) :: rem ->
-        rewrite_body rem [] [] (List.rev_append (rewrite_call x f args exact) (flush acc))
-    | i :: rem -> rewrite_body rem [] [] (i :: flush acc)
-    | [] -> List.rev (flush acc)
+  { bodies; throw_wrappers; body_props; calls; call_blocks }
+
+type state =
+  { mutable raising_calls : Var.Set.t
+  ; mutable free_pc : Addr.t
+  ; mutable new_blocks : (Addr.t * block) list
+  }
+
+let rewrite_call plan st x f args exact =
+  match Var.Hashtbl.find_opt plan.calls x with
+  | Some (g, context) -> (
+      match context, Var.Hashtbl.find_opt plan.bodies g with
+      | `Throw, Some _ ->
+          (* The wrapper throws the exception *)
+          [ Let (x, Apply { f; args; exact }) ]
+      | `Throw, None when Var.Hashtbl.mem plan.throw_wrappers f ->
+          [ Let (x, Apply { f = Var.Hashtbl.find plan.throw_wrappers f; args; exact }) ]
+      | (`Throw | `Return | `Handler | `Tail), None ->
+          (* A sentinel value returned by a tail call is returned as is *)
+          if not (Poly.equal context `Tail)
+          then st.raising_calls <- Var.Set.add x st.raising_calls;
+          [ Let (x, Apply { f; args; exact }) ]
+      | (`Return | `Handler | `Tail), Some body ->
+          if not (Poly.equal context `Tail)
+          then st.raising_calls <- Var.Set.add x st.raising_calls;
+          if Var.equal f g
+          then [ Let (x, Apply { f = body; args; exact }) ]
+          else
+            (* The body is only in scope where the function is: get
+               it from the wrapper *)
+            let f' = Var.fork f in
+            [ Let (f', Prim (Extern ("%caml_raising_body", None), [ Pv f ]))
+            ; Let (x, Apply { f = f'; args; exact })
+            ])
+  | None -> [ Let (x, Apply { f; args; exact }) ]
+
+(* A wrapper which calls [callee] *)
+let wrapper st params cloc callee =
+  let params' = List.map ~f:Var.fork params in
+  let res = Var.fresh () in
+  let pc = st.free_pc in
+  st.free_pc <- pc + 1;
+  st.new_blocks <-
+    ( pc
+    , { params = []
+      ; body = [ Let (res, Apply { f = callee; args = params'; exact = true }) ]
+      ; branch = Return res
+      } )
+    :: st.new_blocks;
+  st.raising_calls <- Var.Set.add res st.raising_calls;
+  Closure (params', (pc, []), cloc)
+
+(* The wrappers are given their bodies after a whole group of
+   closures, which may be mutually recursive (an event may occur
+   between two closures of a group, see [Generate.collect_closures]).
+   The rewritten instructions [acc] are in reverse order, as are
+   [closures] and [setters]. *)
+let rec rewrite_body plan st l closures setters acc =
+  let flush acc = setters @ closures @ acc in
+  match l with
+  | (Let (g, Closure (params, cont, cloc)) as i) :: rem -> (
+      match
+        Var.Hashtbl.find_opt plan.bodies g, Var.Hashtbl.find_opt plan.throw_wrappers g
+      with
+      | Some body, _ ->
+          let setters =
+            if Var.Hashtbl.mem plan.body_props g
+            then
+              Let
+                ( Var.fresh ()
+                , Prim (Extern ("%caml_set_raising_body", None), [ Pv g; Pv body ]) )
+              :: setters
+            else setters
+          in
+          rewrite_body
+            plan
+            st
+            rem
+            (Let (g, wrapper st params cloc body)
+            :: Let (body, Closure (params, cont, cloc))
+            :: closures)
+            setters
+            acc
+      | None, Some g' ->
+          rewrite_body
+            plan
+            st
+            rem
+            (Let (g', wrapper st params cloc g) :: i :: closures)
+            setters
+            acc
+      | None, None -> rewrite_body plan st rem (i :: closures) setters acc)
+  | (Event _ as i) :: (Let (_, Closure _) :: _ as rem) ->
+      rewrite_body plan st rem (i :: closures) setters acc
+  | Let (x, Apply { f; args; exact }) :: rem ->
+      rewrite_body
+        plan
+        st
+        rem
+        []
+        []
+        (List.rev_append (rewrite_call plan st x f args exact) (flush acc))
+  | i :: rem -> rewrite_body plan st rem [] [] (i :: flush acc)
+  | [] -> List.rev (flush acc)
+
+(* Redirect calls to raising functions and wrap raising functions.
+   Returns the variables bound to the result of a raising call. *)
+let rewrite (p : program) plan =
+  let st = { raising_calls = Var.Set.empty; free_pc = p.free_pc; new_blocks = [] } in
+  (* Only the blocks containing calls to raising functions or wrapped
+     functions are changed *)
+  let wrapped g =
+    Var.Hashtbl.mem plan.bodies g || Var.Hashtbl.mem plan.throw_wrappers g
   in
   let blocks =
-    if Var.Hashtbl.length raising = 0
-    then p.blocks
-    else
-      (* Only the blocks containing calls to raising functions or
-         wrapped functions are changed *)
-      let wrapped g = Var.Hashtbl.mem bodies g || Var.Hashtbl.mem throw_wrappers g in
-      Addr.Map.fold
-        (fun pc block blocks ->
-          if
-            Addr.Hashtbl.mem call_blocks pc
-            || List.exists block.body ~f:(fun i ->
-                match i with
-                | Let (g, Closure _) -> wrapped g
-                | _ -> false)
-          then
-            Addr.Map.add pc { block with body = rewrite_body block.body [] [] [] } blocks
-          else blocks)
-        p.blocks
-        p.blocks
+    Addr.Map.fold
+      (fun pc block blocks ->
+        if
+          Addr.Hashtbl.mem plan.call_blocks pc
+          || List.exists block.body ~f:(fun i ->
+              match i with
+              | Let (g, Closure _) -> wrapped g
+              | _ -> false)
+        then
+          Addr.Map.add
+            pc
+            { block with body = rewrite_body plan st block.body [] [] [] }
+            blocks
+        else blocks)
+      p.blocks
+      p.blocks
   in
   let blocks =
     List.fold_left
       ~f:(fun blocks (pc, block) -> Addr.Map.add pc block blocks)
       ~init:blocks
-      !new_blocks
+      st.new_blocks
+  in
+  { p with blocks; free_pc = st.free_pc }, st.raising_calls
+
+let f ~in_cps ~trampolined_calls p info =
+  let t = Timer.make () in
+  let call_info = Call_graph_analysis.f p info in
+  let cold = cold_exceptions ~info p in
+  let cold_raises = cold_raises ~cold p in
+  let raising, known_calls =
+    raising_functions ~in_cps ~trampolined_calls ~cold p info call_info
+  in
+  let plan = plan p call_info raising known_calls in
+  let p, raising_calls =
+    if Var.Hashtbl.length raising = 0 then p, Var.Set.empty else rewrite p plan
   in
   let raising_funcs =
     Var.Hashtbl.fold
       (fun f () s ->
         Var.Set.add
-          (match Var.Hashtbl.find_opt bodies f with
+          (match Var.Hashtbl.find_opt plan.bodies f with
           | Some body -> body
           | None -> f)
           s)
       raising
       Var.Set.empty
   in
-  if debug ()
+  if stats ()
   then
     Format.eprintf
-      "raising functions: %d (wrapped: %d), raising calls: %d, cold raises: %d@."
+      "Stats - raising calls: %d raising functions (%d wrapped, %d with a throwing \
+       wrapper), %d raising calls, %d cold raises@."
       (Var.Set.cardinal raising_funcs)
-      (Var.Hashtbl.length bodies)
-      (Var.Set.cardinal !raising_calls)
+      (Var.Hashtbl.length plan.bodies)
+      (Var.Hashtbl.length plan.throw_wrappers)
+      (Var.Set.cardinal raising_calls)
       (Var.Set.cardinal cold_raises);
   if times () then Format.eprintf "  raising calls: %a@." Timer.print t;
-  ( { p with blocks; free_pc = !free_pc }
-  , { raising_funcs; raising_calls = !raising_calls; cold_raises } )
+  Code.invariant p;
+  p, { raising_funcs; raising_calls; cold_raises }
