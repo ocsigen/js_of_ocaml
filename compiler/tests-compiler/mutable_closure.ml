@@ -118,8 +118,7 @@ let%expect_test _ =
   [%expect
     {|
     function fun1(_b_){
-     var i = 0;
-     for(;;){
+     for(var i = 0; i <= 3; i++){
       let i$0 = i;
       var
        f$0 =
@@ -156,8 +155,6 @@ let%expect_test _ =
       direct[1] = [0, f(i), _b_];
       let f$2 = f;
       indirect[1] = [0, function(param){return f$2(i$0);}, indirect[1]];
-      if(3 === i) break;
-      i = i + 1 | 0;
      }
      var
       indirect$0 =

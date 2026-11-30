@@ -38,6 +38,16 @@ let down a = for i = Array.length a - 1 downto 0 do use a.(i) done
 
 let bounds lo hi = for i = lo to hi do use i done
 
+(* Constant bounds: the loop is not guarded *)
+let fixed a =
+  for i = 0 to 2 do use a.(i) done;
+  for i = 3 downto 1 do use i done;
+  for i = 5 to 6 do use i done
+
+(* Not handled: in tail position, the loop is left with a [return] (as is
+   the last loop above) *)
+let fixed_tail () = for i = 0 to 2 do use i done
+
 (* Nested loops *)
 let nested n = for i = 1 to n do for j = i to n do use (i * j) done done
 
@@ -80,6 +90,7 @@ let () =
   nested 3; captured 2; captured' 2;
   use (sum a); use (sum [||]);
   use (find a 3); use (find a 4);
+  fixed a; fixed_tail ();
   for i = max_int downto max_int - 1 do use i done;
   for i = min_int + 1 downto min_int do use i done
 |}
@@ -87,7 +98,7 @@ let () =
 let%expect_test "behaviour" =
   compile_and_run prog;
   [%expect
-    {| 1 2 3 3 2 1 3 4 5 4 2147483646 2147483647 -2147483648 -2147483647 1 2 3 4 6 9 2 1 0 2 1 0 6 0 2 -1 2147483647 2147483646 -2147483647 -2147483648 |}]
+    {| 1 2 3 3 2 1 3 4 5 4 2147483646 2147483647 -2147483648 -2147483647 1 2 3 4 6 9 2 1 0 2 1 0 6 0 2 -1 1 2 3 3 2 1 5 6 0 1 2 2147483647 2147483646 -2147483647 -2147483648 |}]
 
 let program =
   lazy (compile_and_parse ~pretty:false ~flags:[ "--disable"; "shortvar" ] prog)
@@ -123,6 +134,25 @@ let%expect_test "bounds" =
   [%expect
     {|
     function bounds(lo, hi){for(; lo <= hi; lo++) use(lo); return 0;}
+    //end
+    |}]
+
+let%expect_test "constant bounds" =
+  print "fixed";
+  print "fixed_tail";
+  [%expect
+    {|
+    function fixed(a){
+     for(var i = 0; i <= 2; i++) use(caml_check_bound(a, i)[i + 1]);
+     for(var a = 3; a >= 1; a--) use(a);
+     a = 5;
+     for(;;){use(a); if(6 === a) return 0; a = a + 1 | 0;}
+    }
+    //end
+    function fixed_tail(a){
+     a = 0;
+     for(;;){use(a); if(2 === a) return 0; a = a + 1 | 0;}
+    }
     //end
     |}]
 

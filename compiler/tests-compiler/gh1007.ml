@@ -463,8 +463,7 @@ let ()  = M.run ()
   [%expect
     {|
     function run(param){
-     var i = 0;
-     for(;;){
+     for(var i = 0; i <= 4; i++){
       let i$0 = i;
       var
        odd =
@@ -499,8 +498,6 @@ let ()  = M.run ()
          };
       let odd$0 = odd, even$0 = even;
       if(even(i)) caml_call1(Stdlib[42], cst);
-      if(4 === i) break;
-      i = i + 1 | 0;
      }
      return caml_call2
              (list_iter,
@@ -577,8 +574,7 @@ let ()  = M.run ()
   [%expect
     {|
     function run(_e_){
-     var i = 0;
-     for(;;){
+     for(var i = 0; i <= 4; i++){
       let i$0 = i;
       var
        odd =
@@ -631,8 +627,6 @@ let ()  = M.run ()
        var f = _e_[2];
        _e_ = f(0);
       }
-      if(4 === i) break;
-      i = i + 1 | 0;
      }
      return caml_call2
              (list_iter,

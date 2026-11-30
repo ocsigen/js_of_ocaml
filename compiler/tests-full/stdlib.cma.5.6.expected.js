@@ -27636,8 +27636,7 @@
      var _d_ =  /*<<weak.ml:255:35>>*/ sz <= t[3] ? t[3] < newsz : 0;
      if(_d_){
        /*<<weak.ml:256:47>>*/ t[4] = t[4] + 1 | 0;
-      var i$2 =  /*<<weak.ml:258:8>>*/ 0;
-      for(;;){
+       /*<<weak.ml:258:8>>*/ for(var i$2 = 0; i$2 <= 2; i$2++){
         /*<<weak.ml:182:4>>*/ _d_ = t[5];
        var
         bucket =  /*<<weak.ml:182:17>>*/ caml_check_bound(t[1], _d_)[_d_ + 1],
@@ -27685,8 +27684,6 @@
         if(_d_)  /*<<weak.ml:208:51>>*/ t[4] = t[4] - 1 | 0;
        }
         /*<<weak.ml:210:4>>*/ t[5] = caml_mod(t[5] + 1 | 0, t[1].length - 1);
-        /*<<weak.ml:258:56>>*/ if(2 === i$2) break;
-       i$2 = i$2 + 1 | 0;
       }
      }
       /*<<weak.ml:260:6>>*/ if(((t[1].length - 1) / 2 | 0) >= t[4]) return 0;
