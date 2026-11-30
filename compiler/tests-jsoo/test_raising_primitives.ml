@@ -27,10 +27,8 @@ let check f =
 
 let%expect_test "Marshal.to_string" =
   check (fun () -> ignore (Marshal.to_string (fun x -> x + 1) []));
-  [%expect ({| no exception |} [@when not native])];
   [%expect {| raised |}]
 
 let%expect_test "Marshal.to_bytes" =
   check (fun () -> ignore (Marshal.to_bytes (fun x -> x + 1) []));
-  [%expect ({| no exception |} [@when not native])];
   [%expect {| raised |}]
