@@ -35,7 +35,36 @@
 
    The loop variable ends up being incremented once more, without
    wrapping around. This is fine when it is only used in the loop body,
-   where its value is unchanged, and not captured by a closure. *)
+   where its value is unchanged, and not captured by a closure.
+
+   A loop can pass values to the code that follows, typically an
+   accumulator ([let s = ref 0 in for ... do s := !s + ... done; !s]):
+
+   {[
+     if(hi < lo)
+       var r = x;
+     else{
+       var s = x, i = lo;
+       for(;;){
+         var v = ...;
+         if(hi === i){var r = v; break;}
+         s = v;
+         i = i + 1 | 0;
+       }
+     }
+   ]}
+
+   The variable [s] holds the accumulator during the loop, and [r]
+   afterwards. This is turned into
+
+   {[
+     for(var s = x, i = lo; i <= hi; i++){var v = ...; s = v;}
+     var r = s;
+   ]}
+
+   The copy [s = v] is now performed by the last iteration as well, so
+   that [s] has the expected value after the loop, whether the loop is
+   entered or not. *)
 
 open! Stdlib
 module J = Javascript
@@ -65,13 +94,13 @@ let is_assign (op : J.binop) =
 (* Number of occurrences of each variable in the whole program,
    nested functions included. Comparing it with the occurrences found
    in a loop tells whether a variable is used outside of this loop. *)
-class count tbl =
+class count tbl delta =
   object
     inherit Js_traverse.iter
 
     method! ident i =
       match i with
-      | V x -> tbl.(Var.idx x) <- tbl.(Var.idx x) + 1
+      | V x -> tbl.(Var.idx x) <- tbl.(Var.idx x) + delta
       | S _ -> ()
   end
 
@@ -185,49 +214,126 @@ let same (e : J.expression) (e' : J.expression) =
 
 let minus_one = J.Num.neg (J.Num.of_targetint Targetint.one)
 
-(* The end of the loop body: the exit test and the update of the loop
-   variable,
+let ( let* ) o f = Option.bind o ~f
+
+let guard b = if b then Some () else None
+
+let rec map_opt l ~f =
+  match l with
+  | [] -> Some []
+  | x :: r ->
+      let* y = f x in
+      let* r = map_opt r ~f in
+      Some (y :: r)
+
+(* An assignment of a simple expression to a variable: [var x = e]
+   ([decl] is [true]) or [x = e] *)
+type assignment =
+  { var : Var.t
+  ; value : J.expression
+  ; decl : bool
+  }
+
+(* A sequence of such assignments *)
+let assignments (l : J.statement_list) =
+  let* l =
+    map_opt l ~f:(fun (s, _) ->
+        match s with
+        | J.Variable_statement (Var, decls) ->
+            map_opt decls ~f:(fun (d : J.variable_declaration) ->
+                match d with
+                | DeclIdent (V var, Some (value, _)) when simple value ->
+                    Some { var; value; decl = true }
+                | _ -> None)
+        | Expression_statement (EBin (Eq, EVar (V var), value)) when simple value ->
+            Some [ { var; value; decl = false } ]
+        | _ -> None)
+  in
+  Some (List.concat l)
+
+let statement_of_assignment { var; value; decl } : J.statement * J.location =
+  ( (if decl
+     then Variable_statement (Var, [ DeclIdent (V var, Some (value, N)) ])
+     else Expression_statement (EBin (Eq, EVar (V var), value)))
+  , N )
+
+let block ((s : J.statement), loc) =
+  match s with
+  | Block l -> l
+  | _ -> [ s, loc ]
+
+(* The end of the loop body *)
+type tail =
+  { i : Var.t  (** The loop variable *)
+  ; up : bool  (** Whether we are counting up *)
+  ; a : J.expression
+  ; b : J.expression
+        (** The two sides of the exit test (the caller checks that one of
+            them is the loop variable) *)
+  ; exits : assignment list  (** Assignments performed when leaving the loop *)
+  ; exit_stmts : J.statement_list  (** The corresponding statements *)
+  ; copies : assignment list  (** Assignments performed before the next iteration *)
+  ; copy_stmts : J.statement_list  (** The corresponding statements *)
+  }
+
+(* The end of the loop body: the exit test, some assignments for the
+   next iteration, and the update of the loop variable,
 
    {[
-     ...; if(a === b) break; i = i + 1 | 0;
+     ...; if(a === b){var r = v; break;} s = v; i = i + 1 | 0;
    ]}
 
    The update can also be [i = i - 1 | 0] or [i = i + -1 | 0], and the
-   [break] may mention the label of the loop. Returns the loop
-   variable, its direction ([true] when counting up), the two sides
-   [a] and [b] of the test (the caller checks that one of them is the
-   loop variable), and the rest of the body. *)
+   [break] may mention the label of the loop. Usually, there is no
+   assignment and the exit is just [if(a === b) break;]. Returns a
+   description of the end of the body, and the rest of the body. *)
 let split_body ~label body =
   match List.rev body with
   | ( J.Expression_statement
         (EBin (Eq, EVar (V i), EBin (Bor, EBin (op, EVar (V i'), ENum n), ENum zero)))
     , _ )
     :: rem
-    when Var.equal i i' && J.Num.is_zero zero -> (
-      let up =
+    when Var.equal i i' && J.Num.is_zero zero ->
+      let* up =
         match op with
         | Plus when J.Num.is_one n -> Some true
         | Plus when J.Num.equal n minus_one -> Some false
         | Minus when J.Num.is_one n -> Some false
         | _ -> None
       in
-      match up, rem with
-      | Some up, (If_statement (test, (Break_statement lab', _), None), _) :: rem
-        when match lab' with
-             | None -> true
-             | Some _ -> Option.equal J.Label.equal lab' label -> (
-          match test with
-          | EBin (EqEqEq, a, b) -> Some (i, up, a, b, List.rev rem)
-          | EUn (Not, (EVar (V _) as a)) ->
-              (* [!i] is a test against zero *)
-              Some (i, up, a, J.ENum (J.Num.of_targetint Targetint.zero), List.rev rem)
-          | _ -> None)
-      | _ -> None)
+      let rec split_copies acc (l : J.statement_list) =
+        match l with
+        | ((Expression_statement (EBin (Eq, EVar (V _), e)), _) as s) :: rem when simple e
+          -> split_copies (s :: acc) rem
+        | _ -> acc, l
+      in
+      let copy_stmts, rem = split_copies [] rem in
+      let* copies = assignments copy_stmts in
+      let* test, exit, rem =
+        match rem with
+        | (If_statement (test, exit, None), _) :: rem -> Some (test, exit, rem)
+        | _ -> None
+      in
+      let* exit_stmts =
+        match List.rev (block exit) with
+        | (Break_statement lab', _) :: exit_stmts
+          when match lab' with
+               | None -> true
+               | Some _ -> Option.equal J.Label.equal lab' label ->
+            Some (List.rev exit_stmts)
+        | _ -> None
+      in
+      let* exits = assignments exit_stmts in
+      let* a, b =
+        match test with
+        | EBin (EqEqEq, a, b) -> Some (a, b)
+        | EUn (Not, (EVar (V _) as a)) ->
+            (* [!i] is a test against zero *)
+            Some (a, J.ENum (J.Num.of_targetint Targetint.zero))
+        | _ -> None
+      in
+      Some ({ i; up; a; b; exits; exit_stmts; copies; copy_stmts }, List.rev rem)
   | _ -> None
-
-let ( let* ) o f = Option.bind o ~f
-
-let guard b = if b then Some () else None
 
 (* An infinite loop [label: for(;;){body}]. Returns the label, the
    body and the location of the [for] statement. *)
@@ -239,31 +345,46 @@ let infinite_loop ((s : J.statement), loc) =
       Some (Some lab, body, loop_loc)
   | _ -> None
 
+(* How the loop is guarded *)
+type guard =
+  | Unguarded  (** The loop is always entered *)
+  | Guarded of
+      { test : J.expression
+      ; negated : bool
+            (** The loop is entered when the test holds, or when it does
+                not *)
+      ; skipped : J.statement_list
+            (** What is done instead when the loop is not entered *)
+      }
+
 (* Check that the loop of body [body], preceded by the declarations
-   [decls], is a counting loop. The loop is guarded by [test], if any.
-   [tbl] gives the number of occurrences of each variable in the
-   program. Each step below either recognizes a part of the pattern or
-   checks a condition under which the rewrite is correct; we give up as
-   soon as one fails. Returns the loop variable, its direction, the
-   bound, and the body without the exit test and the update. *)
-let counting_loop tbl ~test ~decls ~label body =
+   [decls], is a counting loop. [tbl] gives the number of occurrences
+   of each variable in the program. Each step below either recognizes a
+   part of the pattern or checks a condition under which the rewrite is
+   correct; we give up as soon as one fails. Returns the loop variable,
+   its direction, the bound, the new body, and the assignments to
+   perform after the loop. *)
+let counting_loop tbl ~guarded ~decls ~label body =
   (* The body ends with the exit test and the update of [i] *)
-  let* i, up, a, b, body = split_body ~label body in
+  let* { i; up; a; b; exits; exit_stmts; copies; copy_stmts }, body =
+    split_body ~label body
+  in
   let var_i = J.EVar (V i) in
   (* The exit test compares [i] with the bound [hi], which is evaluated
      at each iteration *)
   let* hi = if same a var_i then Some b else if same b var_i then Some a else None in
   let* () = guard (simple hi && not (same hi var_i)) in
-  (* The initial value [lo] of [i] is given by its declaration *)
-  let* lo =
+  (* The initial value of a variable is given by its declaration *)
+  let initial_value x =
     List.find_map decls ~f:(fun (d : J.variable_declaration) ->
         match d with
-        | DeclIdent (V x, Some (e, _)) when Var.equal x i -> Some e
+        | DeclIdent (V y, Some (e, _)) when Var.equal x y -> Some e
         | _ -> None)
   in
-  let* () =
-    match test with
-    | Some test ->
+  let* lo = initial_value i in
+  let* skipped =
+    match guarded with
+    | Guarded { test; negated; skipped } ->
         (* The declarations are now performed even if the loop is not
            entered *)
         let* () =
@@ -276,15 +397,32 @@ let counting_loop tbl ~test ~decls ~label body =
         in
         (* The test guarding the loop is the test of the loop for the
            first iteration: [lo <= hi] when counting up, [lo >= hi] when
-           counting down, written either way round *)
-        guard
-          (match (test : J.expression), up with
-          | EBin ((Le | LeInt), l, h), true
-          | EBin ((Ge | GeInt), h, l), true
-          | EBin ((Ge | GeInt), l, h), false
-          | EBin ((Le | LeInt), h, l), false -> same l lo && same h hi
-          | _ -> false)
-    | None -> (
+           counting down, written either way round. When the test is
+           negated, this is [hi < lo] or [hi > lo]. *)
+        let* () =
+          guard
+            (match (test : J.expression), up, negated with
+            | EBin ((Le | LeInt), l, h), true, false
+            | EBin ((Ge | GeInt), h, l), true, false
+            | EBin ((Ge | GeInt), l, h), false, false
+            | EBin ((Le | LeInt), h, l), false, false
+            | EBin ((Lt | LtInt), h, l), true, true
+            | EBin ((Gt | GtInt), l, h), true, true
+            | EBin ((Gt | GtInt), h, l), false, true
+            | EBin ((Lt | LtInt), l, h), false, true -> same l lo && same h hi
+            | _ -> false)
+        in
+        (* When the loop is not entered, we only assign the variables
+           which are assigned when leaving the loop *)
+        let* skipped = assignments skipped in
+        let* () =
+          guard
+            (List.compare_lengths skipped exits = 0
+            && List.for_all skipped ~f:(fun { var; _ } ->
+                List.exists exits ~f:(fun e -> Var.equal var e.var)))
+        in
+        Some (Some skipped)
+    | Unguarded -> (
         (* Without a guard, the loop is always entered, so the test of
            the loop has to hold for the first iteration. We only deal
            with constant bounds: this is when the guard is optimized
@@ -292,21 +430,28 @@ let counting_loop tbl ~test ~decls ~label body =
         match lo, hi with
         | ENum lo, ENum hi -> (
             match J.Num.to_targetint_opt lo, J.Num.to_targetint_opt hi with
-            | Some lo, Some hi -> guard Targetint.(if up then lo <= hi else hi <= lo)
+            | Some lo, Some hi ->
+                let* () = guard Targetint.(if up then lo <= hi else hi <= lo) in
+                Some None
             | _ -> None)
         | _ -> None)
   in
   (* A [continue] would now perform the update *)
   let* () = guard (not (Js_simpl.continues_loop ~label body)) in
-  (* [scan_body]: the body, without the exit test and the update.
+  (* [scan_body]: the body, without the exit test, what follows it, and
+     the update.
+     [scan_tail]: the assignments at the end of the body.
      [scan_rest]: the declarations before the loop. *)
   let scan_body = new scan in
   scan_body#statements body;
+  let scan_tail = new scan in
+  scan_tail#statements exit_stmts;
+  scan_tail#statements copy_stmts;
   let scan_rest = new scan in
   scan_rest#statements [ J.Variable_statement (Var, decls), J.N ];
   let* () = guard (not scan_body#unknown) in
   (* The loop variable and the bound are not modified *)
-  let frozen x = not (scan_body#assigned x) in
+  let frozen x = not (scan_body#assigned x || scan_tail#assigned x) in
   let* () =
     guard
       (frozen i
@@ -315,67 +460,144 @@ let counting_loop tbl ~test ~decls ~label body =
       | EVar (V h) -> frozen h
       | _ -> true)
   in
-  (* The loop variable is only used by the loop: all its occurrences in
-     the program are accounted for. Besides the body and the
-     declarations, it occurs three times: once in the exit test and
-     twice in the update [i = i + 1 | 0]. A closure must not capture
-     it either, as it could be called after the loop. *)
-  let* () =
-    guard
-      ((not (scan_body#captured i))
-      && tbl.(Var.idx i) = scan_body#count i + scan_rest#count i + 3)
+  (* Whether all the occurrences of a variable in the program are
+     accounted for: the variable is only used by the loop, and it is
+     not captured by a closure, which could be called after the loop. *)
+  let local x n =
+    (not (scan_body#captured x))
+    && tbl.(Var.idx x) = scan_body#count x + scan_tail#count x + scan_rest#count x + n
   in
+  (* This holds for the loop variable. Besides the body and the
+     declarations, it occurs three times: once in the exit test and
+     twice in the update [i = i + 1 | 0]. *)
+  let* () = guard (local i 3) in
+  (* The assignments [s = v] at the end of the body are now performed
+     by the last iteration as well. So, these variables should only be
+     used by the loop. *)
+  let* () = guard (List.for_all copies ~f:(fun { var; _ } -> local var 0)) in
+  (* The value [v] of a variable [r] assigned when leaving the loop
+     ([r = v]) has to be available after the loop, and this has to be
+     the right value when the loop is not entered. *)
+  let copied x = List.exists copies ~f:(fun c -> Var.equal c.var x) in
+  let when_skipped { var; decl; _ } value =
+    match skipped with
+    | None -> Some ()
+    | Some skipped ->
+        let* s = List.find_opt skipped ~f:(fun s -> Var.equal var s.var) in
+        guard (Bool.equal decl s.decl && same value s.value)
+  in
+  let* after =
+    map_opt exits ~f:(fun ({ value; _ } as exit) ->
+        match
+          match value with
+          | EVar (V v) when not (copied v) ->
+              List.find_opt copies ~f:(fun c -> same c.value value)
+          | _ -> None
+        with
+        | Some { var = s; _ } ->
+            (* The value is also assigned to a variable [s] for the
+               next iteration ([s = v]), and it is not modified in
+               between: [r = s]. When the loop is not entered, [s]
+               still has its initial value. *)
+            let* () =
+              guard (List.length (List.filter copies ~f:(fun c -> Var.equal c.var s)) = 1)
+            in
+            let* () =
+              match skipped with
+              | None -> Some ()
+              | Some _ ->
+                  let* init = initial_value s in
+                  when_skipped exit init
+            in
+            Some { exit with value = EVar (V s) }
+        | None ->
+            (* The value remains the same during the whole loop *)
+            let* () =
+              guard
+                (match value with
+                | EVar (V v) -> (not (Var.equal v i)) && frozen v
+                | _ -> true)
+            in
+            let* () = when_skipped exit value in
+            Some exit)
+  in
+  let after = List.map ~f:statement_of_assignment after in
   (* Keep the table up to date, for the enclosing loops: we remove the
      initial test [lo <= hi], if any, and the test and the update of
      the new loop ([i <= hi; i++]) mention the loop variable only
-     twice. *)
+     twice. The assignments performed when leaving the loop, or when
+     the loop is not entered, are replaced by the ones after the
+     loop. *)
   let forget (e : J.expression) =
     match e with
     | EVar (V x) -> tbl.(Var.idx x) <- tbl.(Var.idx x) - 1
     | _ -> ()
   in
-  if Option.is_some test
-  then (
-    forget lo;
-    forget hi);
+  (match guarded with
+  | Guarded { skipped; _ } ->
+      forget lo;
+      forget hi;
+      (new count tbl (-1))#statements skipped
+  | Unguarded -> ());
   forget var_i;
-  Some (i, up, hi, body)
+  (new count tbl (-1))#statements exit_stmts;
+  (new count tbl 1)#statements after;
+  Some (i, up, hi, body @ copy_stmts, after)
 
-(* The loop [label: for(init; i <= hi; i++){body}] *)
-let for_loop ~init ~label ~loop_loc ~loc (i, up, hi, body) =
+(* The loop [label: for(init; i <= hi; i++){body}], followed by some
+   assignments *)
+let for_loop ~init ~label ~loop_loc ~loc (i, up, hi, body, after) =
   let var_i = J.EVar (V i) in
   let test = J.EBin ((if up then LeInt else GeInt), var_i, hi) in
   let update = J.EUn ((if up then IncrA else DecrA), var_i) in
   let loop = J.For_statement (init, Some test, Some update, (J.Block body, J.N)) in
-  match label with
+  (match label with
   | None -> loop, loc
-  | Some lab -> J.Labelled_statement (lab, (loop, loop_loc)), loc
+  | Some lab -> J.Labelled_statement (lab, (loop, loop_loc)), loc)
+  :: after
 
 (* Rewrite the statement [s] if it is a guarded counting loop:
-   [if(test){var decls; label: for(;;){body}}] *)
+   [if(test){var decls; label: for(;;){body}}]. There can be an [else]
+   branch, and the two branches can be the other way round. Returns the
+   statements [s] is replaced with. *)
 let rewrite_guarded tbl ((s : J.statement), loc) =
+  let rewrite test ~negated loop skipped =
+    let rec split acc (l : J.statement_list) =
+      match l with
+      | (Variable_statement (Var, decls), _) :: rem -> split (decls :: acc) rem
+      | [ loop ] -> Some (List.concat (List.rev acc), loop)
+      | _ -> None
+    in
+    let* decls, loop = split [] (block loop) in
+    let* label, body, loop_loc = infinite_loop loop in
+    let skipped =
+      match skipped with
+      | Some s -> block s
+      | None -> []
+    in
+    let guarded = Guarded { test; negated; skipped } in
+    let* res = counting_loop tbl ~guarded ~decls ~label body in
+    Some (for_loop ~init:(Right (Var, decls)) ~label ~loop_loc ~loc res)
+  in
   match s with
-  | If_statement (test, (Block l, _), None) ->
-      let rec split acc (l : J.statement_list) =
-        match l with
-        | (Variable_statement (Var, decls), _) :: rem -> split (decls :: acc) rem
-        | [ loop ] -> Some (List.concat (List.rev acc), loop)
-        | _ -> None
-      in
-      let* decls, loop = split [] l in
-      let* label, body, loop_loc = infinite_loop loop in
-      let* res = counting_loop tbl ~test:(Some test) ~decls ~label body in
-      Some (for_loop ~init:(Right (Var, decls)) ~label ~loop_loc ~loc res)
+  | If_statement (test, s1, None) -> rewrite test ~negated:false s1 None
+  | If_statement (test, s1, Some s2) -> (
+      match rewrite test ~negated:false s1 (Some s2) with
+      | Some _ as res -> res
+      | None -> rewrite test ~negated:true s2 (Some s1))
   | _ -> None
 
 (* Rewrite the statement [s], which follows the declarations [decls],
    if it is a counting loop with constant bounds, which has no guard:
    [var decls; label: for(;;){body}]. Returns the declarations to keep
-   before the loop and the new loop: the declaration of the loop
-   variable is moved into the loop when it is the last one. *)
+   before the loop and the statements [s] is replaced with: the
+   declaration of the loop variable is moved into the loop when it is
+   the last one. *)
 let rewrite_unguarded tbl decls s =
   let* label, body, loop_loc = infinite_loop s in
-  let* ((i, _, _, _) as res) = counting_loop tbl ~test:None ~decls ~label body in
+  let* ((i, _, _, _, _) as res) =
+    counting_loop tbl ~guarded:Unguarded ~decls ~label body
+  in
   let decls, init =
     match List.rev decls with
     | (J.DeclIdent (V x, _) as d) :: rem when Var.equal x i ->
@@ -396,22 +618,21 @@ class for_loops tbl =
         | [] -> List.rev acc
         | ((Variable_statement (Var, decls), loc) as d) :: (s :: rem as l') -> (
             match rewrite_unguarded tbl decls s with
-            | Some ([], s) -> rewrite (s :: acc) rem
-            | Some (decls, s) ->
-                rewrite (s :: (J.Variable_statement (Var, decls), loc) :: acc) rem
+            | Some ([], l) -> rewrite (List.rev_append l acc) rem
+            | Some (decls, l) ->
+                rewrite
+                  (List.rev_append l ((J.Variable_statement (Var, decls), loc) :: acc))
+                  rem
             | None -> rewrite (d :: acc) l')
-        | s :: rem ->
-            rewrite
-              ((match rewrite_guarded tbl s with
-               | Some s -> s
-               | None -> s)
-              :: acc)
-              rem
+        | s :: rem -> (
+            match rewrite_guarded tbl s with
+            | Some l -> rewrite (List.rev_append l acc) rem
+            | None -> rewrite (s :: acc) rem)
       in
       rewrite [] (super#statements l)
   end
 
 let f p =
   let tbl = Array.make (Var.count ()) 0 in
-  (new count tbl)#program p;
+  (new count tbl 1)#program p;
   (new for_loops tbl)#program p

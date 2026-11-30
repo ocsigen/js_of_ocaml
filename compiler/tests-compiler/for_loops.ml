@@ -73,6 +73,21 @@ let sum a =
   for i = 0 to Array.length a - 1 do s := !s + a.(i) done;
   !s
 
+(* Two accumulators *)
+let sum_prod a =
+  let s = ref 0 and p = ref 1 in
+  for i = 0 to Array.length a - 1 do
+    s := !s + a.(i);
+    p := !p * a.(i)
+  done;
+  !s - !p
+
+(* The accumulator is not always updated *)
+let sum_pos a =
+  let s = ref 0 in
+  for i = Array.length a - 1 downto 0 do if a.(i) > 0 then s := !s + a.(i) done;
+  !s
+
 (* Another exit *)
 exception Found of int
 
@@ -88,7 +103,9 @@ let () =
   bounds 3 5; bounds 5 3; bounds 4 4;
   bounds (max_int - 1) max_int; bounds min_int (min_int + 1);
   nested 3; captured 2; captured' 2;
-  use (sum a); use (sum [||]);
+  use (sum a); use (sum [||]); use (sum [| 7 |]);
+  use (sum_prod a); use (sum_prod [||]); use (sum_prod [| 7; 2 |]);
+  use (sum_pos a); use (sum_pos [||]); use (sum_pos [| -1; 5; -2 |]);
   use (find a 3); use (find a 4);
   fixed a; fixed_tail ();
   for i = max_int downto max_int - 1 do use i done;
@@ -98,7 +115,7 @@ let () =
 let%expect_test "behaviour" =
   compile_and_run prog;
   [%expect
-    {| 1 2 3 3 2 1 3 4 5 4 2147483646 2147483647 -2147483648 -2147483647 1 2 3 4 6 9 2 1 0 2 1 0 6 0 2 -1 1 2 3 3 2 1 5 6 0 1 2 2147483647 2147483646 -2147483647 -2147483648 |}]
+    {| 1 2 3 3 2 1 3 4 5 4 2147483646 2147483647 -2147483648 -2147483647 1 2 3 4 6 9 2 1 0 2 1 0 6 0 7 0 -1 -5 6 0 5 2 -1 1 2 3 3 2 1 5 6 0 1 2 2147483647 2147483646 -2147483647 -2147483648 |}]
 
 let program =
   lazy (compile_and_parse ~pretty:false ~flags:[ "--disable"; "shortvar" ] prog)
@@ -161,8 +178,7 @@ let%expect_test "nested" =
   [%expect
     {|
     function nested(n){
-     for(var i = 1; i <= n; i++)
-      for(var j = i; j <= n; j++) use(runtime.caml_mul(i, j));
+     for(var i = 1; i <= n; i++) for(var j = i; j <= n; j++) use(caml_mul(i, j));
      return 0;
     }
     //end
@@ -173,17 +189,11 @@ let%expect_test "captured" =
   [%expect
     {|
     function captured(n){
-     var a = 0;
-     if(n >= 0){
-      var i = 0;
-      for(;;){
-       let i$0 = i;
-       a = [0, function(param){return i$0;}, a];
-       if(n === i) break;
-       i = i + 1 | 0;
-      }
+     for(var l = 0, i = 0; i <= n; i++){
+      let i$0 = i;
+      l = [0, function(param){return i$0;}, l];
      }
-     while(a){n = a[2]; use(a[1](0)); a = n;}
+     while(l){i = l[2]; use(l[1](0)); l = i;}
      return 0;
     }
     //end
@@ -210,16 +220,40 @@ let%expect_test "accumulator" =
   [%expect
     {|
     function sum(a){
-     var c = a.length - 2 | 0, b = 0;
-     if(c >= 0){
-      var i = 0;
-      for(;;){
-       b = b + caml_check_bound(a, i)[i + 1] | 0;
-       if(c === i) break;
-       i = i + 1 | 0;
-      }
+     var b = a.length - 2 | 0;
+     for(var s = 0, i = 0; i <= b; i++) s = s + caml_check_bound(a, i)[i + 1] | 0;
+     return s;
+    }
+    //end
+    |}]
+
+let%expect_test "two accumulators" =
+  print "sum_prod";
+  [%expect
+    {|
+    function sum_prod(a){
+     var b = a.length - 2 | 0;
+     for(var p = 1, s = 0, i = 0; i <= b; i++){
+      s = s + caml_check_bound(a, i)[i + 1] | 0;
+      p = caml_mul(p, a[i + 1]);
      }
-     return b;
+     return s - p | 0;
+    }
+    //end
+    |}]
+
+let%expect_test "conditional accumulator" =
+  print "sum_pos";
+  [%expect
+    {|
+    function sum_pos(a){
+     var b = a.length - 2 | 0;
+     for(var s = 0; b >= 0; b--)
+      s =
+       0 < caml_check_bound(a, b)[b + 1]
+        ? s + caml_check_bound(a, b)[b + 1] | 0
+        : s;
+     return s;
     }
     //end
     |}]
