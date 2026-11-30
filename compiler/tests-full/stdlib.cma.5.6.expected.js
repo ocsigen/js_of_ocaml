@@ -3813,10 +3813,10 @@
    function of_int(i){
      /*<<uchar.ml:45:18>>*/ if(is_valid(i))  /*<<uchar.ml:45:34>>*/ return i;
     var
+     _e_ =  /*<<uchar.ml:20:19>>*/ caml_format_int("%X", i),
      _e_ =
-        /*<<uchar.ml:20:19>>*/  /*<<uchar.ml:20:36>>*/ Stdlib[28]
-        ( /*<<uchar.ml:20:19>>*/ caml_format_int("%X", i),
-         " is not a Unicode scalar value");
+        /*<<uchar.ml:20:36>>*/ Stdlib[28]
+        (_e_, " is not a Unicode scalar value");
      /*<<uchar.ml:45:67>>*/ return Stdlib[1](_e_);
    }
    function is_ascii(u){
@@ -3826,9 +3826,8 @@
    function ascii_to_char(u){
      /*<<uchar.ml:51:2>>*/ if(128 > u)  /*<<uchar.ml:52:2>>*/ return u;
     var
-     _e_ =
-        /*<<uchar.ml:21:29>>*/ Stdlib[28]
-        (caml_format_int(cst_04X, u), " is not an ASCII character"),
+     _e_ =  /*<<uchar.ml:21:29>>*/ caml_format_int(cst_04X, u),
+     _e_ = Stdlib[28](_e_, " is not an ASCII character"),
      _e_ =  /*<<uchar.ml:21:79>>*/ Stdlib[28](cst_U, _e_);
      /*<<uchar.ml:51:48>>*/ return Stdlib[1](_e_) /*<<uchar.ml:52:19>>*/ ;
    }
@@ -3838,9 +3837,8 @@
    function latin1_to_char(u){
      /*<<uchar.ml:55:2>>*/ if(256 > u)  /*<<uchar.ml:56:2>>*/ return u;
     var
-     _e_ =
-        /*<<uchar.ml:22:30>>*/ Stdlib[28]
-        (caml_format_int(cst_04X, u), " is not a latin1 character"),
+     _e_ =  /*<<uchar.ml:22:30>>*/ caml_format_int(cst_04X, u),
+     _e_ = Stdlib[28](_e_, " is not a latin1 character"),
      _e_ =  /*<<uchar.ml:22:80>>*/ Stdlib[28](cst_U, _e_);
      /*<<uchar.ml:55:49>>*/ return Stdlib[1](_e_) /*<<uchar.ml:56:19>>*/ ;
    }
@@ -5731,7 +5729,7 @@
 
 //# unitInfo: Provides: Stdlib__Array
 //# unitInfo: Requires: Stdlib, Stdlib__Seq
-//# shape: Stdlib__Array:[F(2),F(3),F(3),F(2)*,F(1)*,F(3),F(1)*,F(4),F(5),F(1),F(1),F(3),F(3),F(2),F(2),F(2),F(2),F(2),F(2),F(3),F(3)->[N,N],F(3),F(3),F(3),F(4),F(4),F(2),F(2),F(3),F(3),F(2),F(2),F(2),F(2),F(2),F(2),F(1)->[N,N],F(2),F(2),$0=F(2),F(4),$0,F(2),F(1)*->F(1)*,F(1)*->F(1)*,F(1),[]]
+//# shape: Stdlib__Array:[F(2),F(3),F(3),F(2),F(1),F(3),F(1)*,F(4),F(5),F(1),F(1),F(3),F(3),F(2),F(2),F(2),F(2),F(2),F(2),F(3),F(3)->[N,N],F(3),F(3),F(3),F(4),F(4),F(2),F(2),F(3),F(3),F(2),F(2),F(2),F(2),F(2),F(2),F(1)->[N,N],F(2),F(2),$0=F(2),F(4),$0,F(2),F(1)*->F(1)*,F(1)*->F(1)*,F(1),[]]
 (function
   (globalThis){
    "use strict";
@@ -6714,7 +6712,7 @@
 
 //# unitInfo: Provides: Stdlib__Iarray
 //# unitInfo: Requires: Stdlib, Stdlib__Array
-//# shape: Stdlib__Iarray:[F(2),F(2)*,F(1)*,F(3),F(1),F(1),F(1)*,F(1)*,F(3),F(3),F(2),F(2),F(2),F(2),F(3),F(3)->[N,N],F(3),F(3),F(3),F(2),F(2),F(3),F(3),F(2),F(2),F(2),F(2),F(2),F(2),F(1)->[N,N],F(2),F(2),F(2),F(2),F(1)*->F(1)*,F(1)*->F(1)*,F(1)]
+//# shape: Stdlib__Iarray:[F(2),F(2),F(1),F(3),F(1),F(1),F(1)*,F(1)*,F(3),F(3),F(2),F(2),F(2),F(2),F(3),F(3)->[N,N],F(3),F(3),F(3),F(2),F(2),F(3),F(3),F(2),F(2),F(2),F(2),F(2),F(2),F(1)->[N,N],F(2),F(2),F(2),F(2),F(1)*->F(1)*,F(1)*->F(1)*,F(1)]
 (function
   (globalThis){
    "use strict";
@@ -10523,7 +10521,7 @@
 
 //# unitInfo: Provides: Stdlib__Float
 //# unitInfo: Requires: Stdlib, Stdlib__Array, Stdlib__List, Stdlib__Seq
-//# shape: Stdlib__Float:[N,N,N,F(1)*,F(1)*,N,N,N,N,N,N,N,N,N,F(1)*,F(1)*,F(1)*,F(1)*,F(1),F(1),F(2)*,F(2)*,F(2)*,F(2)*,F(2)*->[N,N],F(2)*,F(2)*,F(2)*->[N,N],F(2)*,F(1)*,[F(1)*,F(2),F(3),F(2)*,F(1)*,$0=F(2),$1=F(3),$2=F(3),$3=F(2)*,F(1)*,$4=F(3),$5=F(1)*,$6=F(4),$7=F(5),$8=F(1),$9=F(1),$10=F(3),$11=F(3),$12=F(2),$13=F(2),$14=F(2),$15=F(2),$16=F(2),$17=F(2),$18=F(3),$19=F(3),$20=F(3),$21=F(3),$22=F(2),$23=F(2),$24=F(2),$25=F(2),$26=F(2),$27=F(2),$28=F(2),$29=F(2),$30=F(2),$31=F(2),$31,$32=F(2),$33=F(1)*->F(1)*,$34=F(1)*->F(1)*,$35=F(1),$36=F(2),$37=F(2)],[F(1)*,F(2),F(3),F(2)*,F(1)*,$0,$1,$2,$3,F(1)*,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$31,$32,$33,$34,$35,$36,$37]]
+//# shape: Stdlib__Float:[N,N,N,F(1)*,F(1)*,N,N,N,N,N,N,N,N,N,F(1)*,F(1)*,F(1)*,F(1)*,F(1),F(1),F(2)*,F(2)*,F(2)*,F(2)*,F(2)*->[N,N],F(2)*,F(2)*,F(2)*->[N,N],F(2)*,F(1)*,[F(1)*,F(2),F(3),F(2),F(1),$0=F(2),$1=F(3),$2=F(3),$3=F(2),F(1),$4=F(3),$5=F(1)*,$6=F(4),$7=F(5),$8=F(1),$9=F(1),$10=F(3),$11=F(3),$12=F(2),$13=F(2),$14=F(2),$15=F(2),$16=F(2),$17=F(2),$18=F(3),$19=F(3),$20=F(3),$21=F(3),$22=F(2),$23=F(2),$24=F(2),$25=F(2),$26=F(2),$27=F(2),$28=F(2),$29=F(2),$30=F(2),$31=F(2),$31,$32=F(2),$33=F(1)*->F(1)*,$34=F(1)*->F(1)*,$35=F(1),$36=F(2),$37=F(2)],[F(1)*,F(2),F(3),F(2),F(1),$0,$1,$2,$3,F(1),$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$31,$32,$33,$34,$35,$36,$37]]
 (function
   (globalThis){
    "use strict";
@@ -11532,7 +11530,7 @@
 
 //# unitInfo: Provides: Stdlib__Int32
 //# unitInfo: Requires: Stdlib, Stdlib__Sys
-//# shape: Stdlib__Int32:[N,N,N,F(2),F(2),F(2),F(2),F(2),F(2),F(1)*,F(1)*,F(1)*,N,N,F(1)*,F(1)*,F(1),F(1)*,F(2)*,F(2)*,F(2)*,F(2)*,F(2)*,F(1)*,F(1)*,F(1)*,F(1)*,F(1)*,F(1)*,F(2)*,F(1)*]
+//# shape: Stdlib__Int32:[N,N,N,F(2),F(2),F(2),F(2),F(2),F(2),F(1)*,F(1)*,F(1)*,N,N,F(1)*,F(1)*,F(1),F(1),F(2)*,F(2)*,F(2)*,F(2)*,F(2)*,F(1)*,F(1)*,F(1)*,F(1)*,F(1)*,F(1)*,F(2)*,F(1)*]
 (function
   (globalThis){
    "use strict";
@@ -11757,7 +11755,7 @@
 
 //# unitInfo: Provides: Stdlib__Int64
 //# unitInfo: Requires: Stdlib
-//# shape: Stdlib__Int64:[N,N,N,F(2),F(2),F(2),F(2),F(2),F(2),F(1)*,F(1)*,F(1)*,N,N,F(1)*,F(1)*,F(1),F(1)*,F(2)*,F(2)*,F(2)*,F(2)*,F(2)*,F(1)*,F(1)*,F(1)*,F(1)*,F(1)*,F(1)*,F(2)*,F(1)*]
+//# shape: Stdlib__Int64:[N,N,N,F(2),F(2),F(2),F(2),F(2),F(2),F(1)*,F(1)*,F(1)*,N,N,F(1)*,F(1)*,F(1),F(1),F(2)*,F(2)*,F(2)*,F(2)*,F(2)*,F(1)*,F(1)*,F(1)*,F(1)*,F(1)*,F(1)*,F(2)*,F(1)*]
 (function
   (globalThis){
    "use strict";
@@ -12062,7 +12060,7 @@
 
 //# unitInfo: Provides: Stdlib__Nativeint
 //# unitInfo: Requires: Stdlib, Stdlib__Int32, Stdlib__Int64, Stdlib__Sys
-//# shape: Stdlib__Nativeint:[N,N,N,F(2),F(2),F(2),F(2),F(2),F(2),F(1)*,F(1)*,F(1)*,N,N,N,F(1)*,F(1)*,F(1),F(1)*,F(2)*,F(2)*,F(2)*,F(2)*,F(2)*,F(1)*,F(1),F(1),F(1)*,F(1),F(1)*,F(2)*,F(1)*]
+//# shape: Stdlib__Nativeint:[N,N,N,F(2),F(2),F(2),F(2),F(2),F(2),F(1)*,F(1)*,F(1)*,N,N,N,F(1)*,F(1)*,F(1),F(1),F(2)*,F(2)*,F(2)*,F(2)*,F(2)*,F(1)*,F(1),F(1),F(1)*,F(1),F(1)*,F(2)*,F(1)*]
 (function
   (globalThis){
    "use strict";
@@ -12268,7 +12266,7 @@
 
 //# unitInfo: Provides: Stdlib__Lexing
 //# unitInfo: Requires: Stdlib, Stdlib__Bytes, Stdlib__Int, Stdlib__Sys
-//# shape: Stdlib__Lexing:[N,F(2)*,F(2),F(2)*,F(2),F(2),F(1)*,F(1),F(2),F(1)*,F(1)*,F(1)*,F(1)*,F(1),F(1),F(3),F(3),F(2),F(2),F(3),F(3)]
+//# shape: Stdlib__Lexing:[N,F(2),F(2),F(2),F(2),F(2),F(1)*,F(1),F(2),F(1)*,F(1)*,F(1)*,F(1)*,F(1),F(1),F(3),F(3),F(2),F(2),F(3),F(3)]
 (function
   (globalThis){
    "use strict";
@@ -12295,11 +12293,11 @@
     var
      result =
         /*<<lexing.ml:65:15>>*/ runtime.caml_lex_engine(tbl, state, buf),
-     _c_ =  /*<<lexing.ml:66:2>>*/ 0 <= result ? buf[12] !== dummy_pos : 0;
-    if(_c_){
+     _d_ =  /*<<lexing.ml:66:2>>*/ 0 <= result ? buf[12] !== dummy_pos : 0;
+    if(_d_){
       /*<<lexing.ml:66:53>>*/ buf[11] = buf[12];
-      /*<<lexing.ml:68:4>>*/ _c_ = buf[12];
-     buf[12] = [0, _c_[1], _c_[2], _c_[3], buf[4] + buf[6] | 0];
+      /*<<lexing.ml:68:4>>*/ _d_ = buf[12];
+     buf[12] = [0, _d_[1], _d_[2], _d_[3], buf[4] + buf[6] | 0];
     }
      /*<<lexing.ml:71:2>>*/ return result;
     /*<<lexing.ml:71:8>>*/ }
@@ -12307,11 +12305,11 @@
     var
      result =
         /*<<lexing.ml:75:15>>*/ runtime.caml_new_lex_engine(tbl, state, buf),
-     _c_ =  /*<<lexing.ml:76:2>>*/ 0 <= result ? buf[12] !== dummy_pos : 0;
-    if(_c_){
+     _d_ =  /*<<lexing.ml:76:2>>*/ 0 <= result ? buf[12] !== dummy_pos : 0;
+    if(_d_){
       /*<<lexing.ml:76:53>>*/ buf[11] = buf[12];
-      /*<<lexing.ml:78:4>>*/ _c_ = buf[12];
-     buf[12] = [0, _c_[1], _c_[2], _c_[3], buf[4] + buf[6] | 0];
+      /*<<lexing.ml:78:4>>*/ _d_ = buf[12];
+     buf[12] = [0, _d_[1], _d_[2], _d_[3], buf[4] + buf[6] | 0];
     }
      /*<<lexing.ml:81:2>>*/ return result;
     /*<<lexing.ml:81:8>>*/ }
@@ -12321,8 +12319,9 @@
      with_positions =  /*<<lexing.ml:147:18>>*/ _b_ ? _b_[1] : 1,
      _b_ =  /*<<lexing.ml:148:2>>*/ with_positions ? zero_pos : dummy_pos,
      _c_ = with_positions ? zero_pos : dummy_pos,
+     _d_ =  /*<<lexing.ml:149:17>>*/ caml_create_bytes(1024),
      aux_buffer =  /*<<lexing.ml:148:31>>*/ caml_create_bytes(512);
-     /*<<lexing.ml:149:17>>*/ return [0,
+     /*<<lexing.ml:148:49>>*/ return [0,
             function(lexbuf){
              var
               read =
@@ -12369,15 +12368,15 @@
                /*<<lexing.ml:128:4>>*/ lexbuf[3] = lexbuf[3] - s | 0;
               var
                t =  /*<<lexing.ml:129:4>>*/ lexbuf[10],
-               _c_ =  /*<<lexing.ml:130:4>>*/ t.length - 2 | 0;
-              if(_c_ >= 0){
+               _d_ =  /*<<lexing.ml:130:4>>*/ t.length - 2 | 0;
+              if(_d_ >= 0){
                var i = 0;
                for(;;){
                 var
                  v =  /*<<lexing.ml:131:14>>*/ caml_check_bound(t, i)[i + 1];
                  /*<<lexing.ml:132:6>>*/ if(0 <= v)
                   /*<<lexing.ml:133:8>>*/ caml_check_bound(t, i)[i + 1] = v - s | 0;
-                 /*<<lexing.ml:132:6>>*/ if(_c_ === i) break;
+                 /*<<lexing.ml:132:6>>*/ if(_d_ === i) break;
                 i = i + 1 | 0;
                }
               }
@@ -12387,7 +12386,7 @@
               /*<<lexing.ml:137:67>>*/ lexbuf[3] = lexbuf[3] + n | 0;
              return 0;
             },
-             /*<<lexing.ml:149:17>>*/ caml_create_bytes(1024),
+            _d_,
             0,
             0,
             0,
@@ -12553,25 +12552,30 @@
     Stdlib_Lexing = caml_get_global("Stdlib__Lexing"),
     YYexit = [248, "Stdlib.Parsing.YYexit", caml_fresh_oo_id(0)],
     Parse_error = [248, "Stdlib.Parsing.Parse_error", caml_fresh_oo_id(0)],
+    _b_ =  /*<<parsing.ml:93:21>>*/ Stdlib_Lexing[1],
+    _c_ = Stdlib_Lexing[1],
+    _d_ = caml_array_make(100, Stdlib_Lexing[1]),
+    _e_ =  /*<<parsing.ml:92:23>>*/ caml_array_make(100, Stdlib_Lexing[1]),
+    _a_ =  /*<<parsing.ml:91:14>>*/ caml_array_make(100, 0),
     env =
        /*<<parsing.ml:90:14>>*/ [0,
        caml_array_make(100, 0),
-        /*<<parsing.ml:91:14>>*/ caml_array_make(100, 0),
-        /*<<parsing.ml:92:23>>*/ caml_array_make(100, Stdlib_Lexing[1]),
-        /*<<parsing.ml:93:21>>*/ caml_array_make(100, Stdlib_Lexing[1]),
+       _a_,
+       _e_,
+       _d_,
        100,
        0,
        0,
        0,
-       Stdlib_Lexing[1],
-       Stdlib_Lexing[1],
+       _c_,
+       _b_,
        0,
        0,
        0,
        0,
        0,
        0],
-    dummy =  /*<<parsing.ml:90:30>>*/ 0;
+    _a_ =  /*<<parsing.ml:90:30>>*/ 0;
    function grow_stacks(param){
     var
      oldsize =  /*<<parsing.ml:108:2>>*/ env[5],
@@ -12642,11 +12646,11 @@
          break;
         case 4:
           /*<<parsing.ml:132:41>>*/ try{
-          var _a_ = env[13];
+          var _e_ = env[13];
           cmd = 4;
           arg =
             /*<<parsing.ml:143:39>>*/ caml_call1
-            (caml_check_bound(tables[1], _a_)[_a_ + 1], env);
+            (caml_check_bound(tables[1], _e_)[_e_ + 1], env);
          }
          catch(exn$0){
           var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
@@ -12684,9 +12688,9 @@
                 === curr_char
                 ? 1
                 : 0 /*<<parsing.ml:183:52>>*/ ;
-       var _a_ =  /*<<parsing.ml:182:38>>*/ runtime.caml_obj_tag(tok);
-        /*<<parsing.ml:182:17>>*/ return caml_check_bound(tables[3], _a_)
-                [_a_ + 1]
+       var _e_ =  /*<<parsing.ml:182:38>>*/ runtime.caml_obj_tag(tok);
+        /*<<parsing.ml:182:17>>*/ return caml_check_bound(tables[3], _e_)
+                [_e_ + 1]
                === curr_char
                ? 1
                : 0 /*<<parsing.ml:182:50>>*/ ;
@@ -12695,36 +12699,36 @@
     }
     /*<<parsing.ml:184:17>>*/ }
    function peek_val(env, n){
-    var _a_ =  /*<<parsing.ml:187:2>>*/ env[11] - n | 0;
-     /*<<parsing.ml:187:12>>*/ return caml_check_bound(env[2], _a_)[_a_ + 1] /*<<parsing.ml:187:37>>*/ ;
+    var _e_ =  /*<<parsing.ml:187:2>>*/ env[11] - n | 0;
+     /*<<parsing.ml:187:12>>*/ return caml_check_bound(env[2], _e_)[_e_ + 1] /*<<parsing.ml:187:37>>*/ ;
    }
-   function symbol_start_pos(_a_){
+   function symbol_start_pos(_e_){
     var i$1 =  /*<<parsing.ml:198:2>>*/ env[12], i = i$1;
     while(0 < i){
-      /*<<parsing.ml:192:9>>*/ _a_ = (env[11] - i | 0) + 1 | 0;
+      /*<<parsing.ml:192:9>>*/ _e_ = (env[11] - i | 0) + 1 | 0;
      var
-      st =  /*<<parsing.ml:193:15>>*/ caml_check_bound(env[3], _a_)[_a_ + 1],
-      _a_ =  /*<<parsing.ml:194:6>>*/ (env[11] - i | 0) + 1 | 0,
-      en =  /*<<parsing.ml:194:15>>*/ caml_check_bound(env[4], _a_)[_a_ + 1];
+      st =  /*<<parsing.ml:193:15>>*/ caml_check_bound(env[3], _e_)[_e_ + 1],
+      _e_ =  /*<<parsing.ml:194:6>>*/ (env[11] - i | 0) + 1 | 0,
+      en =  /*<<parsing.ml:194:15>>*/ caml_check_bound(env[4], _e_)[_e_ + 1];
       /*<<parsing.ml:195:9>>*/ if(runtime.caml_notequal(st, en))
        /*<<parsing.ml:195:23>>*/ return st;
      var i$0 =  /*<<parsing.ml:195:31>>*/ i - 1 | 0;
      i = i$0;
     }
-     /*<<parsing.ml:191:19>>*/ _a_ = env[11];
-    return caml_check_bound(env[4], _a_)[_a_ + 1] /*<<parsing.ml:191:47>>*/ ;
+     /*<<parsing.ml:191:19>>*/ _e_ = env[11];
+    return caml_check_bound(env[4], _e_)[_e_ + 1] /*<<parsing.ml:191:47>>*/ ;
     /*<<parsing.ml:198:19>>*/ }
-   function symbol_end_pos(_a_){
-     /*<<parsing.ml:200:24>>*/ _a_ = env[11];
-    return caml_check_bound(env[4], _a_)[_a_ + 1] /*<<parsing.ml:200:52>>*/ ;
+   function symbol_end_pos(_e_){
+     /*<<parsing.ml:200:24>>*/ _e_ = env[11];
+    return caml_check_bound(env[4], _e_)[_e_ + 1] /*<<parsing.ml:200:52>>*/ ;
    }
    function rhs_start_pos(n){
-    var _a_ =  /*<<parsing.ml:201:22>>*/ env[11] - (env[12] - n | 0) | 0;
-    return caml_check_bound(env[3], _a_)[_a_ + 1] /*<<parsing.ml:201:73>>*/ ;
+    var _e_ =  /*<<parsing.ml:201:22>>*/ env[11] - (env[12] - n | 0) | 0;
+    return caml_check_bound(env[3], _e_)[_e_ + 1] /*<<parsing.ml:201:73>>*/ ;
    }
    function rhs_end_pos(n){
-    var _a_ =  /*<<parsing.ml:202:20>>*/ env[11] - (env[12] - n | 0) | 0;
-    return caml_check_bound(env[4], _a_)[_a_ + 1] /*<<parsing.ml:202:69>>*/ ;
+    var _e_ =  /*<<parsing.ml:202:20>>*/ env[11] - (env[12] - n | 0) | 0;
+    return caml_check_bound(env[4], _e_)[_e_ + 1] /*<<parsing.ml:202:69>>*/ ;
    }
    function symbol_start(param){
      /*<<parsing.ml:204:22>>*/ return symbol_start_pos(0)[4] /*<<parsing.ml:204:43>>*/ ;
@@ -15129,7 +15133,7 @@
 
 //# unitInfo: Provides: Stdlib__Buffer
 //# unitInfo: Requires: Stdlib, Stdlib__Bytes, Stdlib__Seq, Stdlib__String, Stdlib__Sys
-//# shape: Stdlib__Buffer:[F(1)*,F(1),F(1),F(3),F(5),F(2),F(1)*,F(1),F(1),F(2),F(2),F(2),F(2),F(2),F(2),F(2),F(2),F(4),F(4),F(3),F(2),F(3),F(1)*->F(1),F(1)*->F(1),F(2),F(1),$0=F(2),$0,$1=F(2),$2=F(2),$3=F(2),$1,$2,$3,F(2),F(2),F(2),F(2),F(2),F(2)]
+//# shape: Stdlib__Buffer:[F(1),F(1),F(1),F(3),F(5),F(2),F(1)*,F(1),F(1),F(2),F(2),F(2),F(2),F(2),F(2),F(2),F(2),F(4),F(4),F(3),F(2),F(3),F(1)*->F(1),F(1)*->F(1),F(2),F(1),$0=F(2),$0,$1=F(2),$2=F(2),$3=F(2),$1,$2,$3,F(2),F(2),F(2),F(2),F(2),F(2)]
 (function
   (globalThis){
    "use strict";
@@ -26329,8 +26333,8 @@
    runtime.caml_get_global_predef("Assert_failure");
    function ongoing_traversal(h){
     var
-     _k_ =  /*<<hashtbl.ml:41:2>>*/ h.length - 1 < 4 ? 1 : h[4] < 0 ? 1 : 0;
-    return _k_;
+     _l_ =  /*<<hashtbl.ml:41:2>>*/ h.length - 1 < 4 ? 1 : h[4] < 0 ? 1 : 0;
+    return _l_;
     /*<<hashtbl.ml:42:23>>*/ }
    function flip_ongoing_traversal(h){
      /*<<hashtbl.ml:45:2>>*/ h[4] = - h[4] | 0;
@@ -26360,20 +26364,20 @@
     }
      /*<<hashtbl.ml:80:17>>*/ return x;
     /*<<hashtbl.ml:82:30>>*/ }
-   function create(_k_, initial_size){
+   function create(_l_, initial_size){
     var
      random =
-        /*<<hashtbl.ml:84:11>>*/ _k_
-        ? _k_[1]
+        /*<<hashtbl.ml:84:11>>*/ _l_
+        ? _l_[1]
         :  /*<<hashtbl.ml:84:22>>*/ Stdlib_Atomic[3](randomized),
      s =  /*<<hashtbl.ml:85:10>>*/ power_2_above(16, initial_size);
      /*<<hashtbl.ml:86:2>>*/ if(random){
-      /*<<hashtbl.ml:87:37>>*/ _k_ = Stdlib_Domain[12][2](prng_key);
+      /*<<hashtbl.ml:87:37>>*/ _l_ = Stdlib_Domain[12][2](prng_key);
      var
       seed =
          /*<<hashtbl.ml:87:62>>*/  /*<<hashtbl.ml:87:19>>*/ Stdlib_Random[19]
           [4]
-         (_k_);
+         (_l_);
     }
     else
       /*<<hashtbl.ml:87:68>>*/ seed = 0;
@@ -26400,33 +26404,33 @@
     }
      /*<<hashtbl.ml:101:4>>*/ return clear(h) /*<<hashtbl.ml:105:5>>*/ ;
    }
-   function copy_bucketlist(_k_){
-     /*<<hashtbl.ml:107:22>>*/ if(! _k_)  /*<<hashtbl.ml:108:13>>*/ return 0;
+   function copy_bucketlist(_l_){
+     /*<<hashtbl.ml:107:22>>*/ if(! _l_)  /*<<hashtbl.ml:108:13>>*/ return 0;
     var
-     key =  /*<<hashtbl.ml:107:22>>*/ _k_[1],
-     data = _k_[2],
-     next = _k_[3],
+     key =  /*<<hashtbl.ml:107:22>>*/ _l_[1],
+     data = _l_[2],
+     next = _l_[3],
      prec$1 =  /*<<hashtbl.ml:120:6>>*/ [0, key, data, next],
      prec =  /*<<hashtbl.ml:121:6>>*/ prec$1,
-     _k_ = next;
-    while(_k_){
+     _l_ = next;
+    while(_l_){
      var
-      key$0 =  /*<<hashtbl.ml:110:19>>*/ _k_[1],
-      data$0 = _k_[2],
-      next$0 = _k_[3],
+      key$0 =  /*<<hashtbl.ml:110:19>>*/ _l_[1],
+      data$0 = _l_[2],
+      next$0 = _l_[3],
       prec$0 =  /*<<hashtbl.ml:113:12>>*/ [0, key$0, data$0, next$0];
       /*<<hashtbl.ml:116:28>>*/ prec[3] = prec$0;
      prec = prec$0;
-     _k_ = next$0;
+     _l_ = next$0;
     }
      /*<<hashtbl.ml:121:17>>*/ return prec$1;
     /*<<hashtbl.ml:122:7>>*/ }
    function copy(h){
     var
-     _i_ =  /*<<hashtbl.ml:124:29>>*/ h[4],
-     _j_ = h[3],
-     _k_ = Stdlib_Array[16](copy_bucketlist, h[2]);
-     /*<<hashtbl.ml:124:61>>*/ return [0, h[1], _k_, _j_, _i_];
+     _j_ =  /*<<hashtbl.ml:124:29>>*/ h[4],
+     _k_ = h[3],
+     _l_ = Stdlib_Array[16](copy_bucketlist, h[2]);
+     /*<<hashtbl.ml:124:61>>*/ return [0, h[1], _l_, _k_, _j_];
     /*<<hashtbl.ml:124:63>>*/ }
    function length(h){
      /*<<hashtbl.ml:126:15>>*/ return h[1];
@@ -26435,8 +26439,8 @@
     var
      nsize =  /*<<hashtbl.ml:129:2>>*/ ndata.length - 1,
      ndata_tail =  /*<<hashtbl.ml:130:19>>*/ caml_array_make(nsize, 0),
-     _h_ =  /*<<hashtbl.ml:146:2>>*/ odata.length - 2 | 0;
-    if(_h_ >= 0){
+     _i_ =  /*<<hashtbl.ml:146:2>>*/ odata.length - 2 | 0;
+    if(_i_ >= 0){
      var i$0 = 0;
      a:
      for(;;){
@@ -26446,7 +26450,7 @@
        cell =  /*<<hashtbl.ml:147:4>>*/ cell$1;
       for(;;){
         /*<<hashtbl.ml:131:26>>*/ if(! cell){
-         /*<<hashtbl.ml:147:27>>*/ if(_h_ === i$0) break a;
+         /*<<hashtbl.ml:147:27>>*/ if(_i_ === i$0) break a;
         i$0 = i$0 + 1 | 0;
         break;
        }
@@ -26456,11 +26460,11 @@
         next = cell[3],
         cell$0 =  /*<<hashtbl.ml:134:8>>*/ inplace ? cell : [0, key, data, 0],
         nidx =  /*<<hashtbl.ml:138:19>>*/ caml_call1(indexfun, key),
-        _i_ =
+        _j_ =
            /*<<hashtbl.ml:139:20>>*/ caml_check_bound(ndata_tail, nidx)
            [nidx + 1];
-        /*<<hashtbl.ml:139:37>>*/ if(_i_)
-         /*<<hashtbl.ml:141:23>>*/ _i_[3] = cell$0;
+        /*<<hashtbl.ml:139:37>>*/ if(_j_)
+         /*<<hashtbl.ml:141:23>>*/ _j_[3] = cell$0;
        else
          /*<<hashtbl.ml:140:19>>*/ caml_check_bound(ndata, nidx)[nidx + 1] = cell$0;
         /*<<hashtbl.ml:143:8>>*/ caml_check_bound(ndata_tail, nidx)[nidx + 1]
@@ -26470,22 +26474,22 @@
      }
     }
      /*<<hashtbl.ml:149:2>>*/ if(inplace){
-      /*<<hashtbl.ml:150:4>>*/ _h_ = nsize - 1 | 0;
-     if(_h_ >= 0){
+      /*<<hashtbl.ml:150:4>>*/ _i_ = nsize - 1 | 0;
+     if(_i_ >= 0){
       var i = 0;
       for(;;){
-        /*<<hashtbl.ml:151:12>>*/ _i_ = caml_check_bound(ndata_tail, i)[i + 1];
-        /*<<hashtbl.ml:151:26>>*/ if(_i_)
-         /*<<hashtbl.ml:153:21>>*/ _i_[3] = 0;
-        /*<<hashtbl.ml:151:26>>*/ if(_h_ === i) break;
+        /*<<hashtbl.ml:151:12>>*/ _j_ = caml_check_bound(ndata_tail, i)[i + 1];
+        /*<<hashtbl.ml:151:26>>*/ if(_j_)
+         /*<<hashtbl.ml:153:21>>*/ _j_[3] = 0;
+        /*<<hashtbl.ml:151:26>>*/ if(_i_ === i) break;
        i = i + 1 | 0;
       }
      }
-      /*<<hashtbl.ml:150:4>>*/ _h_ = 0;
+      /*<<hashtbl.ml:150:4>>*/ _i_ = 0;
     }
     else
-      /*<<hashtbl.ml:149:2>>*/ _h_ = 0;
-    return _h_;
+      /*<<hashtbl.ml:149:2>>*/ _i_ = 0;
+    return _i_;
     /*<<hashtbl.ml:154:8>>*/ }
    function resize(indexfun, h){
     var
@@ -26508,8 +26512,8 @@
      /*<<hashtbl.ml:174:2>>*/ if(! old_trav)
       /*<<hashtbl.ml:174:23>>*/ flip_ongoing_traversal(h);
      /*<<hashtbl.ml:174:2>>*/ try{
-     var d = h[2], _h_ =  /*<<hashtbl.ml:177:4>>*/ d.length - 2 | 0;
-     if(_h_ >= 0){
+     var d = h[2], _i_ =  /*<<hashtbl.ml:177:4>>*/ d.length - 2 | 0;
+     if(_i_ >= 0){
       var i = 0;
       a:
       for(;;){
@@ -26520,7 +26524,7 @@
            [i + 1];
         /*<<hashtbl.ml:178:6>>*/ for(;;){
          /*<<hashtbl.ml:168:22>>*/ if(! param){
-          /*<<hashtbl.ml:178:21>>*/ if(_h_ === i) break a;
+          /*<<hashtbl.ml:178:21>>*/ if(_i_ === i) break a;
          i = i + 1 | 0;
          break;
         }
@@ -26533,9 +26537,9 @@
        }
       }
      }
-      /*<<hashtbl.ml:180:4>>*/ _h_ =
+      /*<<hashtbl.ml:180:4>>*/ _i_ =
       old_trav ? 0 :  /*<<hashtbl.ml:180:25>>*/ flip_ongoing_traversal(h);
-     return _h_;
+     return _i_;
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
@@ -26551,8 +26555,8 @@
      /*<<hashtbl.ml:208:2>>*/ if(! old_trav)
       /*<<hashtbl.ml:208:23>>*/ flip_ongoing_traversal(h);
      /*<<hashtbl.ml:209:2>>*/ try{
-     var _h_ = d.length - 2 | 0;
-     if(_h_ >= 0){
+     var _i_ = d.length - 2 | 0;
+     if(_i_ >= 0){
       var i = 0;
       a:
       for(;;){
@@ -26566,7 +26570,7 @@
            /*<<hashtbl.ml:189:18>>*/ prec[3] = 0;
          else
            /*<<hashtbl.ml:188:17>>*/ caml_check_bound(h[2], i)[i + 1] = 0;
-          /*<<hashtbl.ml:211:54>>*/ if(_h_ === i) break a;
+          /*<<hashtbl.ml:211:54>>*/ if(_i_ === i) break a;
          i = i + 1 | 0;
          break;
         }
@@ -26592,9 +26596,9 @@
        }
       }
      }
-      /*<<hashtbl.ml:213:4>>*/ _h_ =
+      /*<<hashtbl.ml:213:4>>*/ _i_ =
       old_trav ? 0 :  /*<<hashtbl.ml:213:25>>*/ flip_ongoing_traversal(h);
-     return _h_;
+     return _i_;
     }
     catch(exn$0){
      var exn =  /*<<?>>*/ caml_wrap_exception(exn$0);
@@ -26608,8 +26612,8 @@
      /*<<hashtbl.ml:226:2>>*/ if(! old_trav)
       /*<<hashtbl.ml:226:23>>*/ flip_ongoing_traversal(h);
      /*<<hashtbl.ml:226:2>>*/ try{
-     var d = h[2], _h_ =  /*<<hashtbl.ml:230:4>>*/ d.length - 2 | 0;
-     if(_h_ < 0)
+     var d = h[2], _i_ =  /*<<hashtbl.ml:230:4>>*/ d.length - 2 | 0;
+     if(_i_ < 0)
       var accu$2 = init;
      else{
       var accu$1 = init, i = 0;
@@ -26621,7 +26625,7 @@
         accu = accu$1;
        for(;;){
          /*<<hashtbl.ml:220:4>>*/ if(! b){
-          /*<<hashtbl.ml:231:35>>*/ if(_h_ !== i){
+          /*<<hashtbl.ml:231:35>>*/ if(_i_ !== i){
           accu$1 = accu;
           i = i + 1 | 0;
           break;
@@ -26650,12 +26654,12 @@
       /*<<hashtbl.ml:236:28>>*/ caml_reraise_exn(exn);
     }
     /*<<hashtbl.ml:237:13>>*/ }
-   function bucket_length(accu$1, _h_){
+   function bucket_length(accu$1, _i_){
     var accu =  /*<<hashtbl.ml:246:22>>*/ accu$1;
-    while(_h_){
-     var next = _h_[3], accu$0 =  /*<<hashtbl.ml:248:18>>*/ accu + 1 | 0;
+    while(_i_){
+     var next = _i_[3], accu$0 =  /*<<hashtbl.ml:248:18>>*/ accu + 1 | 0;
      accu = accu$0;
-     _h_ = next;
+     _i_ = next;
     }
      /*<<hashtbl.ml:247:13>>*/ return accu;
     /*<<hashtbl.ml:248:47>>*/ }
@@ -26664,8 +26668,8 @@
      mbl =
         /*<<hashtbl.ml:252:4>>*/ Stdlib_Array[20]
         (function(m, b){
-          var _h_ =  /*<<hashtbl.ml:252:42>>*/ bucket_length(0, b);
-           /*<<hashtbl.ml:252:61>>*/ return Stdlib_Int[15](m, _h_);
+          var _i_ =  /*<<hashtbl.ml:252:42>>*/ bucket_length(0, b);
+           /*<<hashtbl.ml:252:61>>*/ return Stdlib_Int[15](m, _i_);
          },
          0,
          h[2]),
@@ -26700,31 +26704,31 @@
       next = buck[3];
       /*<<hashtbl.ml:277:41>>*/ return [0,
              [0, key, data],
-             function(_h_){
-               /*<<hashtbl.ml:277:31>>*/ return aux(i, next, _h_);
+             function(_i_){
+               /*<<hashtbl.ml:277:31>>*/ return aux(i, next, _i_);
              }] /*<<hashtbl.ml:277:41>>*/ ;
      /*<<hashtbl.ml:277:42>>*/ }
-     /*<<hashtbl.ml:279:2>>*/ return function(_h_){
-      /*<<?>>*/ return aux(0, 0, _h_);} /*<<hashtbl.ml:279:2>>*/ ;
+     /*<<hashtbl.ml:279:2>>*/ return function(_i_){
+      /*<<?>>*/ return aux(0, 0, _i_);} /*<<hashtbl.ml:279:2>>*/ ;
     /*<<hashtbl.ml:279:13>>*/ }
    function to_seq_keys(m){
-    var _e_ =  /*<<hashtbl.ml:281:32>>*/ to_seq(m);
-    function _f_(_h_){ /*<<?>>*/ return _h_[1];}
-    var _g_ =  /*<<hashtbl.ml:281:42>>*/ Stdlib_Seq[31];
-    return function(_h_){
-      /*<<?>>*/ return _g_(_f_, _e_, _h_);} /*<<hashtbl.ml:281:42>>*/ ;
+    var _f_ =  /*<<hashtbl.ml:281:32>>*/ to_seq(m);
+    function _g_(_i_){ /*<<?>>*/ return _i_[1];}
+    var _h_ =  /*<<hashtbl.ml:281:42>>*/ Stdlib_Seq[31];
+    return function(_i_){
+      /*<<?>>*/ return _h_(_g_, _f_, _i_);} /*<<hashtbl.ml:281:42>>*/ ;
    }
    function to_seq_values(m){
-    var _b_ =  /*<<hashtbl.ml:283:34>>*/ to_seq(m);
-    function _c_(_e_){ /*<<?>>*/ return _e_[2];}
-    var _d_ =  /*<<hashtbl.ml:283:44>>*/ Stdlib_Seq[31];
-    return function(_e_){
-      /*<<?>>*/ return _d_(_c_, _b_, _e_);} /*<<hashtbl.ml:283:44>>*/ ;
+    var _c_ =  /*<<hashtbl.ml:283:34>>*/ to_seq(m);
+    function _d_(_f_){ /*<<?>>*/ return _f_[2];}
+    var _e_ =  /*<<hashtbl.ml:283:44>>*/ Stdlib_Seq[31];
+    return function(_f_){
+      /*<<?>>*/ return _e_(_d_, _c_, _f_);} /*<<hashtbl.ml:283:44>>*/ ;
    }
    function MakeSeeded(H){
     function key_index(h, key){
-     var _b_ =  /*<<hashtbl.ml:372:6>>*/ h[2].length - 2 | 0;
-     return caml_call2(H[2], h[3], key) & _b_ /*<<hashtbl.ml:372:32>>*/ ;
+     var _c_ =  /*<<hashtbl.ml:372:6>>*/ h[2].length - 2 | 0;
+     return caml_call2(H[2], h[3], key) & _c_ /*<<hashtbl.ml:372:32>>*/ ;
      /*<<hashtbl.ml:372:63>>*/ }
     function add(h, key, data){
      var
@@ -26784,11 +26788,11 @@
     }
     function find(h, key){
      var
-      _b_ =  /*<<hashtbl.ml:415:20>>*/ key_index(h, key),
-      _b_ =  /*<<hashtbl.ml:415:12>>*/ caml_check_bound(h[2], _b_)[_b_ + 1];
-      /*<<hashtbl.ml:415:36>>*/ if(! _b_)
+      _c_ =  /*<<hashtbl.ml:415:20>>*/ key_index(h, key),
+      _c_ =  /*<<hashtbl.ml:415:12>>*/ caml_check_bound(h[2], _c_)[_c_ + 1];
+      /*<<hashtbl.ml:415:36>>*/ if(! _c_)
        /*<<hashtbl.ml:416:17>>*/ caml_raise_exn(Stdlib[8]);
-     var k1 =  /*<<hashtbl.ml:415:36>>*/ _b_[1], d1 = _b_[2], next1 = _b_[3];
+     var k1 =  /*<<hashtbl.ml:415:36>>*/ _c_[1], d1 = _c_[2], next1 = _c_[3];
       /*<<hashtbl.ml:418:13>>*/ if(caml_call2(H[1], key, k1))
        /*<<hashtbl.ml:418:33>>*/ return d1;
       /*<<hashtbl.ml:419:10>>*/ if(! next1)
@@ -26807,22 +26811,22 @@
       next3 = next2[3];
       /*<<hashtbl.ml:426:21>>*/ if(caml_call2(H[1], key, k3))
        /*<<hashtbl.ml:426:41>>*/ return d3;
-      /*<<hashtbl.ml:426:35>>*/ _b_ = next3;
+      /*<<hashtbl.ml:426:35>>*/ _c_ = next3;
      for(;;){
-       /*<<hashtbl.ml:408:21>>*/ if(! _b_)
+       /*<<hashtbl.ml:408:21>>*/ if(! _c_)
         /*<<hashtbl.ml:410:10>>*/ caml_raise_exn(Stdlib[8]);
-      var k =  /*<<hashtbl.ml:408:21>>*/ _b_[1], data = _b_[2], next = _b_[3];
+      var k =  /*<<hashtbl.ml:408:21>>*/ _c_[1], data = _c_[2], next = _c_[3];
        /*<<hashtbl.ml:412:13>>*/ if(caml_call2(H[1], key, k))
         /*<<hashtbl.ml:412:32>>*/ return data;
-       /*<<hashtbl.ml:412:26>>*/ _b_ = next;
+       /*<<hashtbl.ml:412:26>>*/ _c_ = next;
      }
      /*<<hashtbl.ml:426:67>>*/ }
     function find_opt(h, key){
      var
-      _b_ =  /*<<hashtbl.ml:435:20>>*/ key_index(h, key),
-      _b_ =  /*<<hashtbl.ml:435:12>>*/ caml_check_bound(h[2], _b_)[_b_ + 1];
-      /*<<hashtbl.ml:435:36>>*/ if(! _b_)  /*<<hashtbl.ml:436:17>>*/ return 0;
-     var k1 =  /*<<hashtbl.ml:435:36>>*/ _b_[1], d1 = _b_[2], next1 = _b_[3];
+      _c_ =  /*<<hashtbl.ml:435:20>>*/ key_index(h, key),
+      _c_ =  /*<<hashtbl.ml:435:12>>*/ caml_check_bound(h[2], _c_)[_c_ + 1];
+      /*<<hashtbl.ml:435:36>>*/ if(! _c_)  /*<<hashtbl.ml:436:17>>*/ return 0;
+     var k1 =  /*<<hashtbl.ml:435:36>>*/ _c_[1], d1 = _c_[2], next1 = _c_[3];
       /*<<hashtbl.ml:438:13>>*/ if(caml_call2(H[1], key, k1))
        /*<<hashtbl.ml:438:33>>*/ return [0, d1];
       /*<<hashtbl.ml:439:10>>*/ if(! next1)
@@ -26841,48 +26845,48 @@
       next3 = next2[3];
       /*<<hashtbl.ml:446:21>>*/ if(caml_call2(H[1], key, k3))
        /*<<hashtbl.ml:446:41>>*/ return [0, d3];
-      /*<<hashtbl.ml:446:35>>*/ _b_ = next3;
-     while(_b_){
-      var k =  /*<<hashtbl.ml:428:25>>*/ _b_[1], data = _b_[2], next = _b_[3];
+      /*<<hashtbl.ml:446:35>>*/ _c_ = next3;
+     while(_c_){
+      var k =  /*<<hashtbl.ml:428:25>>*/ _c_[1], data = _c_[2], next = _c_[3];
        /*<<hashtbl.ml:432:13>>*/ if(caml_call2(H[1], key, k))
         /*<<hashtbl.ml:432:32>>*/ return [0, data];
-       /*<<hashtbl.ml:432:26>>*/ _b_ = next;
+       /*<<hashtbl.ml:432:26>>*/ _c_ = next;
      }
       /*<<hashtbl.ml:430:10>>*/ return 0;
      /*<<hashtbl.ml:446:76>>*/ }
     function find_all(h, key){
      var
-      _b_ =  /*<<hashtbl.ml:456:29>>*/ key_index(h, key),
-      _b_ =
+      _c_ =  /*<<hashtbl.ml:456:29>>*/ key_index(h, key),
+      _c_ =
          /*<<hashtbl.ml:456:45>>*/  /*<<hashtbl.ml:456:21>>*/ caml_check_bound
-          (h[2], _b_)
-         [_b_ + 1];
+          (h[2], _c_)
+         [_c_ + 1];
       /*<<hashtbl.ml:456:45>>*/ for(;;){
-       /*<<hashtbl.ml:449:47>>*/ if(! _b_)
+       /*<<hashtbl.ml:449:47>>*/ if(! _c_)
         /*<<hashtbl.ml:451:10>>*/ return 0;
-      var k =  /*<<hashtbl.ml:449:47>>*/ _b_[1], d = _b_[2], next = _b_[3];
+      var k =  /*<<hashtbl.ml:449:47>>*/ _c_[1], d = _c_[2], next = _c_[3];
        /*<<hashtbl.ml:453:13>>*/ if(caml_call2(H[1], k, key)) break;
-       /*<<hashtbl.ml:453:26>>*/ _b_ = next;
+       /*<<hashtbl.ml:453:26>>*/ _c_ = next;
      }
      var
       block =  /*<<hashtbl.ml:454:15>>*/ [0, d, 24029],
       dst =  /*<<hashtbl.ml:454:20>>*/ block,
       offset = 1,
-      _b_ = next;
-     while(_b_){
+      _c_ = next;
+     while(_c_){
       var
-       k$0 =  /*<<hashtbl.ml:449:47>>*/ _b_[1],
-       d$0 = _b_[2],
-       next$0 = _b_[3];
+       k$0 =  /*<<hashtbl.ml:449:47>>*/ _c_[1],
+       d$0 = _c_[2],
+       next$0 = _c_[3];
        /*<<hashtbl.ml:453:13>>*/ if(caml_call2(H[1], k$0, key)){
        var dst$0 =  /*<<hashtbl.ml:454:15>>*/ [0, d$0, 24029];
        dst[offset + 1] = dst$0;
        dst = dst$0;
        offset = 1;
-       _b_ = next$0;
+       _c_ = next$0;
       }
       else
-        /*<<hashtbl.ml:453:26>>*/ _b_ = next$0;
+        /*<<hashtbl.ml:453:26>>*/ _c_ = next$0;
      }
       /*<<hashtbl.ml:451:10>>*/ dst[offset + 1] = 0;
       /*<<hashtbl.ml:454:39>>*/ return block;
@@ -26933,18 +26937,18 @@
     }
     function mem(h, key){
      var
-      _b_ =  /*<<hashtbl.ml:500:32>>*/ key_index(h, key),
-      _b_ =
+      _c_ =  /*<<hashtbl.ml:500:32>>*/ key_index(h, key),
+      _c_ =
          /*<<hashtbl.ml:500:48>>*/  /*<<hashtbl.ml:500:24>>*/ caml_check_bound
-          (h[2], _b_)
-         [_b_ + 1];
-      /*<<hashtbl.ml:500:48>>*/ while(_b_){
+          (h[2], _c_)
+         [_c_ + 1];
+      /*<<hashtbl.ml:500:48>>*/ while(_c_){
       var
-       k =  /*<<hashtbl.ml:493:26>>*/ _b_[1],
-       next = _b_[3],
-       _b_ =  /*<<hashtbl.ml:497:10>>*/ caml_call2(H[1], k, key);
-       /*<<hashtbl.ml:497:23>>*/ if(_b_) return _b_;
-      _b_ = next;
+       k =  /*<<hashtbl.ml:493:26>>*/ _c_[1],
+       next = _c_[3],
+       _c_ =  /*<<hashtbl.ml:497:10>>*/ caml_call2(H[1], k, key);
+       /*<<hashtbl.ml:497:23>>*/ if(_c_) return _c_;
+      _c_ = next;
      }
       /*<<hashtbl.ml:495:10>>*/ return 0;
      /*<<hashtbl.ml:500:48>>*/ }
@@ -27003,7 +27007,7 @@
     }
     var
      include =  /*<<?>>*/ MakeSeeded([0, equal, seeded_hash]),
-     _b_ = include[1],
+     _c_ = include[1],
      clear = include[2],
      reset = include[3],
      copy = include[4],
@@ -27027,10 +27031,10 @@
      add_seq = include[22],
      replace_seq = include[23];
     function create(sz){
-      /*<<hashtbl.ml:530:20>>*/ return _b_(_a_, sz) /*<<hashtbl.ml:530:43>>*/ ;
+      /*<<hashtbl.ml:530:20>>*/ return _c_(_a_, sz) /*<<hashtbl.ml:530:43>>*/ ;
     }
     function of_seq(i){
-     var tbl =  /*<<hashtbl.ml:530:20>>*/ _b_(_a_, 16);
+     var tbl =  /*<<hashtbl.ml:530:20>>*/ _c_(_a_, 16);
       /*<<hashtbl.ml:533:6>>*/ replace_seq(tbl, i);
       /*<<hashtbl.ml:533:23>>*/ return tbl;
      /*<<hashtbl.ml:534:9>>*/ }
@@ -27136,11 +27140,11 @@
    }
    function find(h, key){
     var
-     _b_ =  /*<<hashtbl.ml:594:16>>*/ key_index(h, key),
-     _b_ =  /*<<hashtbl.ml:594:8>>*/ caml_check_bound(h[2], _b_)[_b_ + 1];
-     /*<<hashtbl.ml:594:32>>*/ if(! _b_)
+     _c_ =  /*<<hashtbl.ml:594:16>>*/ key_index(h, key),
+     _c_ =  /*<<hashtbl.ml:594:8>>*/ caml_check_bound(h[2], _c_)[_c_ + 1];
+     /*<<hashtbl.ml:594:32>>*/ if(! _c_)
       /*<<hashtbl.ml:595:13>>*/ caml_raise_exn(Stdlib[8]);
-    var k1 =  /*<<hashtbl.ml:594:32>>*/ _b_[1], d1 = _b_[2], next1 = _b_[3];
+    var k1 =  /*<<hashtbl.ml:594:32>>*/ _c_[1], d1 = _c_[2], next1 = _c_[3];
      /*<<hashtbl.ml:597:9>>*/ if(0 === caml_compare(key, k1))
       /*<<hashtbl.ml:597:33>>*/ return d1;
      /*<<hashtbl.ml:598:6>>*/ if(! next1)
@@ -27159,22 +27163,22 @@
      next3 = next2[3];
      /*<<hashtbl.ml:605:17>>*/ if(0 === caml_compare(key, k3))
       /*<<hashtbl.ml:605:41>>*/ return d3;
-     /*<<hashtbl.ml:605:31>>*/ _b_ = next3;
+     /*<<hashtbl.ml:605:31>>*/ _c_ = next3;
     for(;;){
-      /*<<hashtbl.ml:587:17>>*/ if(! _b_)
+      /*<<hashtbl.ml:587:17>>*/ if(! _c_)
        /*<<hashtbl.ml:589:6>>*/ caml_raise_exn(Stdlib[8]);
-     var k =  /*<<hashtbl.ml:587:17>>*/ _b_[1], data = _b_[2], next = _b_[3];
+     var k =  /*<<hashtbl.ml:587:17>>*/ _c_[1], data = _c_[2], next = _c_[3];
       /*<<hashtbl.ml:591:9>>*/ if(0 === caml_compare(key, k))
        /*<<hashtbl.ml:591:32>>*/ return data;
-      /*<<hashtbl.ml:591:22>>*/ _b_ = next;
+      /*<<hashtbl.ml:591:22>>*/ _c_ = next;
     }
     /*<<hashtbl.ml:605:67>>*/ }
    function find_opt(h, key){
     var
-     _b_ =  /*<<hashtbl.ml:614:16>>*/ key_index(h, key),
-     _b_ =  /*<<hashtbl.ml:614:8>>*/ caml_check_bound(h[2], _b_)[_b_ + 1];
-     /*<<hashtbl.ml:614:32>>*/ if(! _b_)  /*<<hashtbl.ml:615:13>>*/ return 0;
-    var k1 =  /*<<hashtbl.ml:614:32>>*/ _b_[1], d1 = _b_[2], next1 = _b_[3];
+     _c_ =  /*<<hashtbl.ml:614:16>>*/ key_index(h, key),
+     _c_ =  /*<<hashtbl.ml:614:8>>*/ caml_check_bound(h[2], _c_)[_c_ + 1];
+     /*<<hashtbl.ml:614:32>>*/ if(! _c_)  /*<<hashtbl.ml:615:13>>*/ return 0;
+    var k1 =  /*<<hashtbl.ml:614:32>>*/ _c_[1], d1 = _c_[2], next1 = _c_[3];
      /*<<hashtbl.ml:617:9>>*/ if(0 === caml_compare(key, k1))
       /*<<hashtbl.ml:617:33>>*/ return [0, d1];
      /*<<hashtbl.ml:618:6>>*/ if(! next1)  /*<<hashtbl.ml:619:17>>*/ return 0;
@@ -27192,47 +27196,47 @@
      next3 = next2[3];
      /*<<hashtbl.ml:625:17>>*/ if(0 === caml_compare(key, k3))
       /*<<hashtbl.ml:625:41>>*/ return [0, d3];
-     /*<<hashtbl.ml:625:31>>*/ _b_ = next3;
-    while(_b_){
-     var k =  /*<<hashtbl.ml:607:21>>*/ _b_[1], data = _b_[2], next = _b_[3];
+     /*<<hashtbl.ml:625:31>>*/ _c_ = next3;
+    while(_c_){
+     var k =  /*<<hashtbl.ml:607:21>>*/ _c_[1], data = _c_[2], next = _c_[3];
       /*<<hashtbl.ml:611:9>>*/ if(0 === caml_compare(key, k))
        /*<<hashtbl.ml:611:32>>*/ return [0, data];
-      /*<<hashtbl.ml:611:22>>*/ _b_ = next;
+      /*<<hashtbl.ml:611:22>>*/ _c_ = next;
     }
      /*<<hashtbl.ml:609:6>>*/ return 0;
     /*<<hashtbl.ml:625:76>>*/ }
    function find_all(h, key){
     var
-     _b_ =  /*<<hashtbl.ml:635:25>>*/ key_index(h, key),
-     _b_ =
+     _c_ =  /*<<hashtbl.ml:635:25>>*/ key_index(h, key),
+     _c_ =
         /*<<hashtbl.ml:635:41>>*/  /*<<hashtbl.ml:635:17>>*/ caml_check_bound
-         (h[2], _b_)
-        [_b_ + 1];
+         (h[2], _c_)
+        [_c_ + 1];
      /*<<hashtbl.ml:635:41>>*/ for(;;){
-      /*<<hashtbl.ml:628:43>>*/ if(! _b_)  /*<<hashtbl.ml:630:6>>*/ return 0;
-     var k =  /*<<hashtbl.ml:628:43>>*/ _b_[1], data = _b_[2], next = _b_[3];
+      /*<<hashtbl.ml:628:43>>*/ if(! _c_)  /*<<hashtbl.ml:630:6>>*/ return 0;
+     var k =  /*<<hashtbl.ml:628:43>>*/ _c_[1], data = _c_[2], next = _c_[3];
       /*<<hashtbl.ml:632:9>>*/ if(0 === caml_compare(k, key)) break;
-      /*<<hashtbl.ml:632:22>>*/ _b_ = next;
+      /*<<hashtbl.ml:632:22>>*/ _c_ = next;
     }
     var
      block =  /*<<hashtbl.ml:633:11>>*/ [0, data, 24029],
      dst =  /*<<hashtbl.ml:633:19>>*/ block,
      offset = 1,
-     _b_ = next;
-    while(_b_){
+     _c_ = next;
+    while(_c_){
      var
-      k$0 =  /*<<hashtbl.ml:628:43>>*/ _b_[1],
-      data$0 = _b_[2],
-      next$0 = _b_[3];
+      k$0 =  /*<<hashtbl.ml:628:43>>*/ _c_[1],
+      data$0 = _c_[2],
+      next$0 = _c_[3];
       /*<<hashtbl.ml:632:9>>*/ if(0 === caml_compare(k$0, key)){
       var dst$0 =  /*<<hashtbl.ml:633:11>>*/ [0, data$0, 24029];
       dst[offset + 1] = dst$0;
       dst = dst$0;
       offset = 1;
-      _b_ = next$0;
+      _c_ = next$0;
      }
      else
-       /*<<hashtbl.ml:632:22>>*/ _b_ = next$0;
+       /*<<hashtbl.ml:632:22>>*/ _c_ = next$0;
     }
      /*<<hashtbl.ml:630:6>>*/ dst[offset + 1] = 0;
      /*<<hashtbl.ml:633:38>>*/ return block;
@@ -27283,16 +27287,16 @@
    }
    function mem(h, key){
     var
-     _b_ =  /*<<hashtbl.ml:678:28>>*/ key_index(h, key),
-     _b_ =
+     _c_ =  /*<<hashtbl.ml:678:28>>*/ key_index(h, key),
+     _c_ =
         /*<<hashtbl.ml:678:44>>*/  /*<<hashtbl.ml:678:20>>*/ caml_check_bound
-         (h[2], _b_)
-        [_b_ + 1];
-     /*<<hashtbl.ml:678:44>>*/ while(_b_){
-     var k =  /*<<hashtbl.ml:671:22>>*/ _b_[1], next = _b_[3];
+         (h[2], _c_)
+        [_c_ + 1];
+     /*<<hashtbl.ml:678:44>>*/ while(_c_){
+     var k =  /*<<hashtbl.ml:671:22>>*/ _c_[1], next = _c_[3];
       /*<<hashtbl.ml:675:6>>*/ if(! caml_compare(k, key))
        /*<<hashtbl.ml:675:19>>*/ return 1;
-     _b_ = next;
+     _c_ = next;
     }
      /*<<hashtbl.ml:673:6>>*/ return 0;
     /*<<hashtbl.ml:678:44>>*/ }
@@ -27337,10 +27341,10 @@
       /*<<hashtbl.ml:695:9>>*/ seed = 4 <= h.length - 1 ? h[3] : 0;
      /*<<hashtbl.ml:697:2>>*/ _b_ = 4 <= h.length - 1 ? h[4] : s;
     var
-     h$0 =
-        /*<<hashtbl.ml:699:11>>*/ [0, h[1], caml_array_make(s, 0), seed, _b_];
+     _c_ =  /*<<hashtbl.ml:699:11>>*/ caml_array_make(s, 0),
+     h$0 =  /*<<hashtbl.ml:699:29>>*/ [0, h[1], _c_, seed, _b_];
      /*<<hashtbl.ml:703:2>>*/ insert_all_buckets
-     (function(_b_){ /*<<hashtbl.ml:703:21>>*/ return key_index(h$0, _b_);},
+     (function(_c_){ /*<<hashtbl.ml:703:21>>*/ return key_index(h$0, _c_);},
       0,
       h[2],
       h$0[2]);
@@ -27388,7 +27392,7 @@
 
 //# unitInfo: Provides: Stdlib__Weak
 //# unitInfo: Requires: Stdlib, Stdlib__Array, Stdlib__Int, Stdlib__Obj, Stdlib__Option, Stdlib__Sys
-//# shape: Stdlib__Weak:[F(1),F(1)*,F(3),$0=F(2),$0,F(2),F(4),F(5),F(1)->[F(1)*,F(1),F(2),F(2),F(2),F(2),F(2),F(2),F(2),F(2),F(3),F(1),F(1)->[N,N,N,N,N,N]]]
+//# shape: Stdlib__Weak:[F(1),F(1)*,F(3),$0=F(2),$0,F(2),F(4),F(5),F(1)->[F(1),F(1),F(2),F(2),F(2),F(2),F(2),F(2),F(2),F(2),F(3),F(1),F(1)->[N,N,N,N,N,N]]]
 (function
   (globalThis){
    "use strict";
@@ -27503,10 +27507,11 @@
      var
       sz$0 =  /*<<weak.ml:120:4>>*/ 7 <= sz ? sz : 7,
       sz$1 =
-         /*<<weak.ml:121:4>>*/ Stdlib_Sys[15] < sz$0 ? Stdlib_Sys[15] : sz$0;
+         /*<<weak.ml:121:4>>*/ Stdlib_Sys[15] < sz$0 ? Stdlib_Sys[15] : sz$0,
+      _f_ =  /*<<weak.ml:124:15>>*/ caml_array_make(sz$1, [0]);
       /*<<weak.ml:123:14>>*/ return [0,
              caml_array_make(sz$1, emptybucket),
-              /*<<weak.ml:124:15>>*/ caml_array_make(sz$1, [0]),
+             _f_,
              limit,
              0,
              0] /*<<weak.ml:123:39>>*/ ;
@@ -27895,7 +27900,7 @@
 
 //# unitInfo: Provides: Stdlib__Scanf
 //# unitInfo: Requires: CamlinternalFormat, CamlinternalFormatBasics, Stdlib, Stdlib__Buffer, Stdlib__Bytes, Stdlib__Int, Stdlib__Printf, Stdlib__String
-//# shape: Stdlib__Scanf:[[N,$0=F(1),$1=F(1),F(1),$0,$1,F(1)*,F(1)*,F(1)*,F(1),F(1)*,F(1)*],[N,N],F(2),F(2),F(2),F(2),F(1),F(1),F(3),F(3),F(3),F(3),F(2),F(1)]
+//# shape: Stdlib__Scanf:[[N,$0=F(1),$1=F(1),F(1),$0,$1,F(1),F(1),F(1),F(1),F(1)*,F(1)*],[N,N],F(2),F(2),F(2),F(2),F(1),F(1),F(3),F(3),F(3),F(3),F(2),F(1)]
 (function
   (globalThis){
    "use strict";
@@ -37777,7 +37782,7 @@
 
 //# unitInfo: Provides: Stdlib__ArrayLabels
 //# unitInfo: Requires: Stdlib__Array
-//# shape: Stdlib__ArrayLabels:[F(2),F(3),F(3),F(2)*,F(1)*,F(3),F(1)*,F(4),F(5),F(1),F(1),F(3),F(3),F(2),F(2),F(2),F(2),F(2),F(2),F(3),F(3)->[N,N],F(3),F(3),F(3),F(4),F(4),F(2),F(2),F(3),F(3),F(2),F(2),F(2),F(2),F(2),F(2),F(1)->[N,N],F(2),F(2),F(2),F(4),F(2),F(2),F(1)*->F(1)*,F(1)*->F(1)*,F(1),[]]
+//# shape: Stdlib__ArrayLabels:[F(2),F(3),F(3),F(2),F(1),F(3),F(1)*,F(4),F(5),F(1),F(1),F(3),F(3),F(2),F(2),F(2),F(2),F(2),F(2),F(3),F(3)->[N,N],F(3),F(3),F(3),F(4),F(4),F(2),F(2),F(3),F(3),F(2),F(2),F(2),F(2),F(2),F(2),F(1)->[N,N],F(2),F(2),F(2),F(4),F(2),F(2),F(1)*->F(1)*,F(1)*->F(1)*,F(1),[]]
 (function
   (globalThis){
    "use strict";

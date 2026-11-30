@@ -457,7 +457,7 @@ function caml_int64_unsigned_digits(x, base) {
   );
 }
 
-//Provides: caml_int64_format const
+//Provides: caml_int64_format
 //Requires: caml_parse_format, caml_finish_formatting
 //Requires: caml_int64_unsigned_digits, caml_str_repeat
 //Requires: caml_jsbytes_of_string, caml_string_of_jsbytes

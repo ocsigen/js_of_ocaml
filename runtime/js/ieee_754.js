@@ -862,7 +862,7 @@ function caml_format_float_abs(x, conv, prec) {
   return s;
 }
 
-//Provides: caml_format_float const
+//Provides: caml_format_float
 //Requires: caml_parse_format, caml_finish_formatting, caml_format_float_abs
 //Requires: caml_jsbytes_of_string, caml_string_of_jsbytes
 function caml_format_float(fmt, x) {
