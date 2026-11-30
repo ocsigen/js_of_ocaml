@@ -4859,23 +4859,20 @@
       offset = 1,
       n$1 = n$0,
       l$1 = l$0;
-     for(;;){
-       /*<<list.ml:322:4>>*/ if(0 !== n$1 && l$1){
-       var
-        l$2 = l$1[2],
-        x$0 = l$1[1],
-        dst$0 =  /*<<list.ml:324:17>>*/ [0, x$0, 24029];
-       dst[offset + 1] = dst$0;
-       var n$2 = n$1 - 1 | 0;
-       dst = dst$0;
-       offset = 1;
-       n$1 = n$2;
-       l$1 = l$2;
-       continue;
-      }
-       /*<<list.ml:323:22>>*/ dst[offset + 1] = 0;
-       /*<<list.ml:324:33>>*/ return block;
+     while(0 !== n$1 && l$1){
+      var
+       l$2 =  /*<<list.ml:322:4>>*/ l$1[2],
+       x$0 = l$1[1],
+       dst$0 =  /*<<list.ml:324:17>>*/ [0, x$0, 24029];
+      dst[offset + 1] = dst$0;
+      var n$2 = n$1 - 1 | 0;
+      dst = dst$0;
+      offset = 1;
+      n$1 = n$2;
+      l$1 = l$2;
      }
+      /*<<list.ml:323:22>>*/ dst[offset + 1] = 0;
+      /*<<list.ml:324:33>>*/ return block;
     }
      /*<<list.ml:323:22>>*/ return 0;
     /*<<list.ml:326:32>>*/ }
@@ -6035,11 +6032,9 @@
     var
      len =  /*<<array.ml:190:2>>*/ a.length - 1,
      i =  /*<<array.ml:191:2>>*/ 0;
-    for(;;){
-     if
-      (i < len &&  /*<<array.ml:191:20>>*/ caml_call2(eq, a[i + 1], b[i + 1])){var i$0 =  /*<<array.ml:191:62>>*/ i + 1 | 0; i = i$0; continue;}
-      /*<<array.ml:192:2>>*/ return i === len ? 1 : 0;
-    }
+    while
+    (i < len &&  /*<<array.ml:191:20>>*/ caml_call2(eq, a[i + 1], b[i + 1])){var i$0 =  /*<<array.ml:191:62>>*/ i + 1 | 0; i = i$0;}
+     /*<<array.ml:192:2>>*/ return i === len ? 1 : 0;
     /*<<array.ml:192:10>>*/ }
    function compare(cmp, a, b){
     var
@@ -6049,15 +6044,12 @@
      /*<<array.ml:198:2>>*/ if(0 !== diff)
       /*<<array.ml:198:20>>*/ return 0 <= diff ? 1 : -1 /*<<array.ml:202:4>>*/ ;
     var c =  /*<<array.ml:200:2>>*/ 0, i = 0;
-    for(;;){
-     if(i < len_a && 0 === c){
-      var i$0 =  /*<<array.ml:201:51>>*/ i + 1 | 0;
-      c =  /*<<array.ml:201:10>>*/ caml_call2(cmp, a[i + 1], b[i + 1]);
-       /*<<array.ml:201:51>>*/ i = i$0;
-      continue;
-     }
-      /*<<array.ml:202:2>>*/ return c;
+    while(i < len_a && 0 === c){
+     var i$0 =  /*<<array.ml:201:51>>*/ i + 1 | 0;
+     c =  /*<<array.ml:201:10>>*/ caml_call2(cmp, a[i + 1], b[i + 1]);
+      /*<<array.ml:201:51>>*/ i = i$0;
     }
+     /*<<array.ml:202:2>>*/ return c;
     /*<<array.ml:202:4>>*/ }
    function fold_left(f, x, a){
     var _g_ =  /*<<array.ml:206:2>>*/ a.length - 2 | 0;
@@ -7512,20 +7504,17 @@
      i = i$0;
     }
     var j =  /*<<bytes.ml:162:2>>*/ len - 1 | 0;
-    for(;;){
-     if
-      (i <= j
-       &&
-         /*<<bytes.ml:162:20>>*/ is_space
-         ( /*<<bytes.ml:162:2>>*/ caml_bytes_unsafe_get(s, j))){
-      var j$0 =  /*<<bytes.ml:163:4>>*/ j - 1 | 0;
-      j = j$0;
-      continue;
-     }
-      /*<<bytes.ml:165:2>>*/ return i <= j
-             ?  /*<<bytes.ml:166:4>>*/ sub(s, i, (j - i | 0) + 1 | 0)
-             : empty /*<<bytes.ml:168:9>>*/ ;
+    while
+    (i <= j
+     &&
+       /*<<bytes.ml:162:20>>*/ is_space
+       ( /*<<bytes.ml:162:2>>*/ caml_bytes_unsafe_get(s, j))){
+     var j$0 =  /*<<bytes.ml:163:4>>*/ j - 1 | 0;
+     j = j$0;
     }
+     /*<<bytes.ml:165:2>>*/ return i <= j
+            ?  /*<<bytes.ml:166:4>>*/ sub(s, i, (j - i | 0) + 1 | 0)
+            : empty /*<<bytes.ml:168:9>>*/ ;
    }
    function unsafe_escape(s){
     var
@@ -8984,19 +8973,13 @@
      len =  /*<<string.ml:127:2>>*/ caml_ml_string_length(s);
      /*<<string.ml:128:2>>*/ if(0 <= start && start <= len){
      var i = start;
-     for(;;){
-      if
-       (i < len
-        &&
-         !
-          /*<<string.ml:130:24>>*/ caml_call1
-          (sat,  /*<<string.ml:128:2>>*/ caml_string_unsafe_get(s, i))){
-       var i$0 =  /*<<string.ml:130:51>>*/ i + 1 | 0;
-       i = i$0;
-       continue;
-      }
-       /*<<string.ml:131:2>>*/ return i < len ? [0, i] : 0 /*<<string.ml:131:36>>*/ ;
-     }
+     while
+     (i < len
+      &&
+       !
+        /*<<string.ml:130:24>>*/ caml_call1
+        (sat,  /*<<string.ml:128:2>>*/ caml_string_unsafe_get(s, i))){var i$0 =  /*<<string.ml:130:51>>*/ i + 1 | 0; i = i$0;}
+      /*<<string.ml:131:2>>*/ return i < len ? [0, i] : 0 /*<<string.ml:131:36>>*/ ;
     }
      /*<<string.ml:128:43>>*/ return invalid_start(start, len) /*<<string.ml:131:36>>*/ ;
    }
@@ -9008,19 +8991,13 @@
       /*<<string.ml:135:2>>*/ start$0 = len;
      /*<<string.ml:136:2>>*/ if(0 <= start$0 && start$0 <= len){
      var i =  /*<<string.ml:137:2>>*/ start$0 === len ? len - 1 | 0 : start$0;
-     for(;;){
-      if
-       (0 <= i
-        &&
-         !
-          /*<<string.ml:138:23>>*/ caml_call1
-          (sat,  /*<<string.ml:137:2>>*/ caml_string_unsafe_get(s, i))){
-       var i$0 =  /*<<string.ml:138:50>>*/ i - 1 | 0;
-       i = i$0;
-       continue;
-      }
-       /*<<string.ml:139:2>>*/ return 0 <= i ? [0, i] : 0 /*<<string.ml:139:34>>*/ ;
-     }
+     while
+     (0 <= i
+      &&
+       !
+        /*<<string.ml:138:23>>*/ caml_call1
+        (sat,  /*<<string.ml:137:2>>*/ caml_string_unsafe_get(s, i))){var i$0 =  /*<<string.ml:138:50>>*/ i - 1 | 0; i = i$0;}
+      /*<<string.ml:139:2>>*/ return 0 <= i ? [0, i] : 0 /*<<string.ml:139:34>>*/ ;
     }
      /*<<string.ml:136:43>>*/ return invalid_start(start$0, len) /*<<string.ml:139:34>>*/ ;
    }
@@ -9828,123 +9805,87 @@
     var
      len =  /*<<string.ml:528:2>>*/ caml_ml_string_length(s),
      i =  /*<<string.ml:529:2>>*/ 0;
-    for(;;){
-     if
-      (i < len
-       &&
-         /*<<string.ml:529:20>>*/ caml_call1
-         (sat,  /*<<string.ml:529:2>>*/ caml_string_unsafe_get(s, i))){
-      var i$0 =  /*<<string.ml:529:45>>*/ i + 1 | 0;
-      i = i$0;
-      continue;
-     }
-      /*<<string.ml:530:2>>*/ return i === len
-             ? s
-             :  /*<<string.ml:530:26>>*/ sub(s, 0, i) /*<<string.ml:530:36>>*/ ;
-    }
+    while
+    (i < len
+     &&
+       /*<<string.ml:529:20>>*/ caml_call1
+       (sat,  /*<<string.ml:529:2>>*/ caml_string_unsafe_get(s, i))){var i$0 =  /*<<string.ml:529:45>>*/ i + 1 | 0; i = i$0;}
+     /*<<string.ml:530:2>>*/ return i === len
+            ? s
+            :  /*<<string.ml:530:26>>*/ sub(s, 0, i) /*<<string.ml:530:36>>*/ ;
    }
    function drop_first_while(sat, s){
     var
      len =  /*<<string.ml:533:2>>*/ caml_ml_string_length(s),
      i =  /*<<string.ml:534:2>>*/ 0;
-    for(;;){
-     if
-      (i < len
-       &&
-         /*<<string.ml:534:20>>*/ caml_call1
-         (sat,  /*<<string.ml:534:2>>*/ caml_string_unsafe_get(s, i))){
-      var i$0 =  /*<<string.ml:534:45>>*/ i + 1 | 0;
-      i = i$0;
-      continue;
-     }
-      /*<<string.ml:535:2>>*/ return 0 === i
-             ? s
-             :  /*<<string.ml:535:24>>*/ sub(s, i, len - i | 0) /*<<string.ml:535:43>>*/ ;
-    }
+    while
+    (i < len
+     &&
+       /*<<string.ml:534:20>>*/ caml_call1
+       (sat,  /*<<string.ml:534:2>>*/ caml_string_unsafe_get(s, i))){var i$0 =  /*<<string.ml:534:45>>*/ i + 1 | 0; i = i$0;}
+     /*<<string.ml:535:2>>*/ return 0 === i
+            ? s
+            :  /*<<string.ml:535:24>>*/ sub(s, i, len - i | 0) /*<<string.ml:535:43>>*/ ;
    }
    function cut_first_while(sat, s){
     var
      len =  /*<<string.ml:538:2>>*/ caml_ml_string_length(s),
      i =  /*<<string.ml:539:2>>*/ 0;
-    for(;;){
-     if
-      (i < len
-       &&
-         /*<<string.ml:539:20>>*/ caml_call1
-         (sat,  /*<<string.ml:539:2>>*/ caml_string_unsafe_get(s, i))){
-      var i$0 =  /*<<string.ml:539:45>>*/ i + 1 | 0;
-      i = i$0;
-      continue;
-     }
-      /*<<string.ml:540:2>>*/ if(i === len)
-       /*<<string.ml:540:19>>*/ return [0, s, empty];
-      /*<<string.ml:541:2>>*/ if(0 === i)
-       /*<<string.ml:541:17>>*/ return [0, empty, s];
-     var _g_ =  /*<<string.ml:542:14>>*/ sub(s, i, len - i | 0);
-      /*<<string.ml:542:2>>*/ return [0, sub(s, 0, i), _g_] /*<<string.ml:542:12>>*/ ;
-    }
+    while
+    (i < len
+     &&
+       /*<<string.ml:539:20>>*/ caml_call1
+       (sat,  /*<<string.ml:539:2>>*/ caml_string_unsafe_get(s, i))){var i$0 =  /*<<string.ml:539:45>>*/ i + 1 | 0; i = i$0;}
+     /*<<string.ml:540:2>>*/ if(i === len)
+      /*<<string.ml:540:19>>*/ return [0, s, empty];
+     /*<<string.ml:541:2>>*/ if(0 === i)
+      /*<<string.ml:541:17>>*/ return [0, empty, s];
+    var _g_ =  /*<<string.ml:542:14>>*/ sub(s, i, len - i | 0);
+     /*<<string.ml:542:2>>*/ return [0, sub(s, 0, i), _g_] /*<<string.ml:542:12>>*/ ;
     /*<<string.ml:542:33>>*/ }
    function take_last_while(sat, s){
     var
      len =  /*<<string.ml:545:2>>*/ caml_ml_string_length(s),
      i =  /*<<string.ml:547:2>>*/ len - 1 | 0;
-    for(;;){
-     if
-      (0 <= i
-       &&
-         /*<<string.ml:547:19>>*/ caml_call1
-         (sat,  /*<<string.ml:547:2>>*/ caml_string_unsafe_get(s, i))){
-      var i$0 =  /*<<string.ml:547:44>>*/ i - 1 | 0;
-      i = i$0;
-      continue;
-     }
-      /*<<string.ml:548:2>>*/ if(0 > i)  /*<<string.ml:548:17>>*/ return s;
-     var j =  /*<<string.ml:549:2>>*/ i + 1 | 0;
-      /*<<string.ml:550:2>>*/ return sub(s, j, len - j | 0) /*<<string.ml:550:19>>*/ ;
-    }
+    while
+    (0 <= i
+     &&
+       /*<<string.ml:547:19>>*/ caml_call1
+       (sat,  /*<<string.ml:547:2>>*/ caml_string_unsafe_get(s, i))){var i$0 =  /*<<string.ml:547:44>>*/ i - 1 | 0; i = i$0;}
+     /*<<string.ml:548:2>>*/ if(0 > i)  /*<<string.ml:548:17>>*/ return s;
+    var j =  /*<<string.ml:549:2>>*/ i + 1 | 0;
+     /*<<string.ml:550:2>>*/ return sub(s, j, len - j | 0) /*<<string.ml:550:19>>*/ ;
    }
    function drop_last_while(sat, s){
     var
      len =  /*<<string.ml:553:2>>*/ caml_ml_string_length(s),
      i =  /*<<string.ml:555:2>>*/ len - 1 | 0;
-    for(;;){
-     if
-      (0 <= i
-       &&
-         /*<<string.ml:555:19>>*/ caml_call1
-         (sat,  /*<<string.ml:555:2>>*/ caml_string_unsafe_get(s, i))){
-      var i$0 =  /*<<string.ml:555:44>>*/ i - 1 | 0;
-      i = i$0;
-      continue;
-     }
-      /*<<string.ml:556:2>>*/ return 0 <= i
-             ?  /*<<string.ml:556:25>>*/ sub(s, 0, i + 1 | 0)
-             : empty /*<<string.ml:556:41>>*/ ;
-    }
+    while
+    (0 <= i
+     &&
+       /*<<string.ml:555:19>>*/ caml_call1
+       (sat,  /*<<string.ml:555:2>>*/ caml_string_unsafe_get(s, i))){var i$0 =  /*<<string.ml:555:44>>*/ i - 1 | 0; i = i$0;}
+     /*<<string.ml:556:2>>*/ return 0 <= i
+            ?  /*<<string.ml:556:25>>*/ sub(s, 0, i + 1 | 0)
+            : empty /*<<string.ml:556:41>>*/ ;
    }
    function cut_last_while(sat, s){
     var
      len =  /*<<string.ml:559:2>>*/ caml_ml_string_length(s),
      i =  /*<<string.ml:561:2>>*/ len - 1 | 0;
-    for(;;){
-     if
-      (0 <= i
-       &&
-         /*<<string.ml:561:19>>*/ caml_call1
-         (sat,  /*<<string.ml:561:2>>*/ caml_string_unsafe_get(s, i))){
-      var i$0 =  /*<<string.ml:561:44>>*/ i - 1 | 0;
-      i = i$0;
-      continue;
-     }
-      /*<<string.ml:562:2>>*/ if(0 > i)
-       /*<<string.ml:562:17>>*/ return [0, empty, s];
-      /*<<string.ml:563:2>>*/ if(i === (len - 1 | 0))
-       /*<<string.ml:563:23>>*/ return [0, s, empty];
-     var
-      j =  /*<<string.ml:564:2>>*/ i + 1 | 0,
-      _g_ =  /*<<string.ml:565:13>>*/ sub(s, j, len - j | 0);
-      /*<<string.ml:565:2>>*/ return [0, sub(s, 0, j), _g_] /*<<string.ml:565:11>>*/ ;
-    }
+    while
+    (0 <= i
+     &&
+       /*<<string.ml:561:19>>*/ caml_call1
+       (sat,  /*<<string.ml:561:2>>*/ caml_string_unsafe_get(s, i))){var i$0 =  /*<<string.ml:561:44>>*/ i - 1 | 0; i = i$0;}
+     /*<<string.ml:562:2>>*/ if(0 > i)
+      /*<<string.ml:562:17>>*/ return [0, empty, s];
+     /*<<string.ml:563:2>>*/ if(i === (len - 1 | 0))
+      /*<<string.ml:563:23>>*/ return [0, s, empty];
+    var
+     j =  /*<<string.ml:564:2>>*/ i + 1 | 0,
+     _g_ =  /*<<string.ml:565:13>>*/ sub(s, j, len - j | 0);
+     /*<<string.ml:565:2>>*/ return [0, sub(s, 0, j), _g_] /*<<string.ml:565:11>>*/ ;
     /*<<string.ml:565:30>>*/ }
    function split_first(sep){
     var find_first$0 =  /*<<string.ml:570:19>>*/ find_first(sep);
@@ -10855,11 +10796,9 @@
     var
      len =  /*<<float.ml:279:4>>*/ a.length - 1,
      i =  /*<<float.ml:280:4>>*/ 0;
-    for(;;){
-     if
-      (i < len &&  /*<<float.ml:280:22>>*/ caml_call2(eq, a[i + 1], b[i + 1])){var i$0 =  /*<<float.ml:280:64>>*/ i + 1 | 0; i = i$0; continue;}
-      /*<<float.ml:281:4>>*/ return i === len ? 1 : 0;
-    }
+    while
+    (i < len &&  /*<<float.ml:280:22>>*/ caml_call2(eq, a[i + 1], b[i + 1])){var i$0 =  /*<<float.ml:280:64>>*/ i + 1 | 0; i = i$0;}
+     /*<<float.ml:281:4>>*/ return i === len ? 1 : 0;
     /*<<float.ml:281:12>>*/ }
    function compare(cmp, a, b){
     var
@@ -10869,15 +10808,12 @@
      /*<<float.ml:288:4>>*/ if(0 !== diff)
       /*<<float.ml:288:22>>*/ return 0 <= diff ? 1 : -1 /*<<float.ml:292:6>>*/ ;
     var c =  /*<<float.ml:290:4>>*/ 0, i = 0;
-    for(;;){
-     if(i < len_a && 0 === c){
-      var i$0 =  /*<<float.ml:291:53>>*/ i + 1 | 0;
-      c =  /*<<float.ml:291:12>>*/ caml_call2(cmp, a[i + 1], b[i + 1]);
-       /*<<float.ml:291:53>>*/ i = i$0;
-      continue;
-     }
-      /*<<float.ml:292:4>>*/ return c;
+    while(i < len_a && 0 === c){
+     var i$0 =  /*<<float.ml:291:53>>*/ i + 1 | 0;
+     c =  /*<<float.ml:291:12>>*/ caml_call2(cmp, a[i + 1], b[i + 1]);
+      /*<<float.ml:291:53>>*/ i = i$0;
     }
+     /*<<float.ml:292:4>>*/ return c;
     /*<<float.ml:292:6>>*/ }
    function iter(f, a){
     var _l_ =  /*<<float.ml:296:4>>*/ a.length - 2 | 0;
@@ -13234,23 +13170,20 @@
          /*<<set.ml:338:61>>*/ }
         function disjoint(s1$0, s2$1){
          var s1 =  /*<<set.ml:341:6>>*/ s1$0, s2 = s2$1;
-         for(;;){
-          if(s1 && s2){
-           var r1 = s1[3], v1 = s1[2], l1 = s1[1];
-            /*<<set.ml:344:10>>*/ if(s1 === s2)
-             /*<<set.ml:344:27>>*/ return 0;
-           var match =  /*<<set.ml:345:21>>*/ split_bis(v1, s2);
-            /*<<set.ml:345:36>>*/ if(! match)  /*<<set.ml:347:23>>*/ return 0;
-           var r2 =  /*<<set.ml:345:36>>*/ match[2], l2 = match[1];
-            /*<<set.ml:346:34>>*/ if(! disjoint(l1, l2))
-             /*<<set.ml:346:48>>*/ return 0;
-           var s2$0 =  /*<<set.ml:346:64>>*/ r2(0);
-            /*<<set.ml:346:71>>*/ s1 = r1;
-           s2 = s2$0;
-           continue;
-          }
-           /*<<set.ml:342:35>>*/ return 1;
+         while(s1 && s2){
+          var r1 = s1[3], v1 = s1[2], l1 = s1[1];
+           /*<<set.ml:344:10>>*/ if(s1 === s2)
+            /*<<set.ml:344:27>>*/ return 0;
+          var match =  /*<<set.ml:345:21>>*/ split_bis(v1, s2);
+           /*<<set.ml:345:36>>*/ if(! match)  /*<<set.ml:347:23>>*/ return 0;
+          var r2 =  /*<<set.ml:345:36>>*/ match[2], l2 = match[1];
+           /*<<set.ml:346:34>>*/ if(! disjoint(l1, l2))
+            /*<<set.ml:346:48>>*/ return 0;
+          var s2$0 =  /*<<set.ml:346:64>>*/ r2(0);
+           /*<<set.ml:346:71>>*/ s1 = r1;
+          s2 = s2$0;
          }
+          /*<<set.ml:342:35>>*/ return 1;
          /*<<set.ml:347:28>>*/ }
         function diff(s1, s2){
           /*<<set.ml:350:6>>*/ if(s1 === s2)  /*<<set.ml:350:23>>*/ return 0;
@@ -27811,34 +27744,30 @@
       sz =  /*<<weak.ml:275:13>>*/ length(bucket),
       i =  /*<<weak.ml:278:4>>*/ 0,
       found = 0;
-     for(;;){
-      if(i < sz &&  /*<<weak.ml:278:21>>*/ Stdlib_Option[15](found)){
-        /*<<weak.ml:279:13>>*/ if(h !== caml_check_bound(hashes, i)[i + 1]){
-        var i$2 =  /*<<weak.ml:286:15>>*/ i + 1 | 0;
-        i = i$2;
-        continue;
-       }
-       var opt =  /*<<weak.ml:280:14>>*/ get(bucket, i);
-        /*<<weak.ml:280:27>>*/ if(! opt){
-        var i$1 =  /*<<weak.ml:285:15>>*/ i + 1 | 0;
-        i = i$1;
-        continue;
-       }
-       var v =  /*<<weak.ml:280:27>>*/ opt[1];
-        /*<<weak.ml:282:14>>*/ if(caml_call2(H[1], v, d)){
-         /*<<weak.ml:282:25>>*/ found = opt;
-        continue;
-       }
-       var i$0 =  /*<<weak.ml:284:16>>*/ i + 1 | 0;
-       i = i$0;
+     while(i < sz &&  /*<<weak.ml:278:21>>*/ Stdlib_Option[15](found)){
+       /*<<weak.ml:279:13>>*/ if(h !== caml_check_bound(hashes, i)[i + 1]){
+       var i$2 =  /*<<weak.ml:286:15>>*/ i + 1 | 0;
+       i = i$2;
        continue;
       }
-       /*<<weak.ml:288:4>>*/ if(! found)
-        /*<<weak.ml:290:14>>*/ return caml_call2(k_notfound, h, index) /*<<weak.ml:290:32>>*/ ;
-      var v$0 =  /*<<weak.ml:288:4>>*/ found[1];
-       /*<<weak.ml:289:23>>*/ return caml_call4
-              (k_found, bucket, i, found, v$0) /*<<weak.ml:290:32>>*/ ;
+      var opt =  /*<<weak.ml:280:14>>*/ get(bucket, i);
+       /*<<weak.ml:280:27>>*/ if(! opt){
+       var i$1 =  /*<<weak.ml:285:15>>*/ i + 1 | 0;
+       i = i$1;
+       continue;
+      }
+      var v =  /*<<weak.ml:280:27>>*/ opt[1];
+       /*<<weak.ml:282:14>>*/ if(caml_call2(H[1], v, d)){
+        /*<<weak.ml:282:25>>*/ found = opt;
+       continue;
+      }
+      var i$0 =  /*<<weak.ml:284:16>>*/ i + 1 | 0;
+      i = i$0;
      }
+      /*<<weak.ml:288:4>>*/ if(! found)
+       /*<<weak.ml:290:14>>*/ return caml_call2(k_notfound, h, index) /*<<weak.ml:290:32>>*/ ;
+     var v$0 =  /*<<weak.ml:288:4>>*/ found[1];
+      /*<<weak.ml:289:23>>*/ return caml_call4(k_found, bucket, i, found, v$0) /*<<weak.ml:290:32>>*/ ;
     }
     function find_opt(t, d){
       /*<<weak.ml:292:21>>*/ return find_aux
@@ -37529,17 +37458,13 @@
       /*<<filename.ml:306:39>>*/ return 0;
     }
     var i$1 =  /*<<filename.ml:307:32>>*/ i0 - 1 | 0, i = i$1;
-    for(;;){
-      /*<<filename.ml:301:4>>*/ if
-      (0 <= i && !  /*<<filename.ml:301:16>>*/ is_dir_sep$1(name, i)){
-       /*<<filename.ml:302:12>>*/ if(46 !== caml_string_get(name, i))
-        /*<<filename.ml:303:9>>*/ return caml_ml_string_length(name) - i0 | 0;
-      var i$0 =  /*<<filename.ml:302:32>>*/ i - 1 | 0;
-      i = i$0;
-      continue;
-     }
-      /*<<filename.ml:301:39>>*/ return 0;
+    while(0 <= i && !  /*<<filename.ml:301:16>>*/ is_dir_sep$1(name, i)){
+      /*<<filename.ml:302:12>>*/ if(46 !== caml_string_get(name, i))
+       /*<<filename.ml:303:9>>*/ return caml_ml_string_length(name) - i0 | 0;
+     var i$0 =  /*<<filename.ml:302:32>>*/ i - 1 | 0;
+     i = i$0;
     }
+     /*<<filename.ml:301:39>>*/ return 0;
     /*<<filename.ml:310:37>>*/ }
    function extension(name){
     var l =  /*<<filename.ml:313:10>>*/ extension_len(name);

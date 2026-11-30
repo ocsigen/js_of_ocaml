@@ -395,11 +395,13 @@ let continues_loop ~label l =
 let rec never_falls_through (s : J.statement) =
   match s with
   | Return_statement _ | Throw_statement _ -> true
-  | Block l -> (
-      match List.rev l with
-      | (s, _) :: _ -> never_falls_through s
-      | [] -> false)
+  | Block l -> list_never_falls_through l
   | _ -> false
+
+and list_never_falls_through l =
+  match List.rev l with
+  | (s, _) :: _ -> never_falls_through s
+  | [] -> false
 
 (* Declarations scoped to the loop body. The exit test may refer to them, so
    it cannot be moved out of the body. *)
@@ -429,6 +431,20 @@ let loop ~label ~has_break body loc =
           (* The loop can only be left through [exit], which can thus be moved
              after it. *)
           Some (enot c), rem, unblock exit
+      | (If_statement (c, iftrue, None), _) :: (_ :: _ as exit)
+        when (not has_break)
+             && list_never_falls_through exit
+             && not (continues_loop ~label exit) -> (
+          (* The same, the other way round: the loop continues from the
+             branch and the exit is what follows the test. *)
+          match List.rev (unblock iftrue) with
+          | (Continue_statement l, _) :: rev_body
+            when (match l with
+                   | None -> true
+                   | Some _ -> Option.equal J.Label.equal label l)
+                 && not (has_scoped_declaration rev_body) ->
+              Some c, List.rev rev_body, exit
+          | _ -> None, body, [])
       | _ -> None, body, []
   in
   let loop =

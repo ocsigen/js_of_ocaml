@@ -576,20 +576,18 @@ let () = print_endline (trim " ")
       i = i$0;
      }
      var j = len - 1 | 0;
-     for(;;){
-      if(i <= j && is_space(caml_bytes_unsafe_get(s$0, j))){var j$0 = j - 1 | 0; j = j$0; continue;}
-      if(i <= j){
-       var len$0 = (j - i | 0) + 1 | 0;
-       if(0 > i || 0 > len$0 || (caml_ml_bytes_length(s$0) - len$0 | 0) < i)
-        caml_raise_exn_with_arg(Invalid_argument, s);
-       var r = caml_create_bytes(len$0);
-       caml_blit_bytes(s$0, i, r, 0, len$0);
-       var b = r;
-      }
-      else
-       b = empty;
-      return caml_string_of_bytes(copy(b));
+     while(i <= j && is_space(caml_bytes_unsafe_get(s$0, j))){var j$0 = j - 1 | 0; j = j$0;}
+     if(i <= j){
+      var len$0 = (j - i | 0) + 1 | 0;
+      if(0 > i || 0 > len$0 || (caml_ml_bytes_length(s$0) - len$0 | 0) < i)
+       caml_raise_exn_with_arg(Invalid_argument, s);
+      var r = caml_create_bytes(len$0);
+      caml_blit_bytes(s$0, i, r, 0, len$0);
+      var b = r;
      }
+     else
+      b = empty;
+     return caml_string_of_bytes(copy(b));
     }
     //end
     |}]
