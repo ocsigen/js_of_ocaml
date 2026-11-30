@@ -80,7 +80,11 @@ function caml_compare_val_number_custom(a, b, custom, dflt, total) {
 function caml_compare_val(a, b, total) {
   var stack = [];
   for (;;) {
-    if (!(total && a === b)) {
+    // Physically equal values are equal for the total comparison. For the
+    // non-total one, this does not hold for values containing [nan], but it
+    // does for strings. This avoids scanning both strings to compute their
+    // tags.
+    if (!(total ? a === b : typeof a === "string" && a === b)) {
       var tag_a = caml_compare_val_tag(a);
       // forward_tag ?
       if (tag_a === 250) {
