@@ -166,7 +166,7 @@
 * Runtime: the primitives which can raise `Invalid_argument` (`Array.make`,
   `Array.append`, `Bytes.create`, formatting with an invalid format, ...) are
   no longer annotated as pure or mutable, so that an ignored call is not
-  removed
+  removed (#2675)
 * Runtime/JS: `Marshal` keeps the sign of `-0.`, which was read back as `+0.`
   (#2650)
 * Runtime: `Str.replace_matched` raises `Invalid_argument` when a group
