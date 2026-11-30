@@ -8,6 +8,7 @@ type optimized_result = {
   in_cps : Effects.in_cps;
   deadcode_sentinel : Code.Var.t;
   shapes : Shape.t Stdlib.StringMap.t;
+  raising : Raising_calls.t;
 }
 ```
 ```ocaml

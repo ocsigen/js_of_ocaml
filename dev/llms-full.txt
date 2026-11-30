@@ -4076,10 +4076,57 @@ val register :
 
 ---
 
+# Module `Js_of_ocaml_compiler.Call_graph_analysis`
+
+```ocaml
+type t
+```
+```ocaml
+val direct_calls_only : t -> Code.Var.t -> bool
+```
+```ocaml
+val known_callee : 
+  Global_flow.info ->
+  t ->
+  wrappable:(Code.Var.t -> bool) ->
+  bool ->
+  Code.Var.t ->
+  Code.Var.t option
+```
+`known_callee info t ~wrappable exact f` is the function called at a call site `Apply { f; exact; _ }` when it is the only possible callee and the call can be a direct call: the function is only called directly, or it is `wrappable`.
+
+```ocaml
+val raising_functions : 
+  ?cold:(Code.Var.t -> bool) ->
+  ?on_call:
+    (Code.Var.t option ->
+      Code.Addr.t ->
+      Code.Var.t ->
+      f:Code.Var.t ->
+      Code.Var.t ->
+      in_handler:bool ->
+      unit) ->
+  Code.program ->
+  Global_flow.info ->
+  t ->
+  wrappable:(Code.Var.t -> bool) ->
+  tail_calls:bool ->
+  (Code.Var.t -> bool) ->
+  unit Js_of_ocaml_compiler.Code.Var.Hashtbl.t
+```
+Functions which signal exceptions by returning a sentinel value (null in Wasm). The functions that are not only called directly (`direct_calls_only` is false) must be wrapped: the function called through closures converts the sentinel value back into an exception. Only functions satisfying `wrappable` are considered for this. When `tail_calls` is true, tail calls are actual tail calls (Wasm), which restricts the functions that can be raising. Exceptions `cold` holds of do not make a function raising. `on_call h pc x ~f g ~in_handler` is called on each call `Let (x, Apply { f; _ })` of block `pc` of function `h` (or of the toplevel code) whose callee `g` is known, and tells whether it occurs in the body of a handler.
+
+```ocaml
+val f : Code.program -> Global_flow.info -> t
+```
+
+
+---
+
 # Module `Js_of_ocaml_compiler.Clone_higher_order`
 
 ```ocaml
-val f : Code.program -> Code.program
+val f : ?cold:(Code.Var.t -> bool) -> Code.program -> Code.program
 ```
 Duplicate higher-order functions for each combination of known closures passed as the parameters they call, and redirect the corresponding call sites to the copies.
 
@@ -4684,9 +4731,22 @@ val preorder_traverse :
   'c
 ```
 ```ocaml
-val raises_outside_handlers : block Addr.Map.t -> Addr.t -> bool
+val raises_outside_handlers : 
+  ?cold:(Var.t -> bool) ->
+  block Addr.Map.t ->
+  Addr.t ->
+  bool
 ```
-Whether the code starting at `pc` (typically, a function body) may execute a `Raise` outside of the body of an exception handler
+Whether the code starting at `pc` (typically, a function body) may execute a `Raise` outside of the body of an exception handler, ignoring the exceptions `cold` holds of
+
+```ocaml
+val iter_trap_scopes : 
+  block Addr.Map.t ->
+  Addr.t ->
+  f:(Addr.t -> Addr.t list -> unit) ->
+  unit
+```
+`iter_trap_scopes blocks pc ~f` applies `f pc' traps` to each block `pc'` reachable from `pc` (typically, a function body), where `traps` lists the entry blocks of the bodies of the exception handlers whose scope `pc'` is in, innermost first.
 
 ```ocaml
 val last_instr : instr list -> instr option
@@ -4834,6 +4894,9 @@ val debuginfo : unit -> bool
 ```
 ```ocaml
 val excwrap : unit -> bool
+```
+```ocaml
+val exn_sentinel : unit -> bool
 ```
 ```ocaml
 val improved_stacktrace : unit -> bool
@@ -5656,6 +5719,7 @@ type optimized_result = {
   in_cps : Effects.in_cps;
   deadcode_sentinel : Code.Var.t;
   shapes : Shape.t Stdlib.StringMap.t;
+  raising : Raising_calls.t;
 }
 ```
 ```ocaml
@@ -5992,6 +6056,7 @@ val f :
   live_vars:Deadcode.variable_uses ->
   trampolined_calls:Effects.trampolined_calls ->
   in_cps:Effects.in_cps ->
+  raising:Raising_calls.t ->
   should_export:bool ->
   warn_on_unhandled_effect:bool ->
   deadcode_sentinel:Code.Var.t ->
@@ -6012,9 +6077,13 @@ val init : unit -> unit
 # Module `Js_of_ocaml_compiler.Generate_closure`
 
 ```ocaml
-val f : trampolined_calls:Code.Var.Set.t -> Code.program -> Code.program
+val f : 
+  trampolined_calls:Code.Var.Set.t ->
+  ?on_split:(Code.Var.t -> Code.Var.t -> unit) ->
+  Code.program ->
+  Code.program
 ```
-Implement tail calls between mutually recursive functions with trampolines. `trampolined_calls` are the calls which return a trampoline when the stack is too deep (see [`Effects.f`](./Js_of_ocaml_compiler-Effects.md#val-f)).
+Implement tail calls between mutually recursive functions with trampolines. `trampolined_calls` are the calls which return a trampoline when the stack is too deep (see [`Effects.f`](./Js_of_ocaml_compiler-Effects.md#val-f)). When a closure `f` is split into a trampoline wrapper `f` and an inner function `new_f`, `on_split f new_f` is called.
 
 
 ---
@@ -10566,6 +10635,49 @@ val empty : t
 ```ocaml
 val f : Code.program -> t
 ```
+
+
+---
+
+# Module `Js_of_ocaml_compiler.Raising_calls`
+
+Functions which signal exceptions by returning a sentinel value (JavaScript backend).
+
+Throwing a JavaScript exception is expensive. A raising function stores the exception in a global and returns the sentinel value `caml_exn_sentinel` instead; its callers test the result.
+
+```ocaml
+type t = {
+  raising_funcs : Code.Var.Set.t; (* Functions returning the sentinel value on exception *)
+  raising_calls : Code.Var.Set.t; (* Variables bound to the result of a call to a raising function *)
+  cold_raises : Code.Var.Set.t; (* Exceptions which are seldom caught, and are thus thrown *)
+}
+```
+```ocaml
+val empty : t
+```
+```ocaml
+val enabled : unit -> bool
+```
+Whether functions called under a handler signal exceptions by returning a sentinel value: JavaScript, with optimized calls. (Raising an exception in the body of a handler jumps to the handler whenever `exn-sentinel` is enabled, see `Generate`.)
+
+```ocaml
+val cold_exceptions : 
+  ?info:Global_flow.info ->
+  Code.program ->
+  Code.Var.t ->
+  bool
+```
+Whether a raised exception is one which is seldom caught (`Match_failure`, `Assert_failure`, `Undefined_recursive_module`, `Invalid_argument`). Raising it does not make a function raising: it is thrown.
+
+```ocaml
+val f : 
+  in_cps:Effects.in_cps ->
+  trampolined_calls:Effects.trampolined_calls ->
+  Code.program ->
+  Global_flow.info ->
+  Code.program * t
+```
+A raising function which can be called through closures is split into a body, under a fresh name, and a wrapper with the original name, which calls the body and throws the exception. Direct calls using the original name of the function are redirected to the body.
 
 
 ---
@@ -16043,6 +16155,9 @@ Rewrite paths for reproducible builds
 module Builtins : sig ... end
 ```
 ```ocaml
+module Call_graph_analysis : sig ... end
+```
+```ocaml
 module Clone_higher_order : sig ... end
 ```
 ```ocaml
@@ -16229,6 +16344,11 @@ module Pseudo_fs : sig ... end
 ```ocaml
 module Pure_fun : sig ... end
 ```
+```ocaml
+module Raising_calls : sig ... end
+```
+Functions which signal exceptions by returning a sentinel value (JavaScript backend).
+
 ```ocaml
 module Ref_unboxing : sig ... end
 ```
@@ -57708,46 +57828,6 @@ val optimize :
 
 ---
 
-# Module `Wasm_of_ocaml_compiler.Call_graph_analysis`
-
-```ocaml
-type t
-```
-```ocaml
-val direct_calls_only : t -> Js_of_ocaml_compiler.Code.Var.t -> bool
-```
-```ocaml
-val known_callee : 
-  Js_of_ocaml_compiler.Global_flow.info ->
-  t ->
-  wrappable:(Js_of_ocaml_compiler.Code.Var.t -> bool) ->
-  bool ->
-  Js_of_ocaml_compiler.Code.Var.t ->
-  Js_of_ocaml_compiler.Code.Var.t option
-```
-`known_callee info t ~wrappable exact f` is the function called at a call site `Apply { f; exact; _ }` when it is the only possible callee and the call can be a direct call: the function is only called directly, or it is `wrappable`.
-
-```ocaml
-val raising_functions : 
-  Js_of_ocaml_compiler.Code.program ->
-  Js_of_ocaml_compiler.Global_flow.info ->
-  t ->
-  wrappable:(Js_of_ocaml_compiler.Code.Var.t -> bool) ->
-  (Js_of_ocaml_compiler.Code.Var.t -> bool) ->
-  unit Js_of_ocaml_compiler.Code.Var.Hashtbl.t
-```
-Functions which signal exceptions by returning null. The functions that are not only called directly (`direct_calls_only` is false) must be wrapped: the function called through closures converts the null value back into an exception. Only functions satisfying `wrappable` are considered for this.
-
-```ocaml
-val f : 
-  Js_of_ocaml_compiler.Code.program ->
-  Js_of_ocaml_compiler.Global_flow.info ->
-  t
-```
-
-
----
-
 # Module `Wasm_of_ocaml_compiler.Cast_reuse`
 
 Reuse of casts for the Wasm backend.
@@ -60192,7 +60272,7 @@ val constant_type : Js_of_ocaml_compiler.Code.constant -> typ
 ```
 ```ocaml
 val can_unbox_parameters : 
-  Call_graph_analysis.t ->
+  Js_of_ocaml_compiler.Call_graph_analysis.t ->
   Js_of_ocaml_compiler.Code.Var.t ->
   bool
 ```
@@ -60220,7 +60300,7 @@ val register_prim : string -> unbox:bool -> typ -> unit
 val f : 
   global_flow_state:Js_of_ocaml_compiler.Global_flow.state ->
   global_flow_info:Js_of_ocaml_compiler.Global_flow.info ->
-  fun_info:Call_graph_analysis.t ->
+  fun_info:Js_of_ocaml_compiler.Call_graph_analysis.t ->
   deadcode_sentinel:Js_of_ocaml_compiler.Code.Var.t ->
   Js_of_ocaml_compiler.Code.program ->
   t
@@ -60797,9 +60877,6 @@ val close_in : input -> unit
 
 ```ocaml
 module Binaryen : sig ... end
-```
-```ocaml
-module Call_graph_analysis : sig ... end
 ```
 ```ocaml
 module Cast_reuse : sig ... end

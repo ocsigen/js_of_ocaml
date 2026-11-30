@@ -215,9 +215,22 @@ val preorder_traverse :
   'c
 ```
 ```ocaml
-val raises_outside_handlers : block Addr.Map.t -> Addr.t -> bool
+val raises_outside_handlers : 
+  ?cold:(Var.t -> bool) ->
+  block Addr.Map.t ->
+  Addr.t ->
+  bool
 ```
-Whether the code starting at `pc` (typically, a function body) may execute a `Raise` outside of the body of an exception handler
+Whether the code starting at `pc` (typically, a function body) may execute a `Raise` outside of the body of an exception handler, ignoring the exceptions `cold` holds of
+
+```ocaml
+val iter_trap_scopes : 
+  block Addr.Map.t ->
+  Addr.t ->
+  f:(Addr.t -> Addr.t list -> unit) ->
+  unit
+```
+`iter_trap_scopes blocks pc ~f` applies `f pc' traps` to each block `pc'` reachable from `pc` (typically, a function body), where `traps` lists the entry blocks of the bodies of the exception handlers whose scope `pc'` is in, innermost first.
 
 ```ocaml
 val last_instr : instr list -> instr option

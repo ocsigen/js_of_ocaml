@@ -82,6 +82,9 @@ val debuginfo : unit -> bool
 val excwrap : unit -> bool
 ```
 ```ocaml
+val exn_sentinel : unit -> bool
+```
+```ocaml
 val improved_stacktrace : unit -> bool
 ```
 ```ocaml

@@ -29,6 +29,9 @@ Rewrite paths for reproducible builds
 module Builtins : sig ... end
 ```
 ```ocaml
+module Call_graph_analysis : sig ... end
+```
+```ocaml
 module Clone_higher_order : sig ... end
 ```
 ```ocaml
@@ -215,6 +218,11 @@ module Pseudo_fs : sig ... end
 ```ocaml
 module Pure_fun : sig ... end
 ```
+```ocaml
+module Raising_calls : sig ... end
+```
+Functions which signal exceptions by returning a sentinel value (JavaScript backend).
+
 ```ocaml
 module Ref_unboxing : sig ... end
 ```

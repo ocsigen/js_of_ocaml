@@ -4,9 +4,6 @@
 module Binaryen : sig ... end
 ```
 ```ocaml
-module Call_graph_analysis : sig ... end
-```
-```ocaml
 module Cast_reuse : sig ... end
 ```
 Reuse of casts for the Wasm backend.

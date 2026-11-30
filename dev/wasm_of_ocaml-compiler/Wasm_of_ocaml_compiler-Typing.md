@@ -31,7 +31,7 @@ val constant_type : Js_of_ocaml_compiler.Code.constant -> typ
 ```
 ```ocaml
 val can_unbox_parameters : 
-  Call_graph_analysis.t ->
+  Js_of_ocaml_compiler.Call_graph_analysis.t ->
   Js_of_ocaml_compiler.Code.Var.t ->
   bool
 ```
@@ -59,7 +59,7 @@ val register_prim : string -> unbox:bool -> typ -> unit
 val f : 
   global_flow_state:Js_of_ocaml_compiler.Global_flow.state ->
   global_flow_info:Js_of_ocaml_compiler.Global_flow.info ->
-  fun_info:Call_graph_analysis.t ->
+  fun_info:Js_of_ocaml_compiler.Call_graph_analysis.t ->
   deadcode_sentinel:Js_of_ocaml_compiler.Code.Var.t ->
   Js_of_ocaml_compiler.Code.program ->
   t
