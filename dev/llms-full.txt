@@ -8054,6 +8054,16 @@ val function_body :
   (Javascript.statement * Javascript.location) list ->
   (Javascript.statement * Javascript.location) list
 ```
+```ocaml
+val loop : 
+  label:Javascript.Label.t option ->
+  has_break:bool ->
+  (Javascript.statement * Javascript.location) list ->
+  Javascript.location ->
+  (Javascript.statement * Javascript.location)
+  * (Javascript.statement * Javascript.location) list
+```
+`loop ~label ~has_break body loc` is an infinite loop of body `body`. When the body starts with an exit test, it becomes the condition of the loop: `for(;;){if(c) break; ...}` is turned into `while(!c){...}` and, when the loop has no other exit, `for(;;){if(c) return e; ...}` is turned into `while(!c){...} return e;`. `label` is the label of the loop, if any. `has_break` should be `true` if some `break` in `body` may target the loop. Returns the loop (without its label) and the statements that should follow it.
 
 
 ---
