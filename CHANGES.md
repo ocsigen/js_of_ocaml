@@ -72,7 +72,7 @@
 ### Runtime
 * Runtime: fast path for immediates in polymorphic comparisons (#2567)
 * Runtime: faster polymorphic equality (`=`, `<>`, `<=`, ...) on equal strings:
-  no longer scan them with a regular expression (#XXXX)
+  no longer scan them with a regular expression (#2674)
 * Runtime: faster 16-, 32- and 64-bit reads and writes on bytes (#2608)
 * Runtime: faster hashing of strings: a single pass, without first scanning
   the string with a regular expression (#2610, #2649)
