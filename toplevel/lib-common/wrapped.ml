@@ -54,6 +54,43 @@ let drop_trailing_newline s =
   done;
   String.sub s ~pos:0 ~len:!n
 
+(* [Location.report_printer] is no longer defined using open recursion
+   since OCaml 5.7 (ocaml/ocaml#13766). *)
+
+let pp_report (printer : Location.report_printer) ppf report =
+  printer.pp printer ppf report
+[@@if ocaml_version < (5, 7, 0)]
+
+let pp_report = Location.pp_report [@@if ocaml_version >= (5, 7, 0)]
+
+(* A copy of [printer] that also records in [locs] the locations it prints
+   (most recent first). *)
+let recording_printer (printer : Location.report_printer) locs =
+  { printer with
+    pp_main_loc =
+      (fun pr report fmt loc ->
+        locs := loc :: !locs;
+        printer.pp_main_loc pr report fmt loc)
+  ; pp_submsg_loc =
+      (fun pr report fmt loc ->
+        locs := loc :: !locs;
+        printer.pp_submsg_loc pr report fmt loc)
+  }
+[@@if ocaml_version < (5, 7, 0)]
+
+let recording_printer (printer : Location.report_printer) locs =
+  { printer with
+    pp_main_loc =
+      (fun fmt ((_, loc) as kloc) ->
+        locs := loc :: !locs;
+        printer.pp_main_loc fmt kloc)
+  ; pp_sub_loc =
+      (fun fmt ((_, loc) as kloc) ->
+        locs := loc :: !locs;
+        printer.pp_sub_loc fmt kloc)
+  }
+[@@if ocaml_version >= (5, 7, 0)]
+
 (* Run [f] with a capturing [Location.warning_reporter] and Marshal-safe
    [Clflags.error_size] installed; restore both on exit. [f] returns
    [`Ok v] or [`Err e]; [with_capture] pairs that with the captured
@@ -79,8 +116,7 @@ let with_capture (f : unit -> [ `Ok of 'a | `Err of error ]) : 'a result =
        | Some report ->
            let buf = Buffer.create 503 in
            let ppf = Format.formatter_of_buffer buf in
-           let printer = !Location.report_printer () in
-           printer.pp printer ppf report;
+           pp_report (!Location.report_printer ()) ppf report;
            Format.pp_print_flush ppf ();
            let msg = drop_trailing_newline (Buffer.contents buf) in
            let loc = convert_loc loc in
@@ -119,20 +155,8 @@ let with_capture (f : unit -> [ `Ok of 'a | `Err of error ]) : 'a result =
 
 let report_error_rec ppf (report : Location.report) =
   let locs = ref [] in
-  let printer = !Location.report_printer () in
-  let printer =
-    { printer with
-      pp_main_loc =
-        (fun pr report fmt loc ->
-          locs := loc :: !locs;
-          printer.pp_main_loc pr report fmt loc)
-    ; pp_submsg_loc =
-        (fun pr report fmt loc ->
-          locs := loc :: !locs;
-          printer.pp_submsg_loc pr report fmt loc)
-    }
-  in
-  printer.pp printer ppf report;
+  let printer = recording_printer (!Location.report_printer ()) locs in
+  pp_report printer ppf report;
   (* [locs] was built by prepending in callback order (main, then each
      submsg), so reverse to hand back [main; sub1; sub2; ...]. *)
   List.rev_map ~f:convert_loc !locs
