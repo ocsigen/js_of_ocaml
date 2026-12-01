@@ -116,6 +116,9 @@
  (modes js wasm)
  ; The range analysis relies on the global flow analysis, which is more
  ; precise at --opt 2 and with whole-program compilation
+ (js_of_ocaml
+  (compilation_mode whole_program)
+  (flags :standard --opt 2))
  (wasm_of_ocaml
   (compilation_mode whole_program)
   (flags :standard --opt 2)))
@@ -125,7 +128,18 @@
  (modes js wasm)
  ; The range analysis relies on the global flow analysis, which is more
  ; precise at --opt 2 and with whole-program compilation
+ (js_of_ocaml
+  (compilation_mode whole_program)
+  (flags :standard --opt 2))
  (wasm_of_ocaml
+  (compilation_mode whole_program)
+  (flags :standard --opt 2)))
+
+(tests
+ (names bound_checks_js)
+ ; Strings and lengths coming from JavaScript
+ (modes js)
+ (js_of_ocaml
   (compilation_mode whole_program)
   (flags :standard --opt 2)))
 
@@ -163,7 +177,14 @@
 
 (tests
  (names int_range_cps bound_checks_cps)
- (modes wasm)
+ (modes js wasm)
+ (js_of_ocaml
+  (compilation_mode whole_program)
+  (flags
+   (:standard \ --effects cps double-translation)
+   --opt
+   2
+   --effects=cps))
  (wasm_of_ocaml
   (compilation_mode whole_program)
   ; The effect profiles already pass an --effects option, which cannot be
@@ -176,7 +197,14 @@
 
 (tests
  (names int_range_double_translation bound_checks_double_translation)
- (modes wasm)
+ (modes js wasm)
+ (js_of_ocaml
+  (compilation_mode whole_program)
+  (flags
+   (:standard \ --effects cps double-translation)
+   --opt
+   2
+   --effects=double-translation))
  (wasm_of_ocaml
   (compilation_mode whole_program)
   (flags
@@ -236,7 +264,7 @@
 ; tests are skipped under the `quickjs` profile.
 
 (cram
- (deps %{bin:wasm_of_ocaml})
+ (deps %{bin:wasm_of_ocaml} %{bin:js_of_ocaml})
  (enabled_if
   (<> %{profile} quickjs)))
 

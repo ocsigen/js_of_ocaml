@@ -1,4 +1,4 @@
-(* Wasm_of_ocaml compiler
+(* Js_of_ocaml compiler
  * http://www.ocsigen.org/js_of_ocaml/
  *
  * This program is free software; you can redistribute it and/or modify
@@ -28,25 +28,36 @@ let stats = Debug.find "stats"
 (* An access can be performed without checking its index when the range
    analysis proves that the index is nonnegative and less than the length of
    the array, string or bigarray (see [Int_range.valid_index]). *)
-let f ~types ~ranges p =
+let f ?bigarray_type ~ranges p =
   let t = Timer.make () in
-  let valid ~at ~obj i =
-    let res = Int_range.valid_index ranges ~at ~obj i in
+  let print_arg f a =
+    match a with
+    | Pv x -> Var.print f x
+    | Pc c -> Print.constant f c
+  in
+  let log ~at ~obj i res =
     if debug ()
     then
       Format.eprintf
         "access %a to %a with index %a: %s@."
         Var.print
         at
-        Var.print
+        print_arg
         obj
-        (fun f i ->
-          match i with
-          | Pv x -> Var.print f x
-          | Pc c -> Print.constant f c)
+        print_arg
         i
         (if res then "removed" else "kept");
     res
+  in
+  let valid ~at ~obj i =
+    log ~at ~obj:(Pv obj) i (Int_range.valid_index ranges ~at ~obj i)
+  in
+  let valid_constant ~at s i =
+    log
+      ~at
+      ~obj:(Pc (String s))
+      i
+      (Int_range.valid_constant_index ranges ~at ~length:(String.length s) i)
   in
   let arrays = ref 0 in
   let strings = ref 0 in
@@ -69,17 +80,30 @@ let f ~types ~ranges p =
                   | Some (String_access unsafe_name) when valid ~at:x ~obj:a i ->
                       incr strings;
                       Some (Let (x, Prim (Extern (unsafe_name, hint), args)))
+                  | Some (C_bigarray_access unsafe_name) when valid ~at:x ~obj:a i ->
+                      incr bigarrays;
+                      Some (Let (x, Prim (Extern (unsafe_name, hint), args)))
                   | Some Bigarray_access -> (
                       (* Only accesses to a C layout bigarray, whose indices
-                         are between 0 and the dimension *)
+                         are between 0 and the dimension, when the backend
+                         performs an access without checking its index when
+                         the hint tells so *)
                       let kind =
-                        match hint, Typing.var_type types a with
-                        | ( Some
-                              (Optimization_hint.Hint_bigarray
-                                 { unsafe = false; kind; layout = C })
-                          , _ )
-                        | None, Bigarray { unsafe = false; kind; layout = C } -> Some kind
-                        | _ -> None
+                        match bigarray_type with
+                        | None -> None
+                        | Some bigarray_type -> (
+                            match hint, bigarray_type a with
+                            | ( Some
+                                  (Optimization_hint.Hint_bigarray
+                                     { unsafe = false; kind; layout = C })
+                              , _ )
+                            | ( None
+                              , Some
+                                  { Optimization_hint.Bigarray.unsafe = false
+                                  ; kind
+                                  ; layout = C
+                                  } ) -> Some kind
+                            | _ -> None)
                       in
                       match kind with
                       | Some kind when valid ~at:x ~obj:a i ->
@@ -95,7 +119,20 @@ let f ~types ~ranges p =
                                               { unsafe = true; kind; layout = C }) )
                                    , args ) ))
                       | Some _ | None -> Some ins)
-                  | Some (Array_access | String_access _) | None -> Some ins)
+                  | Some (Array_access | String_access _ | C_bigarray_access _) | None ->
+                      Some ins)
+              | Let (x, Prim (Extern (name, hint), (Pc (String s) :: i :: _ as args)))
+                -> (
+                  match Int_range.access name with
+                  | Some (String_access unsafe_name) when valid_constant ~at:x s i ->
+                      incr strings;
+                      Some (Let (x, Prim (Extern (unsafe_name, hint), args)))
+                  | Some
+                      ( Array_access
+                      | String_access _
+                      | Bigarray_access
+                      | C_bigarray_access _ )
+                  | None -> Some ins)
               | _ -> Some ins)
             block.body
         in

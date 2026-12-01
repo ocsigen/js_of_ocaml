@@ -73,6 +73,8 @@
   divisions (#2640)
 * Compiler/wasm: integer range analysis (from `--opt 2`), to skip normalizing
   integers and remove bound checks when it is safe (#2478)
+* Compiler/JS: remove the bound checks which the integer range analysis
+  proves unnecessary (from `--opt 2`) (#2478)
 
 ### Runtime
 * Runtime: fast path for immediates in polymorphic comparisons (#2567)
