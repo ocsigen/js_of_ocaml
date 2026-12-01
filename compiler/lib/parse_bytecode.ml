@@ -51,7 +51,11 @@ module Debug : sig
 
   val dbg_section_needed : t -> bool
 
-  val find : t -> Code.Addr.t -> Ident.t option array * Env.summary
+  type modules
+
+  val find : t -> Code.Addr.t -> Ident.t option array * modules
+
+  val is_module : modules -> Ident.t -> bool
 
   val find_rec : t -> Code.Addr.t -> (int * Ident.t) list
 
@@ -65,12 +69,12 @@ module Debug : sig
     -> event:Instruct.debug_event
     -> Parse_info.t
 
-  val read_event :
+  val read_unit_events :
        paths:string list
     -> crcs:string option String.Hashtbl.t
     -> orig:int
     -> t
-    -> Instruct.debug_event
+    -> Instruct.debug_event list
     -> unit
 
   val read :
@@ -112,9 +116,15 @@ end = struct
     }
   [@@ocaml.warning "-unused-field"]
 
+  (* Whether the capitalized identifiers bound on the stack are modules.
+     There is one table per compilation unit: the stamp of an identifier
+     is only unique within its unit. *)
+  type modules = bool Ident.Tbl.t
+
   type event_and_source =
     { event : debug_event
     ; source : path option
+    ; modules : modules
     }
 
   module UnitTable = Hashtbl.Make (struct
@@ -166,6 +176,7 @@ end = struct
       ~paths
       ~crcs
       ~orig
+      ~modules
       { events_by_pc; units; names; enabled; closure_locations = _; include_cmis = _ }
       ev =
     let pos_fname =
@@ -216,8 +227,34 @@ end = struct
     in
     relocate_event orig ev;
     if enabled || names
-    then Int.Hashtbl.add events_by_pc ev.ev_pos { event = ev; source = unit.source };
+    then (
+      (* The typing environment is only used to tell which variables
+         are bound to modules. It is by far the largest part of the
+         debug information, so we resolve this now and drop it. *)
+      Ident.iter
+        (fun ident _ ->
+          match (Ident.name ident).[0] with
+          | 'A' .. 'Z' when not (Ident.Tbl.mem modules ident) -> (
+              match Ocaml_compiler.is_module_in_summary ident ev.ev_typenv with
+              | Module -> Ident.Tbl.add modules ident true
+              | Not_module -> Ident.Tbl.add modules ident false
+              | Unknown -> ())
+          | _ -> ())
+        ev.ev_compenv.ce_stack;
+      let ev = { ev with ev_typenv = Env.Env_empty } in
+      Int.Hashtbl.add events_by_pc ev.ev_pos { event = ev; source = unit.source; modules });
     ()
+
+  let read_unit_events ~paths ~crcs ~orig debug evl =
+    let modules = Ident.Tbl.create 17 in
+    List.iter evl ~f:(read_event ~paths ~crcs ~orig ~modules debug)
+
+  let no_modules : modules = Ident.Tbl.create 0
+
+  let is_module modules ident =
+    match Ident.Tbl.find modules ident with
+    | b -> b
+    | exception Not_found -> false
 
   let crc_table crcs =
     let t = String.Hashtbl.create 17 in
@@ -241,7 +278,7 @@ end = struct
     fun debug ~crcs ~includes ~orig ic ->
       let evl : debug_event list = input_value ic in
       let paths = read_paths ic @ includes in
-      List.iter evl ~f:(read_event ~paths ~crcs ~orig debug)
+      read_unit_events ~paths ~crcs ~orig debug evl
 
   let read_event_list debug ~crcs ~includes ~orig ic =
     read_events debug ~crcs:(crc_table crcs) ~includes ~orig ic
@@ -259,8 +296,8 @@ end = struct
      the stack *)
   let find { events_by_pc; _ } pc =
     match Int.Hashtbl.find_opt events_by_pc pc with
-    | None -> [||], Env.Env_empty
-    | Some { event; _ } ->
+    | None -> [||], no_modules
+    | Some { event; modules; _ } ->
         (* The array ends at the last named slot: the stack may be shorter
            than [ev_stacksize]. *)
         let size =
@@ -274,7 +311,7 @@ end = struct
           (fun ident i () -> names.(event.ev_stacksize - i) <- Some ident)
           event.ev_compenv.ce_stack
           ();
-        names, event.ev_typenv
+        names, modules
 
   let find_rec { events_by_pc; _ } pc =
     try
@@ -322,7 +359,9 @@ end = struct
      in the expected order: first after the function call, then before
      the continuation. *)
   let find_events events_by_pc pc =
-    List.filter_map (Int.Hashtbl.find_all events_by_pc pc) ~f:(fun { event; source } ->
+    List.filter_map
+      (Int.Hashtbl.find_all events_by_pc pc)
+      ~f:(fun { event; source; modules = _ } ->
         if dummy_location event.ev_loc then None else Some (source, event))
 
   let find_locs { events_by_pc; enabled; _ } pc =
@@ -846,7 +885,6 @@ module State = struct
     ; handlers : handler list
     ; globals : globals
     ; immutable : unit Code.Var.Hashtbl.t
-    ; module_or_not : Ocaml_compiler.module_or_not Ident.Tbl.t
     ; reserved : Code.Block_desc.t
           (* Introcaml: descriptor of the next allocated block, set by
              NEXT_RESERVED_BITS and consumed by the following MAKEBLOCK *)
@@ -946,7 +984,6 @@ module State = struct
     ; handlers = []
     ; globals = g
     ; immutable
-    ; module_or_not = Ident.Tbl.create 0
     ; reserved = Block_desc.none
     }
 
@@ -976,24 +1013,17 @@ module State = struct
     | 'A' .. 'Z' -> true
     | _ -> false
 
-  let rec name_rec debug st i names s summary =
+  let rec name_rec st i names modules s =
     if i < Array.length names
     then
       match names.(i), s with
-      | None, _ :: srem -> name_rec debug st (i + 1) names srem summary
+      | None, _ :: srem -> name_rec st (i + 1) names modules srem
       | Some ident, Var v :: srem ->
-          (if maybe_module ident && not (Code.Var.Hashtbl.mem st.immutable v)
-           then
-             match Ident.Tbl.find st.module_or_not ident with
-             | Module -> Code.Var.Hashtbl.add st.immutable v ()
-             | Not_module -> ()
-             | (exception Not_found) | Unknown -> (
-                 match Ocaml_compiler.is_module_in_summary ident summary with
-                 | Module ->
-                     Ident.Tbl.add st.module_or_not ident Module;
-                     Code.Var.Hashtbl.add st.immutable v ()
-                 | Not_module -> Ident.Tbl.add st.module_or_not ident Not_module
-                 | Unknown -> ()));
+          if
+            maybe_module ident
+            && (not (Code.Var.Hashtbl.mem st.immutable v))
+            && Debug.is_module modules ident
+          then Code.Var.Hashtbl.add st.immutable v ();
           let name = Ident.name ident in
           let generated =
             (String.length name > 1 && Char.equal name.[0] '*')
@@ -1003,14 +1033,14 @@ module State = struct
             | _ -> false
           in
           Var.set_name v ~generated name;
-          name_rec debug st (i + 1) names srem summary
+          name_rec st (i + 1) names modules srem
       | Some _, _ | None, [] -> assert false
 
   let name_vars st debug pc =
     if Debug.names debug
     then
-      let names, summary = Debug.find debug pc in
-      name_rec debug st 0 names st.stack summary
+      let names, modules = Debug.find debug pc in
+      name_rec st 0 names modules st.stack
 
   let rec make_stack i state =
     if i = 0
@@ -3444,13 +3474,12 @@ let from_bytes ~prims ~debug (code : bytecode) =
   if Debug.names debug_data
   then
     Array.iter debug ~f:(fun l ->
-        List.iter l ~f:(fun ev ->
-            Debug.read_event
-              ~paths:[]
-              ~crcs:(String.Hashtbl.create 17)
-              ~orig:0
-              debug_data
-              ev));
+        Debug.read_unit_events
+          ~paths:[]
+          ~crcs:(String.Hashtbl.create 17)
+          ~orig:0
+          debug_data
+          l);
   if times () then Format.eprintf "    read debug events: %a@." Timer.print t;
   let ident_table =
     let t = Int.Hashtbl.create 17 in
