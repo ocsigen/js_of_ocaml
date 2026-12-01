@@ -18,8 +18,7 @@
 (js) => async (args) => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: needed for non-module execution
   "use strict";
-  const { link, src, generated, enable_jspi, native_effects, target_env } =
-    args;
+  const { link, src, enable_jspi, native_effects, target_env, base } = args;
 
   // [target_env] ("browser" or "nodejs", from [--target-env]) fixes the
   // environment at link time. Otherwise (isomorphic), Node.js is detected.
@@ -29,6 +28,14 @@
   // The [process] object, unless we know we are not running on Node.js
   const node_process =
     target_env === "browser" ? undefined : globalThis.process;
+
+  // In an ES module, [generated] is a function taking the object that
+  // receives the values exported by the OCaml program (with [Js.export]);
+  // this object is the result of the initialization.
+  const ocaml_exports = typeof args.generated === "function" ? {} : undefined;
+  const generated = ocaml_exports
+    ? args.generated(ocaml_exports)
+    : args.generated;
 
   // The Math functions are imported from the "Math" module (by float.wat and
   // by the code generated for float operations). Inheriting from Math gives
@@ -236,11 +243,15 @@
   };
 
   function loadRelative(src) {
-    const path = require("node:path");
-    const f = path.join(path.dirname(module.filename), src);
+    let f;
+    if (base) f = new URL(src, base);
+    else {
+      const path = require("node:path");
+      f = path.join(path.dirname(module.filename), src);
+    }
     return require("node:fs/promises").readFile(f);
   }
-  const fetchBase = globalThis?.document?.currentScript?.src;
+  const fetchBase = base ?? globalThis?.document?.currentScript?.src;
   function fetchRelative(src) {
     const url = fetchBase ? new URL(src, fetchBase) : src;
     return fetch(url);
@@ -310,4 +321,5 @@
     );
   }
   await _initialize();
+  return ocaml_exports;
 };

@@ -75,7 +75,15 @@ type t =
   ; export_file : string option
   ; fs_files : string list
   ; target_env : Target_env.t option
+  ; esm : bool
   }
+
+let esm =
+  let doc =
+    "Output an ES module, whose default export is a function [init(options)], which \
+     starts the program and returns a promise for the values exported with [Js.export]."
+  in
+  Arg.(value & flag & info [ "esm" ] ~doc)
 
 let set_param =
   let doc = "Set compiler options." in
@@ -223,7 +231,8 @@ let options () =
       shape_files
       build_config
       apply_build_config
-      target_env =
+      target_env
+      esm =
     let chop_extension s = try Filename.chop_extension s with Invalid_argument _ -> s in
     let common =
       if toplevel
@@ -283,6 +292,7 @@ let options () =
           ; export_file
           ; fs_files
           ; target_env
+          ; esm
           }
   in
   let t =
@@ -310,7 +320,8 @@ let options () =
       $ shape_files
       $ build_config
       $ apply_build_config
-      $ Jsoo_cmdline.Arg.target_env)
+      $ Jsoo_cmdline.Arg.target_env
+      $ esm)
   in
   Term.ret t
 
@@ -417,6 +428,7 @@ let options_runtime_only () =
       ; export_file = None
       ; fs_files = []
       ; target_env
+      ; esm = false
       }
   in
   let t =

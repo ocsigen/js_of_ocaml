@@ -521,6 +521,7 @@ let report_missing_primitives missing =
       missing
 
 let build_runtime_arguments
+    ~esm
     ~link_spec
     ~separate_compilation
     ~missing_primitives
@@ -592,28 +593,46 @@ let build_runtime_arguments
         (EArrow
            ( Javascript.fun_
                [ Javascript.ident Global_constant.global_object_ ]
-               [ var
-                   Global_constant.old_global_object_
-                   (EVar (Javascript.ident Global_constant.global_object_))
-               ; var
-                   Global_constant.exports_
-                   (EBin
-                      ( Or
-                      , EDot
-                          ( EDot
-                              ( EVar (Javascript.ident Global_constant.global_object_)
-                              , ANullish
-                              , Utf8_string.of_string_exn "module" )
-                          , ANullish
-                          , Utf8_string.of_string_exn "export" )
-                      , EVar (Javascript.ident Global_constant.global_object_) ))
-               ; Return_statement (Some (obj generated_js), N), N
-               ]
+               ([ var
+                    Global_constant.old_global_object_
+                    (EVar (Javascript.ident Global_constant.global_object_))
+                ]
+               @ (if esm
+                  then [] (* [jsoo_exports] is a parameter, see below *)
+                  else
+                    [ var
+                        Global_constant.exports_
+                        (EBin
+                           ( Or
+                           , EDot
+                               ( EDot
+                                   ( EVar (Javascript.ident Global_constant.global_object_)
+                                   , ANullish
+                                   , Utf8_string.of_string_exn "module" )
+                               , ANullish
+                               , Utf8_string.of_string_exn "export" )
+                           , EVar (Javascript.ident Global_constant.global_object_) ))
+                    ])
+               @ [ Return_statement (Some (obj generated_js), N), N ])
                N
            , true
            , AUnknown ))
         [ EVar (Javascript.ident Global_constant.global_object_) ]
         N
+  in
+  let generated_js =
+    if esm
+    then
+      (* The loader calls this function with the object that receives the
+         values exported by the program, and returns this object. *)
+      Javascript.EArrow
+        ( Javascript.fun_
+            [ Javascript.ident Global_constant.exports_ ]
+            [ Return_statement (Some generated_js, N), N ]
+            N
+        , true
+        , AUnknown )
+    else generated_js
   in
   let props : (string * Javascript.expression) list =
     [ ( "link"
@@ -659,6 +678,16 @@ let build_runtime_arguments
         :: props
   in
   let props =
+    if esm
+    then
+      (* Base URL of the .wasm files *)
+      ( "base"
+      , Javascript.EVar
+          (Javascript.ident_unsafe (Utf8_string.of_string_exn "import.meta.url")) )
+      :: props
+    else props
+  in
+  let props =
     if List.is_empty embedded_files
     then props
     else
@@ -676,6 +705,65 @@ let build_runtime_arguments
       :: props
   in
   obj props
+
+(* Name of the variable bound to the loader in [runtime-module.js] *)
+let launcher_var = "jsoo_launcher"
+
+(* The statements that come first in an ES module. There is no [require] in
+   an ES module. On Node.js, the runtime uses [process.getBuiltinModule]
+   instead. This must come before the runtime, whose JavaScript primitives
+   may call [require] when they are evaluated. *)
+let esm_prelude : Javascript.program =
+  let str = Utf8_string.of_string_exn in
+  let id s = Javascript.ident (str s) in
+  [ ( Javascript.variable_declaration
+        [ ( id "require"
+          , ( EDot
+                ( EDot (EVar (id "globalThis"), ANormal, str "process")
+                , ANullish
+                , str "getBuiltinModule" )
+            , N ) )
+        ]
+    , N )
+  ]
+
+(* The statements that start the program: [launcher] applied to
+   [runtime_arguments], or, with [--esm], a default export
+   [(options) => launcher(Object.assign(runtime_arguments, options))]. *)
+let launch ~esm ~launcher ~runtime_arguments : Javascript.program =
+  if not esm
+  then
+    [ ( Javascript.Expression_statement (Javascript.call launcher [ runtime_arguments ] N)
+      , N )
+    ]
+  else
+    let str = Utf8_string.of_string_exn in
+    let id s = Javascript.ident (str s) in
+    let options = id "options" in
+    [ ( Export
+          ( ExportDefaultExpression
+              (EArrow
+                 ( Javascript.fun_
+                     [ options ]
+                     [ ( Return_statement
+                           ( Some
+                               (Javascript.call
+                                  launcher
+                                  [ Javascript.call
+                                      (EDot (EVar (id "Object"), ANormal, str "assign"))
+                                      [ runtime_arguments; EVar options ]
+                                      N
+                                  ]
+                                  N)
+                           , N )
+                       , N )
+                     ]
+                     N
+                 , true
+                 , AUnknown ))
+          , Parse_info.zero )
+      , N )
+    ]
 
 let source_name i j file =
   let prefix =
@@ -918,7 +1006,7 @@ let link_to_module ~to_link ~files_to_link ~files ~enable_source_maps:_ ~dir =
        ~filter_export:(fun nm -> String.equal nm "_start" || String.equal nm "memory")
        ~output_file:(Filename.concat dir "code.wasm"))
 
-let link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files =
+let link ~esm ~output_file ~linkall ~enable_source_maps ~embedded_files ~files =
   if times () then Format.eprintf "linking@.";
   let t = Timer.make () in
   let embedded_files = embedded_files @ List.concat_map ~f:read_embedded_files files in
@@ -1076,24 +1164,53 @@ let link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files =
     @@ List.map files ~f:(fun (_, (_, units)) ->
         List.map units ~f:(fun { unit_name; fragments; _ } -> Some unit_name, fragments))
   in
+  let runtime_args_js =
+    build_runtime_arguments
+      ~esm
+      ~link_spec
+      ~separate_compilation:true
+      ~missing_primitives
+      ~wasm_dir
+      ~generated_js
+      ~embedded_files
+      ()
+  in
   let runtime_args =
-    let js =
-      build_runtime_arguments
-        ~link_spec
-        ~separate_compilation:true
-        ~missing_primitives
-        ~wasm_dir
-        ~generated_js
-        ~embedded_files
-        ()
-    in
-    output_js [ Javascript.Expression_statement js, Javascript.N ]
+    output_js [ Javascript.Expression_statement runtime_args_js, Javascript.N ]
+  in
+  let contents =
+    if not esm
+    then trim_semi js_runtime ^ "\n" ^ runtime_args
+    else
+      (* Same as [runtime.js], but the loader is bound to [launcher_var]
+         instead of being the value of the last statement *)
+      let js_runtime_module =
+        match files with
+        | (file, _) :: _ ->
+            Zip.with_open_in file (fun z ->
+                if not (Zip.has_entry z ~name:"runtime-module.js")
+                then
+                  failwith
+                    (Printf.sprintf
+                       "%s was built by an older version of wasm_of_ocaml, which does \
+                        not support --esm. Please rebuild it."
+                       file);
+                Zip.read_entry z ~name:"runtime-module.js")
+        | _ -> assert false
+      in
+      output_js esm_prelude
+      ^ "\n"
+      ^ js_runtime_module
+      ^ "\n"
+      ^ output_js
+          (launch
+             ~esm
+             ~launcher:(EVar (Javascript.ident (Utf8_string.of_string_exn launcher_var)))
+             ~runtime_arguments:runtime_args_js)
   in
   Fs.gen_file output_file
   @@ fun tmp_output_file ->
-  Fs.write_file
-    ~name:tmp_output_file
-    ~contents:(trim_semi js_runtime ^ "\n" ^ runtime_args);
+  Fs.write_file ~name:tmp_output_file ~contents;
   if times () then Format.eprintf "    build JS runtime: %a@." Timer.print t1;
   if times () then Format.eprintf "  emit: %a@." Timer.print t
 
@@ -1205,11 +1322,11 @@ let make_library ~linkall ~output_file ~enable_source_maps ~files =
   if enable_source_maps then add_source_map files z output_sourcemap.source_map;
   Zip.close_out z
 
-let link ~output_file ~linkall ~mklib ~enable_source_maps ~embedded_files ~files =
+let link ~esm ~output_file ~linkall ~mklib ~enable_source_maps ~embedded_files ~files =
   try
     if mklib
     then make_library ~linkall ~output_file ~enable_source_maps ~files
-    else link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files
+    else link ~esm ~output_file ~linkall ~enable_source_maps ~embedded_files ~files
   with Build_info.Incompatible_build_info { key; first = f1, v1; second = f2, v2 } ->
     let string_of_v = function
       | None -> "<empty>"

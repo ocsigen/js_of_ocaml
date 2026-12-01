@@ -1,0 +1,65 @@
+; ES module output (--esm), with whole-program and separate compilation.
+; The output is copied to a .mjs file, so that node loads it as an ES module.
+
+(executable
+ (name esm_whole)
+ (modules esm_whole)
+ (modes wasm)
+ (libraries js_of_ocaml)
+ (wasm_of_ocaml
+  (compilation_mode whole_program)
+  (flags
+   (:standard --esm))
+  (link_flags
+   (:standard --esm))))
+
+(executable
+ (name esm_separate)
+ (modules esm_separate)
+ (modes wasm)
+ (libraries js_of_ocaml)
+ (wasm_of_ocaml
+  (compilation_mode separate)
+  (flags
+   (:standard --esm))
+  (link_flags
+   (:standard --esm))))
+
+(rule
+ (copy esm_prog.ml esm_whole.ml))
+
+(rule
+ (copy esm_prog.ml esm_separate.ml))
+
+(rule
+ (copy esm_whole.bc.wasm.js esm_whole.mjs))
+
+(rule
+ (copy esm_separate.bc.wasm.js esm_separate.mjs))
+
+(rule
+ (target esm_whole.out)
+ (deps esm_whole.bc.wasm.js)
+ (action
+  (with-stdout-to
+   %{target}
+   (run %{bin:node} %{dep:run.mjs} %{dep:esm_whole.mjs}))))
+
+(rule
+ (target esm_separate.out)
+ (deps esm_separate.bc.wasm.js)
+ (action
+  (with-stdout-to
+   %{target}
+   (run %{bin:node} %{dep:run.mjs} %{dep:esm_separate.mjs}))))
+
+(rule
+ (alias runtest-wasm)
+ (enabled_if
+  (and
+   (<> %{profile} quickjs)
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)))
+ (action
+  (progn
+   (diff esm.expected esm_whole.out)
+   (diff esm.expected esm_separate.out))))
