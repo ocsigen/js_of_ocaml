@@ -34,7 +34,8 @@
   by returning a sentinel value rather than throwing (#2582)
 * Compiler: use much less memory when reading debug information (variable
   names, source maps): the typing environments attached to debug events are
-  dropped as soon as they have been read (#2680)
+  dropped as soon as they have been read, and only the parts of the events
+  that are used are kept (#2680, #2681)
 
 ### Effects
 * Compiler/Wasm: support `--effects=double-translation` (#2443)
