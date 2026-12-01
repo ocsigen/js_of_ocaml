@@ -90,6 +90,8 @@
   that dune passes it on when building the runtime (#2684)
 * Compiler/wasm: integer range analysis (from `--opt 2`), to skip normalizing
   integers and remove bound checks when it is safe (#2478)
+* Compiler/JS: remove the bound checks which the integer range analysis
+  proves unnecessary (from `--opt 2`) (#2478)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:

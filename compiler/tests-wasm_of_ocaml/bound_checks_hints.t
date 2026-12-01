@@ -53,3 +53,11 @@ created in the function, as for the parameters below.
   Stats - bound checks removed: 0 arrays, 0 strings, 2 bigarrays
   $ wasm_of_ocaml compile --opt 2 --debug stats kept.cmo -o kept.wasmo 2>&1 | grep 'bound checks'
   Stats - bound checks removed: 0 arrays, 0 strings, 0 bigarrays
+
+The same holds with the JavaScript backend, where these accesses are
+compiled to primitives specialized to the layout of the bigarray.
+
+  $ js_of_ocaml compile --opt 2 --debug stats removed.cmo -o removed.js 2>&1 | grep 'bound checks'
+  Stats - bound checks removed: 0 arrays, 0 strings, 2 bigarrays
+  $ js_of_ocaml compile --opt 2 --debug stats kept.cmo -o kept.js 2>&1 | grep 'bound checks'
+  Stats - bound checks removed: 0 arrays, 0 strings, 0 bigarrays
