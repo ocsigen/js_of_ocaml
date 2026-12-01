@@ -63,10 +63,12 @@ module Debug : sig
     | Info_return
     | Info_other
 
+  type rec_env
+
   (* What we keep of a debug event *)
   type event = private
     { names : Ident.t array
-    ; compenv : Instruct.compilation_env
+    ; rec_env : rec_env
     ; modules : modules
     ; source : string option
     ; loc : Location.t
@@ -150,6 +152,29 @@ end = struct
     | Info_return
     | Info_other
 
+  (* The part of the compilation environment where the functions of a
+     recursive definition are bound. We keep the value read from the
+     bytecode file, which shares a lot between events. *)
+  module Rec_env = struct
+    type t = int Ident.tbl
+
+    let get (env : compilation_env) : t = env.ce_rec
+  end
+  [@@if
+    ocaml_version < (4, 14, 3) || (ocaml_version >= (5, 0) && ocaml_version < (5, 2, 0))]
+
+  module Rec_env = struct
+    type t = closure_env
+
+    let get (env : compilation_env) : t = env.ce_closure
+  end
+  [@@if
+    not
+      (ocaml_version < (4, 14, 3)
+      || (ocaml_version >= (5, 0) && ocaml_version < (5, 2, 0)))]
+
+  type rec_env = Rec_env.t
+
   (* What we keep of a debug event. The events are large once
      unmarshalled, and there are many of them: we only retain the
      pieces of information we use. *)
@@ -157,7 +182,7 @@ end = struct
     { names : Ident.t array
           (* The identifier bound to each stack slot, indexed from the
              top of the stack *)
-    ; compenv : compilation_env (* Without the stack *)
+    ; rec_env : rec_env
     ; modules : modules
     ; source : path option
     ; loc : Location.t (* [Location.none] when locations are not needed *)
@@ -167,6 +192,14 @@ end = struct
 
   (* Marks the stack slots which are not bound to an identifier *)
   let no_ident = Ident.create_local "*none*"
+
+  (* Consecutive events often have the same stack: in this case, we
+     share their arrays of names. *)
+  type last_names =
+    { mutable last_stack : int Ident.tbl
+    ; mutable last_stacksize : int
+    ; mutable last_slots : Ident.t array
+    }
 
   module UnitTable = Hashtbl.Make (struct
     type t = string * string option
@@ -218,6 +251,7 @@ end = struct
       ~crcs
       ~orig
       ~modules
+      ~last_names
       { events_by_pc; units; names; enabled; closure_locations; include_cmis = _ }
       ev =
     let pos_fname =
@@ -285,15 +319,26 @@ end = struct
       (* The array of names ends at the last named slot: the stack may
          be shorter than [ev_stacksize]. *)
       let stack = ev.ev_compenv.ce_stack in
-      let size = ref 0 in
-      Ident.iter (fun _ i -> size := max !size (ev.ev_stacksize - i + 1)) stack;
-      let slots = Array.make !size no_ident in
-      Ident.iter (fun ident i -> slots.(ev.ev_stacksize - i) <- ident) stack;
+      let slots =
+        if
+          phys_equal stack last_names.last_stack
+          && ev.ev_stacksize = last_names.last_stacksize
+        then last_names.last_slots
+        else
+          let size = ref 0 in
+          Ident.iter (fun _ i -> size := max !size (ev.ev_stacksize - i + 1)) stack;
+          let slots = Array.make !size no_ident in
+          Ident.iter (fun ident i -> slots.(ev.ev_stacksize - i) <- ident) stack;
+          last_names.last_stack <- stack;
+          last_names.last_stacksize <- ev.ev_stacksize;
+          last_names.last_slots <- slots;
+          slots
+      in
       Int.Hashtbl.add
         events_by_pc
         ev.ev_pos
         { names = slots
-        ; compenv = { ev.ev_compenv with ce_stack = Ident.empty }
+        ; rec_env = Rec_env.get ev.ev_compenv
         ; modules
         ; source = unit.source
         ; loc = (if closure_locations then ev.ev_loc else Location.none)
@@ -312,7 +357,10 @@ end = struct
 
   let read_unit_events ~paths ~crcs ~orig debug evl =
     let modules = Ident.Tbl.create 17 in
-    List.iter evl ~f:(read_event ~paths ~crcs ~orig ~modules debug)
+    let last_names =
+      { last_stack = Ident.empty; last_stacksize = 0; last_slots = [||] }
+    in
+    List.iter evl ~f:(read_event ~paths ~crcs ~orig ~modules ~last_names debug)
 
   let no_modules : modules = Ident.Tbl.create 0
 
@@ -364,10 +412,8 @@ end = struct
 
   let find_rec { events_by_pc; _ } pc =
     try
-      let { compenv = env; _ } = Int.Hashtbl.find events_by_pc pc in
-      let names =
-        Ident.fold_name (fun ident i acc -> (i / 3, ident) :: acc) env.ce_rec []
-      in
+      let { rec_env; _ } = Int.Hashtbl.find events_by_pc pc in
+      let names = Ident.fold_name (fun ident i acc -> (i / 3, ident) :: acc) rec_env [] in
       List.sort names ~cmp:(fun (i, _) (j, _) -> compare i j)
     with Not_found -> []
   [@@if
@@ -375,9 +421,9 @@ end = struct
 
   let find_rec { events_by_pc; _ } pc =
     try
-      let { compenv = env; _ } = Int.Hashtbl.find events_by_pc pc in
+      let { rec_env; _ } = Int.Hashtbl.find events_by_pc pc in
       let names =
-        match env.ce_closure with
+        match rec_env with
         | Not_in_closure -> raise Not_found
         | In_closure { entries; _ } ->
             Ident.fold_name
