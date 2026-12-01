@@ -53,6 +53,27 @@ module Debug : sig
 
   type modules
 
+  type kind =
+    | Kind_before
+    | Kind_after
+    | Kind_pseudo
+
+  type info =
+    | Info_function
+    | Info_return
+    | Info_other
+
+  (* What we keep of a debug event *)
+  type event = private
+    { names : Ident.t array
+    ; compenv : Instruct.compilation_env
+    ; modules : modules
+    ; source : string option
+    ; loc : Location.t
+    ; kind : kind
+    ; info : info
+    }
+
   val no_ident : Ident.t
 
   val find : t -> Code.Addr.t -> Ident.t array * modules
@@ -63,13 +84,9 @@ module Debug : sig
 
   val find_loc : t -> position:position -> Code.Addr.t -> Parse_info.t option
 
-  val find_locs : t -> int -> (string option * Instruct.debug_event) list
+  val find_locs : t -> int -> event list
 
-  val event_location :
-       position:position
-    -> source:string option
-    -> event:Instruct.debug_event
-    -> Parse_info.t
+  val event_location : position:position -> event -> Parse_info.t
 
   val read_unit_events :
        paths:string list
@@ -123,11 +140,29 @@ end = struct
      is only unique within its unit. *)
   type modules = bool Ident.Tbl.t
 
-  type event_and_source =
-    { event : debug_event
-    ; source : path option
+  type kind =
+    | Kind_before
+    | Kind_after
+    | Kind_pseudo
+
+  type info =
+    | Info_function
+    | Info_return
+    | Info_other
+
+  (* What we keep of a debug event. The events are large once
+     unmarshalled, and there are many of them: we only retain the
+     pieces of information we use. *)
+  type event =
+    { names : Ident.t array
+          (* The identifier bound to each stack slot, indexed from the
+             top of the stack *)
+    ; compenv : compilation_env (* Without the stack *)
     ; modules : modules
-    ; names : Ident.t array
+    ; source : path option
+    ; loc : Location.t (* [Location.none] when locations are not needed *)
+    ; kind : kind
+    ; info : info
     }
 
   (* Marks the stack slots which are not bound to an identifier *)
@@ -142,7 +177,7 @@ end = struct
   end)
 
   type t =
-    { events_by_pc : event_and_source Int.Hashtbl.t
+    { events_by_pc : event Int.Hashtbl.t
     ; units : ml_unit UnitTable.t
     ; names : bool
     ; enabled : bool
@@ -183,7 +218,7 @@ end = struct
       ~crcs
       ~orig
       ~modules
-      { events_by_pc; units; names; enabled; closure_locations = _; include_cmis = _ }
+      { events_by_pc; units; names; enabled; closure_locations; include_cmis = _ }
       ev =
     let pos_fname =
       match ev.ev_loc.Location.loc_start.Lexing.pos_fname with
@@ -247,24 +282,32 @@ end = struct
               | Unknown -> ())
           | _ -> ())
         ev.ev_compenv.ce_stack;
-      (* The identifier bound to each stack slot, indexed from the top
-         of the stack. The array ends at the last named slot: the stack
-         may be shorter than [ev_stacksize]. *)
+      (* The array of names ends at the last named slot: the stack may
+         be shorter than [ev_stacksize]. *)
       let stack = ev.ev_compenv.ce_stack in
       let size = ref 0 in
       Ident.iter (fun _ i -> size := max !size (ev.ev_stacksize - i + 1)) stack;
       let slots = Array.make !size no_ident in
       Ident.iter (fun ident i -> slots.(ev.ev_stacksize - i) <- ident) stack;
-      let ev =
-        { ev with
-          ev_typenv = Env.Env_empty
-        ; ev_compenv = { ev.ev_compenv with ce_stack = Ident.empty }
-        }
-      in
       Int.Hashtbl.add
         events_by_pc
         ev.ev_pos
-        { event = ev; source = unit.source; modules; names = slots });
+        { names = slots
+        ; compenv = { ev.ev_compenv with ce_stack = Ident.empty }
+        ; modules
+        ; source = unit.source
+        ; loc = (if closure_locations then ev.ev_loc else Location.none)
+        ; kind =
+            (match ev.ev_kind with
+            | Event_before -> Kind_before
+            | Event_after _ -> Kind_after
+            | Event_pseudo -> Kind_pseudo)
+        ; info =
+            (match ev.ev_info with
+            | Event_function -> Info_function
+            | Event_return _ -> Info_return
+            | Event_other -> Info_other)
+        });
     ()
 
   let read_unit_events ~paths ~crcs ~orig debug evl =
@@ -321,8 +364,7 @@ end = struct
 
   let find_rec { events_by_pc; _ } pc =
     try
-      let { event; _ } = Int.Hashtbl.find events_by_pc pc in
-      let env = event.ev_compenv in
+      let { compenv = env; _ } = Int.Hashtbl.find events_by_pc pc in
       let names =
         Ident.fold_name (fun ident i acc -> (i / 3, ident) :: acc) env.ce_rec []
       in
@@ -333,8 +375,7 @@ end = struct
 
   let find_rec { events_by_pc; _ } pc =
     try
-      let { event; _ } = Int.Hashtbl.find events_by_pc pc in
-      let env = event.ev_compenv in
+      let { compenv = env; _ } = Int.Hashtbl.find events_by_pc pc in
       let names =
         match env.ce_closure with
         | Not_in_closure -> raise Not_found
@@ -365,10 +406,8 @@ end = struct
      in the expected order: first after the function call, then before
      the continuation. *)
   let find_events events_by_pc pc =
-    List.filter_map
-      (Int.Hashtbl.find_all events_by_pc pc)
-      ~f:(fun { event; source; modules = _; names = _ } ->
-        if dummy_location event.ev_loc then None else Some (source, event))
+    List.filter (Int.Hashtbl.find_all events_by_pc pc) ~f:(fun { loc; _ } ->
+        not (dummy_location loc))
 
   let find_locs { events_by_pc; enabled; _ } pc =
     (* When the events are only read for the variable names, their
@@ -376,11 +415,11 @@ end = struct
        constraining the optimizations. *)
     if not enabled then [] else find_events events_by_pc pc
 
-  let event_location ~position ~source ~event =
+  let event_location ~position { loc; source; _ } =
     let pos =
       match position with
-      | After -> event.ev_loc.Location.loc_end
-      | Before -> event.ev_loc.Location.loc_start
+      | After -> loc.Location.loc_end
+      | Before -> loc.Location.loc_start
     in
     Parse_info.t_of_position ~src:source pos
 
@@ -392,7 +431,7 @@ end = struct
     else
       match find_events events_by_pc pc with
       | [] -> None
-      | (source, event) :: _ -> Some (event_location ~position ~source ~event)
+      | event :: _ -> Some (event_location ~position event)
 
   type summary =
     { is_empty : bool
@@ -1224,7 +1263,7 @@ type compile_info =
 let string_of_addr debug_data addr =
   List.map
     (Debug.find_locs debug_data addr)
-    ~f:(fun (src, { Instruct.ev_loc = loc; ev_kind = kind; _ }) ->
+    ~f:(fun { Debug.source = src; loc; kind; _ } ->
       let pos (p : Lexing.position) =
         Printf.sprintf "%d:%d" p.pos_lnum (p.pos_cnum - p.pos_bol)
       in
@@ -1235,9 +1274,9 @@ let string_of_addr debug_data addr =
       in
       let kind =
         match kind with
-        | Event_before -> "(before)"
-        | Event_after _ -> "(after)"
-        | Event_pseudo -> "(pseudo)"
+        | Kind_before -> "(before)"
+        | Kind_after -> "(after)"
+        | Kind_pseudo -> "(pseudo)"
       in
       Printf.sprintf "%s:%s-%s %s" file (pos loc.loc_start) (pos loc.loc_end) kind)
 
@@ -1372,48 +1411,48 @@ and compile infos pc state (instrs : instr list) =
         Format.eprintf "@@@@ %s @@@@@." s);
 
   let instrs =
-    let push_event position source event instrs =
+    let push_event position event instrs =
       match instrs with
       | Event _ :: instrs | instrs ->
-          Event (Debug.event_location ~position ~source ~event) :: instrs
+          Event (Debug.event_location ~position event) :: instrs
     in
     List.fold_left
       (Debug.find_locs infos.debug pc)
       ~init:instrs
-      ~f:(fun instrs (source, event) ->
+      ~f:(fun instrs (event : Debug.event) ->
         match event, instrs with
-        | { Instruct.ev_kind = Event_pseudo; ev_info = Event_other; _ }, _ ->
+        | { kind = Kind_pseudo; info = Info_other; _ }, _ ->
             (* Ignore allocation events (not very interesting) *)
             if debug_parser () then Format.eprintf "Ignored allocation event@.";
             instrs
-        | ( { ev_kind = Event_pseudo | Event_after _; ev_info = Event_return _; _ }
+        | ( { kind = Kind_pseudo | Kind_after; info = Info_return; _ }
           , (Let (_, (Apply _ | Prim _)) as i) :: rem ) ->
             (* Event after a call. If it is followed by another event,
                it may have been weaken to a pseudo-event but was kept
                for stack traces *)
             if debug_parser () then Format.eprintf "Added event across call@.";
-            push_event After source event (i :: push_event Before source event rem)
-        | { ev_kind = Event_pseudo; ev_info = Event_function; _ }, [] ->
+            push_event After event (i :: push_event Before event rem)
+        | { kind = Kind_pseudo; info = Info_function; _ }, [] ->
             (* At beginning of function *)
             if debug_parser () then Format.eprintf "Added event at function start@.";
-            push_event Before source event instrs
-        | { ev_kind = Event_after _ | Event_pseudo; ev_info = Event_return _; _ }, _ ->
+            push_event Before event instrs
+        | { kind = Kind_after | Kind_pseudo; info = Info_return; _ }, _ ->
             if debug_parser ()
             then
               Format.eprintf "Ignored useless event (beginning of a block after a call)@.";
             instrs
-        | { ev_kind = Event_after _; ev_info = Event_other; _ }, _ ->
+        | { kind = Kind_after; info = Info_other; _ }, _ ->
             if debug_parser ()
             then Format.eprintf "Ignored useless event (before a raise)@.";
             (* We already have an event for the exception. The
                compiler add these events for stack traces. *)
             instrs
-        | { ev_kind = Event_before; ev_info = Event_other; _ }, _
-        | { ev_kind = Event_before | Event_pseudo; ev_info = Event_function; _ }, _ ->
+        | { kind = Kind_before; info = Info_other; _ }, _
+        | { kind = Kind_before | Kind_pseudo; info = Info_function; _ }, _ ->
             if debug_parser () then Format.eprintf "added event@.";
-            push_event Before source event instrs
-        | { ev_kind = Event_after _; ev_info = Event_function; _ }, _
-        | { ev_kind = Event_before; ev_info = Event_return _; _ }, _ ->
+            push_event Before event instrs
+        | { kind = Kind_after; info = Info_function; _ }, _
+        | { kind = Kind_before; info = Info_return; _ }, _ ->
             (* Nonsensical events *)
             assert false)
   in
