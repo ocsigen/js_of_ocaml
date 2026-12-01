@@ -220,8 +220,8 @@ let%expect_test "direct calls with --effects=double-translation" =
        var test2 = caml_cps_closure(test2$0, test2$1);
        function test3(x){
         function F(symbol){
-         var for$ = 0, r = [0, 0];
-         for(;;){r[1]++; if(2 === for$) break; for$ = for$ + 1 | 0;}
+         var r = [0, 0];
+         for(var for$ = 0; for$ <= 2; for$++) r[1]++;
          function f(x){return x + 1 | 0;}
          return [0, 0, f];
         }
