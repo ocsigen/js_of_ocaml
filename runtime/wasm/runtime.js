@@ -18,9 +18,17 @@
 (js) => async (args) => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: needed for non-module execution
   "use strict";
-  const { link, src, generated, enable_jspi, native_effects } = args;
+  const { link, src, enable_jspi, native_effects, base } = args;
 
   const isNode = globalThis.process?.versions?.node;
+
+  // In an ES module, [generated] is a function taking the object that
+  // receives the values exported by the OCaml program (with [Js.export]);
+  // this object is the result of the initialization.
+  const ocaml_exports = typeof args.generated === "function" ? {} : undefined;
+  const generated = ocaml_exports
+    ? args.generated(ocaml_exports)
+    : args.generated;
 
   const math = {
     cos: Math.cos,
@@ -985,11 +993,15 @@
   };
 
   function loadRelative(src) {
-    const path = require("node:path");
-    const f = path.join(path.dirname(module.filename), src);
+    let f;
+    if (base) f = new URL(src, base);
+    else {
+      const path = require("node:path");
+      f = path.join(path.dirname(module.filename), src);
+    }
     return require("node:fs/promises").readFile(f);
   }
-  const fetchBase = globalThis?.document?.currentScript?.src;
+  const fetchBase = base ?? globalThis?.document?.currentScript?.src;
   function fetchRelative(src) {
     const url = fetchBase ? new URL(src, fetchBase) : src;
     return fetch(url);
@@ -1062,4 +1074,5 @@
     );
   }
   await _initialize();
+  return ocaml_exports;
 };

@@ -176,6 +176,32 @@ the same way as with js_of_ocaml:
 wasm_of_ocaml --file data.txt cubes.byte
 v}
 
+{1:esm ES modules}
+
+With [--esm], the JavaScript file is an ES module. Its default export is a
+function [init(options)], which starts the program and returns a promise for
+an object holding the values exported with [Js.export] (these values are not
+set on [globalThis] in this mode):
+
+{v
+wasm_of_ocaml --esm cubes.byte -o cubes.mjs
+v}
+
+{@javascript[
+import init from "./cubes.mjs";
+const { f } = await init();
+]}
+
+The [.wasm] files are found relative to the module ([import.meta.url]). On
+Node.js, the runtime uses [process.getBuiltinModule] instead of [require],
+which is not available in an ES module, so a Node.js version providing it is
+needed. Name the output [.mjs], or put it in a package whose [package.json]
+has ["type": "module"]: otherwise Node.js warns that it has to guess the
+module format.
+
+With dune, pass [--esm] in both [flags] and [link_flags], since whole-program
+and separate compilation use different ones.
+
 {1 See also}
 
 - {{!page-"build-toplevel"}Toplevel and Dynlink} — Build a toplevel or use dynamic linking
