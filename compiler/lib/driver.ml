@@ -74,9 +74,9 @@ let specialize_1 (p, info) =
     ~update_def:(fun x expr -> Flow.Info.update_def info x expr)
     p
 
-let specialize_js (p, info) =
+let specialize_js ~named_value_lookups_known (p, info) =
   if debug () then Format.eprintf "Specialize js...@.";
-  Specialize_js.f info p
+  Specialize_js.f ~named_value_lookups_known info p
 
 let specialize_js_once_before p =
   if debug () then Format.eprintf "Specialize js once...@.";
@@ -99,9 +99,9 @@ let clone_higher_order (profile : Profile.t) p =
       Clone_higher_order.f ~cold:(Raising_calls.cold_exceptions p) p
   | `Wasm, _ | `JavaScript, _ -> p
 
-let specialize (p, info) =
+let specialize ~named_value_lookups_known (p, info) =
   let p = specialize_1 (p, info) in
-  let p = specialize_js (p, info) in
+  let p = specialize_js ~named_value_lookups_known (p, info) in
   p, info
 
 let eval (p, info) = if Config.Flag.staticeval () then Eval.f info p, info else p, info
@@ -253,27 +253,31 @@ let rec loop max name round i (p : 'a) : 'a =
     p')
   else loop max name round (i + 1) p'
 
-let round profile : 'a -> 'a =
+let round ~named_value_lookups_known profile : 'a -> 'a =
   print
   +> tailcall
   +> Ref_unboxing.f
-  +> (flow +> specialize +> eval +> fst)
+  +> (flow +> specialize ~named_value_lookups_known +> eval +> fst)
   +> inline profile
   +> phi
   +> deadcode
 
 (* o1 *)
 
-let o1 =
-  loop 2 "round" (round Profile.O1) 1 +> (flow +> specialize +> eval +> fst) +> print
+let o1 ~named_value_lookups_known =
+  loop 2 "round" (round ~named_value_lookups_known Profile.O1) 1
+  +> (flow +> specialize ~named_value_lookups_known +> eval +> fst)
+  +> print
 
 (* o2 *)
 
-let o2 = loop 10 "round" (round Profile.O2) 1 +> print
+let o2 ~named_value_lookups_known =
+  loop 10 "round" (round ~named_value_lookups_known Profile.O2) 1 +> print
 
 (* o3 *)
 
-let o3 = loop 30 "round" (round Profile.O3) 1 +> print
+let o3 ~named_value_lookups_known =
+  loop 30 "round" (round ~named_value_lookups_known Profile.O3) 1 +> print
 
 let generate
     ~exported_runtime
@@ -756,7 +760,7 @@ let link_and_pack ?(standalone = true) ?(wrap_with_fun = `Iife) ?(link = `No) p 
   |> pack ~wrap_with_fun ~standalone
   |> check_js
 
-let optimize ~shapes ~profile ~keep_flow_data p =
+let optimize ~shapes ~profile ~keep_flow_data ~named_value_lookups_known p =
   let exn_sentinel = Raising_calls.enabled () in
   let deadcode_sentinel =
     (* If deadcode is disabled, this field is just fresh variable *)
@@ -767,9 +771,9 @@ let optimize ~shapes ~profile ~keep_flow_data p =
     +> cond_propagation
     +> specialize_js_once_before
     +> (match (profile : Profile.t) with
-      | O1 -> o1
-      | O2 -> o2
-      | O3 -> o3)
+      | O1 -> o1 ~named_value_lookups_known
+      | O2 -> o2 ~named_value_lookups_known
+      | O3 -> o3 ~named_value_lookups_known)
     +> specialize_js_once_after
     +> clone_higher_order profile
     (* Second run of [cond_propagation], for the opportunities exposed by the
@@ -875,7 +879,9 @@ let optimize ~shapes ~profile ~keep_flow_data p =
 
 let optimize_for_wasm ~shapes ~profile p =
   let optimized_code, global_flow_data =
-    optimize ~shapes ~profile ~keep_flow_data:true p
+    (* The lookups performed by the Wasm runtime are not known, and
+       separately compiled units may be linked with stubs not seen here. *)
+    optimize ~shapes ~profile ~keep_flow_data:true ~named_value_lookups_known:false p
   in
   ( optimized_code
   , match global_flow_data with
@@ -891,7 +897,16 @@ let optimize_for_wasm ~shapes ~profile p =
         Global_flow.f ~cps_calls ~fast:false optimized_code.program )
 
 let full ~standalone ~wrap_with_fun ~shapes ~profile ~link ~source_map ~formatter p =
-  let optimized_code, _ = optimize ~shapes ~profile ~keep_flow_data:false p in
+  let named_value_lookups_known =
+    (* When compiling a separate unit, the runtime and the stubs it is
+       linked with later may look up any name. *)
+    match link with
+    | `No -> false
+    | `All | `All_from _ | `Needed -> true
+  in
+  let optimized_code, _ =
+    optimize ~shapes ~profile ~keep_flow_data:false ~named_value_lookups_known p
+  in
   let exported_runtime = not standalone in
   let emit formatter =
     generate ~exported_runtime ~wrap_with_fun ~warn_on_unhandled_effect:standalone
