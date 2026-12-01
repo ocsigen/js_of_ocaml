@@ -203,6 +203,24 @@ Outside Node.js, [exit] does not stop the program. If the program exits with
 a non-zero code during its initialization (which includes an uncaught
 exception), the promise returned by [init] is rejected.
 
+The [load] option of [init] lets the host supply the code, for instance when
+the [.wasm] files cannot be fetched (Cloudflare Workers). It is called with the
+name of each [.wasm] file of the assets directory, and returns, possibly
+through a promise, a [WebAssembly.Module], a [Response], or the bytes of the
+file. Bytes are compiled synchronously, since some hosts only allow compiling
+code while the program starts. Browsers may refuse to compile large modules
+synchronously on the main thread: there, return a [Response] or a
+[WebAssembly.Module].
+
+For instance, on Cloudflare Workers, where importing a [.wasm] file gives a
+[WebAssembly.Module], with whole-program compilation (a single [.wasm] file):
+
+{@javascript[
+import init from "./cubes.mjs";
+import code from "./cubes.assets/code-<hash>.wasm";
+await init({ load: (file) => code });
+]}
+
 With dune, pass [--esm] in both [flags] and [link_flags], since whole-program
 and separate compilation use different ones.
 

@@ -82,6 +82,64 @@
     (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_separate.mjs} raise)))))
 
 (rule
+ (target esm_whole_load.out)
+ (deps esm_whole.bc.wasm.js)
+ (action
+  (with-outputs-to
+   %{target}
+   (progn
+    (echo "-- bytes\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_whole.mjs}
+     esm_whole.bc.wasm.assets
+     bytes)
+    (echo "-- module\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_whole.mjs}
+     esm_whole.bc.wasm.assets
+     module)
+    (echo "-- response\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_whole.mjs}
+     esm_whole.bc.wasm.assets
+     response)))))
+
+(rule
+ (target esm_separate_load.out)
+ (deps esm_separate.bc.wasm.js)
+ (action
+  (with-outputs-to
+   %{target}
+   (progn
+    (echo "-- bytes\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_separate.mjs}
+     esm_separate.bc.wasm.assets
+     bytes)
+    (echo "-- module\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_separate.mjs}
+     esm_separate.bc.wasm.assets
+     module)
+    (echo "-- response\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_separate.mjs}
+     esm_separate.bc.wasm.assets
+     response)))))
+
+(rule
  (alias runtest-wasm)
  (enabled_if
   (and
@@ -92,4 +150,6 @@
    (diff esm.expected esm_whole.out)
    (diff esm.expected esm_separate.out)
    (diff esm_no_node.expected esm_whole_no_node.out)
-   (diff esm_no_node.expected esm_separate_no_node.out))))
+   (diff esm_no_node.expected esm_separate_no_node.out)
+   (diff esm_load.expected esm_whole_load.out)
+   (diff esm_load.expected esm_separate_load.out))))

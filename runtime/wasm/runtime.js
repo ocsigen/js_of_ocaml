@@ -23,6 +23,7 @@
     src,
     enable_jspi,
     native_effects,
+    load,
     target_env,
     base,
     es_module,
@@ -280,15 +281,33 @@
       ? WebAssembly.instantiate(await code, imports, options)
       : WebAssembly.instantiateStreaming(code, imports, options);
   }
+  // Code supplied by [args.load]: a compiled module, a [Response] or bytes
+  async function instantiateLoaded(code) {
+    code = await code;
+    if (code instanceof WebAssembly.Module)
+      return { instance: await WebAssembly.instantiate(code, imports) };
+    if (globalThis.Response && code instanceof globalThis.Response)
+      return WebAssembly.instantiateStreaming(code, imports, options);
+    // Compile bytes synchronously: some embedders only allow compiling
+    // code while the program starts (workerd accepts [new
+    // WebAssembly.Module] there, but an asynchronous compilation never
+    // completes).
+    const module = new WebAssembly.Module(code, options);
+    return { instance: await WebAssembly.instantiate(module, imports) };
+  }
   async function instantiateFromDir() {
     imports.OCaml = {};
     const deps = [];
     async function loadModule(module, isRuntime) {
       const sync = module[1].constructor !== Array;
       async function instantiate() {
-        const code = loadCode(src + "/" + module[0] + ".wasm");
+        const code = load
+          ? load(module[0] + ".wasm")
+          : loadCode(src + "/" + module[0] + ".wasm");
         await Promise.all(sync ? deps : module[1].map((i) => deps[i]));
-        const wasmModule = await instantiateModule(code);
+        const wasmModule = await (load
+          ? instantiateLoaded(code)
+          : instantiateModule(code));
         Object.assign(
           isRuntime ? imports.env : imports.OCaml,
           wasmModule.instance.exports,
