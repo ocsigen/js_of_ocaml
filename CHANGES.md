@@ -95,6 +95,8 @@
   that dune passes it on when building the runtime (#2684)
 * Compiler/wasm: integer range analysis (from `--opt 2`), to skip normalizing
   integers and remove bound checks when it is safe (#2478)
+* Compiler/JS: remove the bound checks which the integer range analysis
+  proves unnecessary (from `--opt 2`) (#2478)
 * Compiler/Wasm: place number conversions (boxing, tagging) with a Lazy Code
   Motion pass (`--disable lcm`) (#2479)
 * Runtime/Wasm: pseudo filesystem, as in the JavaScript runtime. In-memory
