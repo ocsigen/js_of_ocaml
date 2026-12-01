@@ -223,6 +223,9 @@
 * Runtime/JS: with the in-memory filesystem, `Sys.is_directory` and
   `Sys.is_regular_file` fail on a path which does not exist, like native,
   rather than returning false (#2698)
+* Runtime/JS: reject strings and bytes of 2^31 bytes or more and bigarray
+  dimensions of 2^31 or more, created from typed arrays or JavaScript
+  numbers (#2478)
 * Runtime: the marshaling primitives (`Marshal.to_string`, `Marshal.to_bytes`,
   `Marshal.from_bytes`, `Marshal.data_size`) are no longer annotated as
   mutable, so that an ignored call which raises is not removed (#2552, #2554)
