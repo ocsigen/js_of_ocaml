@@ -53,7 +53,9 @@ module Debug : sig
 
   type modules
 
-  val find : t -> Code.Addr.t -> Ident.t option array * modules
+  val no_ident : Ident.t
+
+  val find : t -> Code.Addr.t -> Ident.t array * modules
 
   val is_module : modules -> Ident.t -> bool
 
@@ -125,7 +127,11 @@ end = struct
     { event : debug_event
     ; source : path option
     ; modules : modules
+    ; names : Ident.t array
     }
+
+  (* Marks the stack slots which are not bound to an identifier *)
+  let no_ident = Ident.create_local "*none*"
 
   module UnitTable = Hashtbl.Make (struct
     type t = string * string option
@@ -241,8 +247,24 @@ end = struct
               | Unknown -> ())
           | _ -> ())
         ev.ev_compenv.ce_stack;
-      let ev = { ev with ev_typenv = Env.Env_empty } in
-      Int.Hashtbl.add events_by_pc ev.ev_pos { event = ev; source = unit.source; modules });
+      (* The identifier bound to each stack slot, indexed from the top
+         of the stack. The array ends at the last named slot: the stack
+         may be shorter than [ev_stacksize]. *)
+      let stack = ev.ev_compenv.ce_stack in
+      let size = ref 0 in
+      Ident.iter (fun _ i -> size := max !size (ev.ev_stacksize - i + 1)) stack;
+      let slots = Array.make !size no_ident in
+      Ident.iter (fun ident i -> slots.(ev.ev_stacksize - i) <- ident) stack;
+      let ev =
+        { ev with
+          ev_typenv = Env.Env_empty
+        ; ev_compenv = { ev.ev_compenv with ce_stack = Ident.empty }
+        }
+      in
+      Int.Hashtbl.add
+        events_by_pc
+        ev.ev_pos
+        { event = ev; source = unit.source; modules; names = slots });
     ()
 
   let read_unit_events ~paths ~crcs ~orig debug evl =
@@ -292,26 +314,10 @@ end = struct
       read_events t ~crcs ~includes ~orig ic
     done
 
-  (* The identifier bound to each stack slot, indexed from the top of
-     the stack *)
   let find { events_by_pc; _ } pc =
     match Int.Hashtbl.find_opt events_by_pc pc with
     | None -> [||], no_modules
-    | Some { event; modules; _ } ->
-        (* The array ends at the last named slot: the stack may be shorter
-           than [ev_stacksize]. *)
-        let size =
-          Ident.fold_name
-            (fun _ i acc -> max acc (event.ev_stacksize - i + 1))
-            event.ev_compenv.ce_stack
-            0
-        in
-        let names = Array.make size None in
-        Ident.fold_name
-          (fun ident i () -> names.(event.ev_stacksize - i) <- Some ident)
-          event.ev_compenv.ce_stack
-          ();
-        names, modules
+    | Some { names; modules; _ } -> names, modules
 
   let find_rec { events_by_pc; _ } pc =
     try
@@ -361,7 +367,7 @@ end = struct
   let find_events events_by_pc pc =
     List.filter_map
       (Int.Hashtbl.find_all events_by_pc pc)
-      ~f:(fun { event; source; modules = _ } ->
+      ~f:(fun { event; source; modules = _; names = _ } ->
         if dummy_location event.ev_loc then None else Some (source, event))
 
   let find_locs { events_by_pc; enabled; _ } pc =
@@ -1016,9 +1022,11 @@ module State = struct
   let rec name_rec st i names modules s =
     if i < Array.length names
     then
-      match names.(i), s with
-      | None, _ :: srem -> name_rec st (i + 1) names modules srem
-      | Some ident, Var v :: srem ->
+      let ident = names.(i) in
+      match s with
+      | _ :: srem when phys_equal ident Debug.no_ident ->
+          name_rec st (i + 1) names modules srem
+      | Var v :: srem ->
           if
             maybe_module ident
             && (not (Code.Var.Hashtbl.mem st.immutable v))
@@ -1034,7 +1042,7 @@ module State = struct
           in
           Var.set_name v ~generated name;
           name_rec st (i + 1) names modules srem
-      | Some _, _ | None, [] -> assert false
+      | _ -> assert false
 
   let name_vars st debug pc =
     if Debug.names debug
