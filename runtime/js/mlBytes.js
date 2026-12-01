@@ -558,14 +558,25 @@ var jsoo_text_decoder =
     ? new TextDecoder("utf-8", { ignoreBOM: true })
     : jsoo_text_decoder_fallback;
 
+//Provides: caml_check_string_length
+//Requires: caml_raise_out_of_memory
+// The length of a string is an OCaml integer, hence less than 2^31; the
+// compiler relies on it (see the integer range analysis). This has to be
+// checked when making a string out of a typed array, whose length is not
+// limited this way.
+function caml_check_string_length(len) {
+  if (len > 0x7fffffff) caml_raise_out_of_memory();
+}
+
 //Provides: caml_bytes_of_utf16_jsstring
-//Requires: MlBytes, jsoo_text_encoder
+//Requires: MlBytes, jsoo_text_encoder, caml_check_string_length
 //Requires: jsoo_is_ascii
 function caml_bytes_of_utf16_jsstring(s) {
   if (jsoo_is_ascii(s)) {
     return new MlBytes(9, s, s.length);
   } else {
     var a = jsoo_text_encoder.encode(s);
+    caml_check_string_length(a.length);
     return new MlBytes(4, a, a.length);
   }
 }
@@ -654,7 +665,7 @@ function caml_uint8_array_of_string(s) {
 //Requires: MlBytes, caml_invalid_argument
 //If: !js-string
 function caml_create_string(len) {
-  if (len < 0) caml_invalid_argument("String.create");
+  if (len < 0 || len > 0x7fffffff) caml_invalid_argument("String.create");
   return new MlBytes(len ? 2 : 9, "", len);
 }
 
@@ -669,7 +680,8 @@ function caml_create_string(_len) {
 //Requires: MlBytes,caml_invalid_argument
 //Alias: caml_create_local_bytes
 function caml_create_bytes(len) {
-  if (len < 0) caml_invalid_argument("Bytes.create");
+  // [len] may come from a JavaScript number (a [byteLength] for instance)
+  if (len < 0 || len > 0x7fffffff) caml_invalid_argument("Bytes.create");
   return new MlBytes(len ? 2 : 9, "", len);
 }
 
@@ -696,20 +708,22 @@ function caml_string_of_uint8_array(a) {
 }
 
 //Provides: caml_bytes_of_array
-//Requires: MlBytes
+//Requires: MlBytes, caml_check_string_length
 function caml_bytes_of_array(a) {
   if (!(a instanceof Uint8Array)) {
     a = new Uint8Array(a);
   }
+  caml_check_string_length(a.length);
   return new MlBytes(4, a, a.length);
 }
 
 //Provides: caml_bytes_of_uint8_array
-//Requires: MlBytes, caml_invalid_argument
+//Requires: MlBytes, caml_invalid_argument, caml_check_string_length
 function caml_bytes_of_uint8_array(a) {
   // The array representation must be a Uint8Array
   if (!(a instanceof Uint8Array))
     caml_invalid_argument("Typed_array.Bytes.of_uint8Array");
+  caml_check_string_length(a.length);
   return new MlBytes(4, a, a.length);
 }
 
