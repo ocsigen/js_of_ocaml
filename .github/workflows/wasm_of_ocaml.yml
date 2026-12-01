@@ -48,10 +48,12 @@ jobs:
           - os: windows-latest
             os-name: Windows
           # Extra configurations, Ubuntu-only
+          # Not released yet: setup-ocaml picks the latest pre-release
+          # (alpha, beta, rc), then the release once it is out
           - os: ubuntu-latest
             os-name: Ubuntu
-            ocaml-name: "5.6+trunk"
-            ocaml-compiler: "ocaml-variants.5.6.0+trunk"
+            ocaml-name: ""
+            ocaml-compiler: "5.6"
             wasi: false
           - os: ubuntu-latest
             os-name: Ubuntu
@@ -73,9 +75,10 @@ jobs:
 
     runs-on: ${{ matrix.os }}
 
-    # OCaml trunk moves under our feet: a failure there should neither
-    # cancel the other jobs (fail-fast) nor fail the workflow
-    continue-on-error: ${{ matrix.ocaml-name == '5.6+trunk' }}
+    # OCaml 5.6 is not released yet and still changes between pre-releases:
+    # a failure there should neither cancel the other jobs (fail-fast)
+    # nor fail the workflow
+    continue-on-error: ${{ matrix.ocaml-compiler == '5.6' }}
 
     name:
        ${{ matrix.wasi && 'WASI / ' || '' }}${{ matrix.no-binaryen && 'No Binaryen / ' || '' }}${{ matrix.ocaml-name != '' && matrix.ocaml-name || matrix.ocaml-compiler }} / ${{ matrix.os-name }}
@@ -121,10 +124,6 @@ jobs:
             default: https://github.com/ocaml/opam-repository.git
             ox: https://github.com/oxcaml/opam-repository.git#${{ env.OXCAML_OPAM_REPO_REF }}
         if: ${{ endsWith(matrix.ocaml-compiler, '+ox') }}
-
-      - name: Pin ppxlib
-        if: matrix.ocaml-name == '5.6+trunk'
-        run: opam pin add -n ppxlib https://github.com/hhugo/ppxlib.git#support-5.6
 
       - name: Set-up Binaryen
         if: ${{ ! matrix.no-binaryen }}
