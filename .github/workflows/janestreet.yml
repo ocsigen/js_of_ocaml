@@ -115,17 +115,25 @@ jobs:
           js_of_ocaml/tools/ci_pin_sedlex_oxcaml.sh
 
       # Add some packages to the opam invariant;
-      # opam makes wrong choices otherwise
+      # opam makes wrong choices otherwise.
+      # graphics is installed together with ocamlfind, see below.
       - name: Hold some packages
         if: ${{ endsWith(matrix.ocaml-compiler, '+ox') }}
         run: |
-          opam install gen_js_api zarith opam-format
+          opam install graphics gen_js_api zarith opam-format
           opam switch set-invariant --formula '["ocaml-variants" {= "5.2.0+ox"} "zarith" "gen_js_api" "opam-format"]'
 
+      # graphics is an optional dependency of ocamlfind. Install it
+      # now, in the transaction that first installs ocamlfind:
+      # otherwise, the main install step below has to rebuild
+      # ocamlfind, which removes and reinstalls files in lib/ocaml
+      # while other packages are being built in parallel. Dune then
+      # randomly fails with "File unavailable: .../_opam/lib/ocaml"
+      # (seen when building wax-lib).
       - name: Checkout Jane Street packages
         run: |
           opam repo add js janestreet/opam-repository
-          opam install opam-format
+          opam install graphics opam-format
           opam exec -- dune exec --root js_of_ocaml tools/ci_setup.exe janestreet js_of_ocaml
 
       - name: Install js_of_ocaml and its test dependencies
