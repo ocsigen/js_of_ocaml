@@ -32,6 +32,9 @@
   exception gets cheaper, especially in large functions (#2539)
 * Compiler/JS: functions called under an exception handler signal exceptions
   by returning a sentinel value rather than throwing (#2582)
+* Compiler: use much less memory when reading debug information (variable
+  names, source maps): the typing environments attached to debug events are
+  dropped as soon as they have been read (#2680)
 
 ### Effects
 * Compiler/Wasm: support `--effects=double-translation` (#2443)
