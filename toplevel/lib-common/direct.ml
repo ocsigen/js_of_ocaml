@@ -72,7 +72,7 @@ let use ?(print_outcome = false) ffp content =
       false
   | x ->
       flush_all ();
-      Errors.report_error ffp x;
+      Location.report_exception ffp x;
       false
 
 let execute printval ?pp_code ?highlight_location pp_answer s =
@@ -93,7 +93,7 @@ let execute printval ?pp_code ?highlight_location pp_answer s =
                match Error_loc.loc x with
                | None -> ()
                | Some loc -> f loc));
-           Errors.report_error Format.err_formatter x
+           Location.report_exception Format.err_formatter x
      done
    with End_of_file -> ());
   flush_all ()
