@@ -18,7 +18,7 @@
 (js) => async (args) => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: needed for non-module execution
   "use strict";
-  const { link, src, enable_jspi, native_effects, base } = args;
+  const { link, src, enable_jspi, native_effects, base, es_module } = args;
 
   const isNode = globalThis.process?.versions?.node;
 
@@ -29,6 +29,10 @@
   const generated = ocaml_exports
     ? args.generated(ocaml_exports)
     : args.generated;
+
+  // Exit code of the program, if it exits during initialization
+  let initializing = false;
+  let exit_code = 0;
 
   const math = {
     cos: Math.cos,
@@ -695,6 +699,7 @@
       // like caml_sys_exit in the JavaScript runtime
       if (globalThis.quit) globalThis.quit(n);
       if (isNode) globalThis.process.exit(n);
+      else if (initializing) exit_code = n;
     },
     // like caml_argv in the JavaScript runtime: globalThis.scriptArgs is
     // [program, ...arguments] (QuickJS), and can be set by a page
@@ -1073,6 +1078,19 @@
       (event) => event.error && caml_handle_uncaught_exception(event.error),
     );
   }
-  await _initialize();
+  initializing = true;
+  try {
+    await _initialize();
+  } finally {
+    initializing = false;
+  }
+  // Outside Node.js, [exit] does not stop the program. With an ES module,
+  // the caller can observe the outcome: report a failed initialization
+  // (uncaught exception, or non-zero exit code).
+  if (es_module && exit_code) {
+    throw new Error(
+      `OCaml program exited with code ${exit_code} during initialization`,
+    );
+  }
   return ocaml_exports;
 };
