@@ -55,6 +55,8 @@
 * Runtime/Wasm: faster decimal formatting of integers (#2631)
 * Runtime/Wasm: format integers in base 8 and 16 with shifts rather than
   divisions (#2640)
+* Compiler/Wasm: `--target-env={isomorphic,browser,nodejs}`; with `browser` or
+  `nodejs`, the loader does not detect the environment (#NNNN)
 
 ### Runtime
 * Runtime: fast path for immediates in polymorphic comparisons (#2567)

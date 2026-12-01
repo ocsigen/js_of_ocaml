@@ -18,9 +18,17 @@
 (js) => async (args) => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: needed for non-module execution
   "use strict";
-  const { link, src, generated, enable_jspi, native_effects } = args;
+  const { link, src, generated, enable_jspi, native_effects, target_env } =
+    args;
 
-  const isNode = globalThis.process?.versions?.node;
+  // [target_env] ("browser" or "nodejs", from [--target-env]) fixes the
+  // environment at link time. Otherwise (isomorphic), Node.js is detected.
+  const isNode = target_env
+    ? target_env === "nodejs"
+    : globalThis.process?.versions?.node;
+  // The [process] object, unless we know we are not running on Node.js
+  const node_process =
+    target_env === "browser" ? undefined : globalThis.process;
 
   const math = {
     cos: Math.cos,
@@ -305,7 +313,7 @@
     );
   }
 
-  const on_arm64 = globalThis.process?.arch === "arm64";
+  const on_arm64 = node_process?.arch === "arm64";
 
   // See https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/stack
   const isV8 = new Error().stack?.includes("\n    at ") ?? false;
@@ -561,8 +569,8 @@
     },
     gettimeofday: () => Date.now() / 1000,
     times: () => {
-      if (globalThis.process?.cpuUsage) {
-        var t = globalThis.process.cpuUsage();
+      if (node_process?.cpuUsage) {
+        var t = node_process.cpuUsage();
         return caml_alloc_times(t.user / 1e6, t.system / 1e6);
       } else {
         var t = performance.now() / 1000;
@@ -713,17 +721,16 @@
     // In a browser there is no tty and no [require]; report false instead of
     // throwing on the undefined [require].
     isatty: (fd) => (isNode ? +require("node:tty").isatty(fd) : 0),
-    getuid: () =>
-      globalThis.process?.getuid ? globalThis.process.getuid() : 1,
-    geteuid: () =>
-      globalThis.process?.geteuid ? globalThis.process.geteuid() : 1,
-    getgid: () =>
-      globalThis.process?.getgid ? globalThis.process.getgid() : 1,
-    getegid: () =>
-      globalThis.process?.getegid ? globalThis.process.getegid() : 1,
+    getuid: () => (node_process?.getuid ? node_process.getuid() : 1),
+    geteuid: () => (node_process?.geteuid ? node_process.geteuid() : 1),
+    getgid: () => (node_process?.getgid ? node_process.getgid() : 1),
+    getegid: () => (node_process?.getegid ? node_process.getegid() : 1),
     time: () => performance.now(),
     getcwd: () => (isNode ? globalThis.process.cwd() : "/static"),
-    chdir: (x) => globalThis.process.chdir(x),
+    chdir: (x) => {
+      if (!isNode) throw new Error("chdir is only supported on Node.js");
+      globalThis.process.chdir(x);
+    },
     mkdir: (p, m) => fs.mkdirSync(p, m),
     rmdir: (p) => fs.rmdirSync(p),
     link: (d, s) => fs.linkSync(d, s),
@@ -1051,8 +1058,8 @@
 
   start_fiber = make_promising(caml_start_fiber);
   var _initialize = make_promising(_initialize);
-  if (globalThis.process?.on) {
-    globalThis.process.on("uncaughtException", (err, _origin) =>
+  if (node_process?.on) {
+    node_process.on("uncaughtException", (err, _origin) =>
       caml_handle_uncaught_exception(err),
     );
   } else if (globalThis.addEventListener) {
