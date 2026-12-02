@@ -43,4 +43,5 @@ let () =
       | 5, 4 -> dump_file "toplevel_expect_test.ml-5.4"
       | 5, 5 -> dump_file "toplevel_expect_test.ml-5.4"
       | 5, 6 -> dump_file "toplevel_expect_test.ml-5.4"
+      | 5, 7 -> dump_file "toplevel_expect_test.ml-5.7"
       | _ -> failwith ("unsupported version " ^ Sys.ocaml_version))
