@@ -21,10 +21,13 @@ import "jslib" {
     fn value_of_js(&?extern) -> &eq;
     fn caml_jsstring_of_string(&eq) -> &eq;
 }
-import "bindings" {
-    fn load_module(&?extern) -> &?extern;
-    fn load_wasmo(&?extern);
-    fn register_fragments(&?extern, &?extern);
+// The loaders instantiate modules against the runtime's imports/options,
+// obtained through $get_link_state and passed as an extra first parameter.
+import "bindings" fn get_link_state() -> &extern;
+import "js" {
+    fn load_module(&extern, &?extern) -> &?extern;
+    fn load_wasmo(&extern, &?extern);
+    fn register_fragments(&extern, &?extern, &?extern);
 }
 import "stdlib" let link_info: &block;
 
@@ -34,18 +37,19 @@ type block = [mut &eq];
 {
     #[export]
     fn caml_wasm_load_module(str: &eq) -> &eq {
-        value_of_js(load_module(js_of_value(caml_uint8_array_of_string(str))));
+        value_of_js(load_module(get_link_state(), js_of_value(caml_uint8_array_of_string(str))));
     }
 
     #[export]
     fn caml_wasm_load_wasmo(str: &eq) -> &eq {
-        load_wasmo(js_of_value(caml_uint8_array_of_string(str)));
+        load_wasmo(get_link_state(), js_of_value(caml_uint8_array_of_string(str)));
         0 as &i31;
     }
 
     #[export]
     fn caml_wasm_register_fragments(unit_name: &eq, source: &eq) -> &eq {
         register_fragments(
+            get_link_state(),
             js_of_value(caml_jsstring_of_string(unit_name)),
             js_of_value(caml_jsstring_of_string(source)),
         );
