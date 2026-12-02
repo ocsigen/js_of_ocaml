@@ -55,6 +55,12 @@ jobs:
             ocaml-name: ""
             ocaml-compiler: "5.6"
             wasi: false
+          # OCaml trunk
+          - os: ubuntu-latest
+            os-name: Ubuntu
+            ocaml-name: "5.7+trunk"
+            ocaml-compiler: "ocaml-variants.5.7.0+trunk"
+            wasi: false
           - os: ubuntu-latest
             os-name: Ubuntu
             ocaml-name: "OxCaml"
@@ -75,10 +81,10 @@ jobs:
 
     runs-on: ${{ matrix.os }}
 
-    # OCaml 5.6 is not released yet and still changes between pre-releases:
-    # a failure there should neither cancel the other jobs (fail-fast)
-    # nor fail the workflow
-    continue-on-error: ${{ matrix.ocaml-compiler == '5.6' }}
+    # OCaml 5.6 is not released yet and still changes between pre-releases,
+    # and OCaml trunk is a moving target: a failure there should neither
+    # cancel the other jobs (fail-fast) nor fail the workflow
+    continue-on-error: ${{ matrix.ocaml-compiler == '5.6' || matrix.ocaml-name == '5.7+trunk' }}
 
     name:
        ${{ matrix.wasi && 'WASI / ' || '' }}${{ matrix.no-binaryen && 'No Binaryen / ' || '' }}${{ matrix.ocaml-name != '' && matrix.ocaml-name || matrix.ocaml-compiler }} / ${{ matrix.os-name }}
@@ -170,6 +176,11 @@ jobs:
       - name: Pin sedlex 3.8.1 (OxCaml)
         if: ${{ endsWith(matrix.ocaml-compiler, '+ox') }}
         run: wasm_of_ocaml/tools/ci_pin_sedlex_oxcaml.sh
+
+      # No release of ppxlib supports OCaml 5.7 yet
+      - name: Pin ppxlib (OCaml trunk)
+        if: ${{ matrix.ocaml-name == '5.7+trunk' }}
+        run: opam pin add --no-action ppxlib.0.38.0 "git+https://github.com/hhugo/ppxlib.git#support-5.7"
 
       - name: Install wasm_of_ocaml and its test dependencies
         working-directory: ./wasm_of_ocaml
