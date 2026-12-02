@@ -40,9 +40,9 @@
       (func $weak_deref (param externref) (result eqref)))
    (import "js" "wasm_weak_map_new"
       (func $weak_map_new (result (ref extern))))
-   (import "bindings" "map_get"
+   (import "js" "wasm_map_get"
       (func $map_get (param (ref any)) (param (ref eq)) (result externref)))
-   (import "bindings" "map_set"
+   (import "js" "wasm_map_set"
       (func $map_set (param (ref any)) (param (ref eq)) (param (ref any))))
    (import "jslib" "js_of_value"
       (func $js_of_value (param (ref eq)) (result externref)))

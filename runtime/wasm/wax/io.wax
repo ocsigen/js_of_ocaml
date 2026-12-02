@@ -216,10 +216,14 @@ import "bigarray" fn caml_ba_get_data(&eq) -> &extern;
 }
 #[else]
 {
-    import "bindings" {
+    import "js" {
+        #[import = "wasm_map_new"]
         fn map_new() -> &extern;
+        #[import = "wasm_map_get"]
         fn map_get(&extern, i32) -> &?fd_offset;
+        #[import = "wasm_map_set"]
         fn map_set(&extern, i32, &fd_offset);
+        #[import = "wasm_map_delete"]
         fn map_delete(&extern, i32);
     }
 

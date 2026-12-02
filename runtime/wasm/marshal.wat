@@ -56,8 +56,8 @@
 (@if (not $wasi)
 (@then
    ;; JavaScript Map, keyed on identity
-   (import "bindings" "map_new" (func $map_new (result (ref any))))
-   (import "bindings" "map_get_or_set"
+   (import "js" "wasm_map_new" (func $map_new (result (ref any))))
+   (import "js" "wasm_map_get_or_set"
       (func $map_get_or_set
          (param (ref any)) (param (ref eq)) (param (ref i31)) (result i31ref)))
 ))
