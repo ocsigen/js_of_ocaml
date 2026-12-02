@@ -66,8 +66,8 @@
 }
 #[else]
 {
-    import "bindings" fn gettimeofday() -> f64;
     import "js" {
+        fn gettimeofday() -> f64;
         fn times() -> &extern;
         fn gmtime(f64) -> &extern;
         fn localtime(f64) -> &extern;
@@ -79,9 +79,9 @@
         fn to_int(&?extern) -> i32;
         #[import = "identity"]
         fn to_float(&?extern) -> f64;
-        fn mktime(i32, i32, i32, i32, i32, i32) -> f64;
     }
     import "js" {
+        fn mktime(i32, i32, i32, i32, i32, i32) -> f64;
         fn utimes(&?extern, f64, f64);
         fn stat(
             // stat/lstat/fstat return the fields as a JS array; $alloc_stat (below)
@@ -131,8 +131,6 @@
         fn read'(&extern, i32, &extern, i32, i32, &?noextern) -> i32;
         fn fsync(&eq);
         fn close(&extern, &eq);
-    }
-    import "bindings" {
         #[export = "unix_isatty"]
         #[export = "caml_unix_isatty"]
         fn isatty(&eq) -> &eq;
@@ -140,8 +138,6 @@
         fn geteuid() -> i32;
         fn getgid() -> i32;
         fn getegid() -> i32;
-    }
-    import "js" {
         #[import = "unix_error"]
         const unix_error_js: &extern;
         fn caml_strerror(i32) -> &extern;

@@ -35,7 +35,7 @@ import "float" {
 }
 #[else]
 {
-    import "bindings" fn float32_exact_compare(&?extern, f64) -> i32;
+    import "js" fn float32_exact_compare(&?extern, f64) -> i32;
     import "jsstring" fn jsstring_of_bytes(&bytes) -> &?extern;
 }
 import "float" {

@@ -136,69 +136,6 @@
     return scratch;
   }
 
-  function hash_int(h, d) {
-    d = Math.imul(d, 0xcc9e2d51 | 0);
-    d = (d << 15) | (d >>> 17); // ROTL32(d, 15);
-    d = Math.imul(d, 0x1b873593);
-    h ^= d;
-    h = (h << 13) | (h >>> 19); //ROTL32(h, 13);
-    return (((h + (h << 2)) | 0) + (0xe6546b64 | 0)) | 0;
-  }
-  function hash_string(h, s) {
-    // A string whose code units all fit in a byte (every ASCII string, all of
-    // Latin-1) is mixed four code units per word, like a byte string, which
-    // matches the JS runtime. This is done in a single pass, which also
-    // records whether some code unit does not fit in a byte.
-    var len = s.length,
-      h0 = h,
-      any = 0,
-      i,
-      w,
-      c0,
-      c1,
-      c2,
-      c3;
-    for (i = 0; i + 4 <= len; i += 4) {
-      c0 = s.charCodeAt(i);
-      c1 = s.charCodeAt(i + 1);
-      c2 = s.charCodeAt(i + 2);
-      c3 = s.charCodeAt(i + 3);
-      any |= c0 | c1 | c2 | c3;
-      h = hash_int(h, c0 | (c1 << 8) | (c2 << 16) | (c3 << 24));
-    }
-    w = 0;
-    switch (len & 3) {
-      // biome-ignore lint/suspicious/noFallthroughSwitchClause: falls through
-      case 3:
-        c2 = s.charCodeAt(i + 2);
-        any |= c2;
-        w = c2 << 16;
-      // falls through
-      // biome-ignore lint/suspicious/noFallthroughSwitchClause: falls through
-      case 2:
-        c1 = s.charCodeAt(i + 1);
-        any |= c1;
-        w |= c1 << 8;
-      // falls through
-      case 1:
-        c0 = s.charCodeAt(i);
-        any |= c0;
-        w |= c0;
-        h = hash_int(h, w);
-    }
-    if (any <= 0xff) return h ^ len;
-    // Genuine Unicode text: start again, mixing two 16-bit code units per
-    // word, so no information is lost (packing them four per word at byte
-    // offsets would overlap their high bits).
-    h = h0;
-    for (i = 0; i + 2 <= len; i += 2) {
-      w = s.charCodeAt(i) | (s.charCodeAt(i + 1) << 16);
-      h = hash_int(h, w);
-    }
-    if (len & 1) h = hash_int(h, s.charCodeAt(i));
-    return h ^ len;
-  }
-
   function getenv(n) {
     if (isNode && globalThis.process.env[n] !== undefined)
       return globalThis.process.env[n];
@@ -362,54 +299,6 @@
         args.unshift(this);
         return callback(f, args.length, args, 2);
       },
-    wrap_fun_arguments: (f) =>
-      function (...args) {
-        return f(args);
-      },
-    // The sign of |v| - a, where v is the exact value of the float literal s
-    // (a finite literal accepted by caml_parse_float) and a is a positive
-    // double
-    float32_exact_compare: (s, a) => {
-      s = s.replace(/_/g, "").trim();
-      const c = s.charAt(0);
-      if (c === "-" || c === "+") s = s.slice(1);
-      // v = num * base^exp
-      let num, base, exp;
-      let m =
-        /^0[xX]([0-9a-fA-F]*)\.?([0-9a-fA-F]*)(?:[pP]([-+]?[0-9]+))?$/.exec(s);
-      if (m) {
-        num = BigInt(`0x0${m[1]}${m[2]}`);
-        base = 2n;
-        exp = (+m[3] || 0) - 4 * m[2].length;
-      } else {
-        m = /^([0-9]*)\.?([0-9]*)(?:[eE]([-+]?[0-9]+))?$/.exec(s);
-        num = BigInt(`0${m[1]}${m[2]}`);
-        base = 10n;
-        exp = (+m[3] || 0) - m[2].length;
-      }
-      // a = mant * 2^e
-      const dv = new DataView(new ArrayBuffer(8));
-      dv.setFloat64(0, a);
-      const hi = dv.getUint32(0);
-      const eb = (hi >>> 20) & 0x7ff;
-      let mant = (BigInt(hi & 0xfffff) << 32n) | BigInt(dv.getUint32(4));
-      let e = -1074;
-      if (eb !== 0) {
-        mant |= 1n << 52n;
-        e = eb - 1075;
-      }
-      let l = num;
-      let r = mant;
-      if (exp >= 0) l *= base ** BigInt(exp);
-      else r *= base ** BigInt(-exp);
-      if (e >= 0) r <<= BigInt(e);
-      else l <<= BigInt(-e);
-      return l > r ? 1 : l < r ? -1 : 0;
-    },
-    gettimeofday: () => Date.now() / 1000,
-    mktime: (year, month, day, h, m, s) =>
-      new Date(year, month, day, h, m, s).getTime(),
-    random_seed: () => crypto.getRandomValues(new Int32Array(12)),
     get_vfs: () => vfs,
     exit: (n) => {
       // like caml_sys_exit in the JavaScript runtime
@@ -430,37 +319,11 @@
     getenv,
     backtrace_status: () => record_backtrace_flag,
     record_backtrace: (b) => (record_backtrace_flag = b),
-    system: (c) => {
-      var res = require("node:child_process").spawnSync(c, {
-        shell: true,
-        stdio: "inherit",
-      });
-      if (res.error) throw res.error;
-      return res.signal ? 255 : res.status;
-    },
-    // In a browser there is no tty and no [require]; report false instead of
-    // throwing on the undefined [require].
-    isatty: (fd) => (isNode ? +require("node:tty").isatty(fd) : 0),
-    getuid: () =>
-      globalThis.process?.getuid ? globalThis.process.getuid() : 1,
-    geteuid: () =>
-      globalThis.process?.geteuid ? globalThis.process.geteuid() : 1,
-    getgid: () =>
-      globalThis.process?.getgid ? globalThis.process.getgid() : 1,
-    getegid: () =>
-      globalThis.process?.getegid ? globalThis.process.getegid() : 1,
-    time: () => performance.now(),
     getcwd: () => (isNode ? globalThis.process.cwd() : "/static"),
     chdir: (x) => globalThis.process.chdir(x),
     start_fiber: (x) => start_fiber(x),
     suspend_fiber: make_suspending((f, env) => new Promise((k) => f(k, env))),
     resume_fiber: (k, v) => k(v),
-    weak_new: (v) => new WeakRef(v),
-    weak_deref: (w) => {
-      var v = w.deref();
-      return v === undefined ? null : v;
-    },
-    weak_map_new: () => new WeakMap(),
     map_new: () => new Map(),
     map_get: (m, x) => {
       var v = m.get(x);
@@ -476,8 +339,6 @@
       return r;
     },
     map_delete: (m, x) => m.delete(x),
-    hash_string,
-    log: (x) => console.log(x),
     // The dynamic-linking loaders (in runtime/js/wasm.js) instantiate new
     // modules against these; expose them through a single accessor.
     get_link_state: () => ({ imports, options }),

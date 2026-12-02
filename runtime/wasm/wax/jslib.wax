@@ -59,8 +59,8 @@ type bytes = [mut i8];
         fn wrap_meth_callback_args(&eq) -> &?extern;
         fn wrap_meth_callback_strict(i32, &eq) -> &?extern;
         fn wrap_meth_callback_unsafe(&eq) -> &?extern;
-        fn wrap_fun_arguments(&?extern) -> &?extern;
     }
+    import "js" fn wrap_fun_arguments(&?extern) -> &?extern;
     import "array" {
         fn caml_check_array_length(i32);
         fn caml_check_float_array_length(i32);

@@ -31,9 +31,10 @@
     import "wasm:text-decoder" fn decodeStringFromUTF8Array(&?bytes, i32, i32) -> &extern;
     import "wasm:text-encoder" fn encodeStringToUTF8Array(&?extern) -> &bytes;
 
+    import "js"
+    #[export = "jsstring_hash"]
+    fn hash_string(i32, &?extern) -> i32;
     import "bindings" {
-        #[export = "jsstring_hash"]
-        fn hash_string(i32, &?extern) -> i32;
         fn read_string(i32) -> &?extern;
         fn read_string_stream(i32, i32) -> &?extern;
         fn write_string(&?extern) -> i32;
