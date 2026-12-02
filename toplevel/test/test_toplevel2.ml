@@ -9,13 +9,22 @@ let () = Js_of_ocaml_toplevel.Direct.initialize ()
 let fmt = Format.std_formatter
 
 let () =
+  (* A line can be output in several pieces: only prefix its beginning *)
+  let at_bol = ref true in
+  let prefix () = if !at_bol then print_string "<ERR>: " in
   Js_of_ocaml.Sys_js.set_channel_flusher stderr (fun str ->
       let rec iter = function
         | [] -> ()
         | [ "" ] -> ()
-        | [ x ] -> Printf.printf "<ERR>: %s" x
+        | [ x ] ->
+            prefix ();
+            print_string x;
+            at_bol := false
         | x :: xs ->
-            Printf.printf "<ERR>: %s\n" x;
+            prefix ();
+            print_string x;
+            print_char '\n';
+            at_bol := true;
             iter xs
       in
       iter (String.split_on_char '\n' str))
