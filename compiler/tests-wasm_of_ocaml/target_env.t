@@ -2,7 +2,7 @@ With --target-env, the loader does not detect the environment.
 
   $ cat > prog.ml <<'ML'
   > let () =
-  >   Printf.printf "argv: %s\n" Sys.argv.(0);
+  >   Printf.printf "argv: %s\n" (Filename.basename Sys.argv.(0));
   >   Printf.printf "cwd: %s\n" (if Sys.getcwd () = "/static" then "/static" else "real");
   >   Printf.printf "PATH set: %b\n" (Sys.getenv_opt "PATH" <> None);
   >   (try Sys.chdir "/" with Sys_error msg -> Printf.printf "chdir: %s\n" msg);
@@ -14,7 +14,7 @@ nodejs: the Node.js code is used.
 
   $ wasm_of_ocaml --target-env=nodejs prog.bc -o nodejs.js
   $ node nodejs.js
-  argv: $TESTCASE_ROOT/nodejs.js
+  argv: nodejs.js
   cwd: real
   PATH set: true
   [3]
