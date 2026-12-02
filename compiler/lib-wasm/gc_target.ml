@@ -1605,8 +1605,8 @@ module Bigarray = struct
     else
       let* le =
         register_import
-          ~import_module:"bindings"
-          ~name:"littleEndian"
+          ~import_module:"js"
+          ~name:"wasm_littleEndian"
           (Global { mut = false; typ = I32 })
       in
       return (W.GlobalGet le)
@@ -1654,12 +1654,14 @@ module Bigarray = struct
     in
     let* little_endian = little_endian () in
     let* f =
+      let wasi = Config.Flag.wasi () in
+      let import_module, name = if wasi then "env", name else "js", "wasm_" ^ name in
       register_import
-        ~import_module:(if Config.Flag.wasi () then "env" else "bindings")
+        ~import_module
         ~name
         (Fun
            { W.params =
-               Ref { nullable = not (Config.Flag.wasi ()); typ = Extern }
+               Ref { nullable = not wasi; typ = Extern }
                :: I32
                :: (if size = 0 then [] else [ I32 ])
            ; result = [ typ ]
@@ -1735,12 +1737,14 @@ module Bigarray = struct
     let* ofs = Arith.(i lsl const (Int32.of_int size)) in
     let* little_endian = little_endian () in
     let* f =
+      let wasi = Config.Flag.wasi () in
+      let import_module, name = if wasi then "env", name else "js", "wasm_" ^ name in
       register_import
-        ~import_module:(if Config.Flag.wasi () then "env" else "bindings")
+        ~import_module
         ~name
         (Fun
            { W.params =
-               Ref { nullable = not (Config.Flag.wasi ()); typ = Extern }
+               Ref { nullable = not wasi; typ = Extern }
                :: I32
                :: typ
                :: (if size = 0 then [] else [ I32 ])

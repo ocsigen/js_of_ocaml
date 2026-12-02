@@ -85,13 +85,20 @@ import "jslib" {
         fn caml_js_fun_call(&eq, &eq) -> &eq;
         fn caml_jsbytes_of_string(&eq) -> &eq;
     }
-    import "bindings" {
+    import "js" {
+        #[import = "wasm_ta_new"]
         fn ta_new(i32) -> &extern;
+        #[import = "wasm_ta_copy"]
         fn ta_copy(&extern, i32, i32, i32);
+        #[import = "wasm_ta_subarray"]
         fn ta_subarray(&extern, i32, i32) -> &extern;
+        #[import = "wasm_ta_set"]
         fn ta_set(&extern, &extern, i32);
+        #[import = "wasm_dv_make"]
         fn dv_make(&extern) -> &extern;
+        #[import = "wasm_dv_get_ui8"]
         fn dv_get_ui8(&?extern, i32) -> i32;
+        #[import = "wasm_dv_set_i8"]
         fn dv_set_i8(&?extern, i32, i32);
     }
     import "sys" fn caml_handle_sys_error(&?extern);
