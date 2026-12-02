@@ -80,7 +80,7 @@
          (param i32) (param (ref eq)) (result externref)))
    (import "bindings" "wrap_meth_callback_unsafe"
       (func $wrap_meth_callback_unsafe (param (ref eq)) (result externref)))
-   (import "bindings" "wrap_fun_arguments"
+   (import "js" "wasm_wrap_fun_arguments"
       (func $wrap_fun_arguments (param externref) (result externref)))
    (import "array" "caml_check_array_length"
       (func $caml_check_array_length (param i32)))
