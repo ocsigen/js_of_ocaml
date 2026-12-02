@@ -167,7 +167,7 @@ import "io" {
     fn caml_ml_open_descriptor_in(&eq) -> &eq;
     fn caml_ml_open_descriptor_out(&eq) -> &eq;
 }
-import "bindings" {
+import "js" {
     fn ta_new(i32) -> &extern;
     fn dv_make(&extern) -> &extern;
 }

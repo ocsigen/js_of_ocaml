@@ -48,11 +48,11 @@ import "fail" {
 }
 #[else]
 {
-    import "bindings" {
+    import "js" {
         fn ta_length(&extern) -> i32;
         fn ta_get_i32(&extern, i32) -> i32;
+        fn random_seed() -> &extern;
     }
-    import "js" fn random_seed() -> &extern;
     import "jslib" {
         fn js_of_value(&eq) -> &?extern;
         fn value_of_js(&?extern) -> &eq;
