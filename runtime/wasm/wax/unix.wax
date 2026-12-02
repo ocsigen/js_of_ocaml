@@ -106,11 +106,10 @@
         #[import = "wasm_rename"]
         fn rename(&?extern, &?extern);
     }
-    import "bindings" {
-        fn getcwd() -> &?extern;
-        fn chdir(&?extern);
-    }
+    import "bindings" fn getcwd() -> &?extern;
     import "js" {
+        #[import = "wasm_chdir"]
+        fn chdir(&?extern);
         #[import = "wasm_mkdir"]
         fn mkdir(&?extern, i32);
         #[import = "wasm_opendir"]

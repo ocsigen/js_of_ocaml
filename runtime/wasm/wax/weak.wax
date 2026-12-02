@@ -45,9 +45,9 @@ import "fail" fn caml_invalid_argument(arg: &eq);
         fn weak_deref(&?extern) -> &?eq;
         #[import = "wasm_weak_map_new"]
         fn weak_map_new() -> &extern;
-    }
-    import "bindings" {
+        #[import = "wasm_map_get"]
         fn map_get(&any, &eq) -> &?extern;
+        #[import = "wasm_map_set"]
         fn map_set(&any, &eq, &any);
     }
     import "jslib" {
