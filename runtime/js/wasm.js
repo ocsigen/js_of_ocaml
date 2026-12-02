@@ -957,3 +957,200 @@ function wasm_map_delete(m, x) {
 function wasm_chdir(x) {
   return globalThis.process.chdir(x);
 }
+
+// ---- Typed arrays and DataViews (bigarray/bigstring/marshal) ----
+
+//Provides: wasm_typed_arrays
+//If: wasm
+var wasm_typed_arrays = [
+  Float32Array,
+  Float64Array,
+  Int8Array,
+  Uint8Array,
+  Int16Array,
+  Uint16Array,
+  Int32Array,
+  Int32Array,
+  Int32Array,
+  Int32Array,
+  Float32Array,
+  Float64Array,
+  Uint8Array,
+  Uint16Array,
+  Uint8ClampedArray,
+];
+
+// See https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/stack
+//Provides: wasm_isV8
+//If: wasm
+var wasm_isV8 = new Error().stack?.includes("\n    at ") ?? false;
+
+//Provides: wasm_dv_call
+//If: wasm
+var wasm_dv_call = Function.prototype.call;
+
+//Provides: wasm_DV
+//If: wasm
+var wasm_DV = DataView.prototype;
+
+//Provides: wasm_ta_create
+//Requires: wasm_typed_arrays
+//If: wasm
+function wasm_ta_create(k, sz) {
+  return new wasm_typed_arrays[k](sz);
+}
+
+//Provides: wasm_ta_normalize
+//If: wasm
+function wasm_ta_normalize(a) {
+  return a instanceof Uint32Array
+    ? new Int32Array(a.buffer, a.byteOffset, a.length)
+    : a;
+}
+
+//Provides: wasm_ta_kind
+//Requires: wasm_typed_arrays
+//If: wasm
+function wasm_ta_kind(a) {
+  return wasm_typed_arrays.findIndex((c) => a instanceof c);
+}
+
+//Provides: wasm_ta_length
+//If: wasm
+function wasm_ta_length(a) {
+  return a.length;
+}
+
+//Provides: wasm_ta_get_i32
+//If: wasm
+function wasm_ta_get_i32(a, i) {
+  return a[i];
+}
+
+//Provides: wasm_ta_fill
+//If: wasm
+function wasm_ta_fill(a, v) {
+  return a.fill(v);
+}
+
+//Provides: wasm_ta_blit
+//If: wasm
+function wasm_ta_blit(s, d) {
+  return d.set(s);
+}
+
+//Provides: wasm_ta_subarray
+//If: wasm
+function wasm_ta_subarray(a, i, j) {
+  return a.subarray(i, j);
+}
+
+//Provides: wasm_ta_set
+//If: wasm
+function wasm_ta_set(a, b, i) {
+  return a.set(b, i);
+}
+
+//Provides: wasm_ta_new
+//If: wasm
+function wasm_ta_new(len) {
+  return new Uint8Array(len);
+}
+
+//Provides: wasm_ta_copy
+//If: wasm
+function wasm_ta_copy(ta, t, s, e) {
+  return ta.copyWithin(t, s, e);
+}
+
+//Provides: wasm_ta_bytes
+//If: wasm
+function wasm_ta_bytes(a) {
+  return new Uint8Array(a.buffer, a.byteOffset, a.length * a.BYTES_PER_ELEMENT);
+}
+
+//Provides: wasm_dv_make
+//If: wasm
+function wasm_dv_make(a) {
+  return new DataView(a.buffer, a.byteOffset, a.byteLength);
+}
+
+//Provides: wasm_dv_get_f64
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_get_f64 = wasm_dv_call.bind(wasm_DV.getFloat64);
+
+//Provides: wasm_dv_get_f32
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_get_f32 = wasm_dv_call.bind(wasm_DV.getFloat32);
+
+//Provides: wasm_dv_get_i64
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_get_i64 = wasm_dv_call.bind(wasm_DV.getBigInt64);
+
+//Provides: wasm_dv_get_i32
+//Requires: wasm_dv_call, wasm_DV, wasm_isV8
+//If: wasm
+// 2026-03-16: using call.bind is faster in V8 which recognize the primitive
+// and generate inlined call, but calling a JavaScript function is currently
+// faster in other engines which does not have this optimization yet. Use
+// benchmarks/bench_dv_getint32.js for performance comparisons.
+var wasm_dv_get_i32 = wasm_isV8
+  ? wasm_dv_call.bind(wasm_DV.getInt32)
+  : (x, y, z) => x.getInt32(y, z);
+
+//Provides: wasm_dv_get_i16
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_get_i16 = wasm_dv_call.bind(wasm_DV.getInt16);
+
+//Provides: wasm_dv_get_ui16
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_get_ui16 = wasm_dv_call.bind(wasm_DV.getUint16);
+
+//Provides: wasm_dv_get_i8
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_get_i8 = wasm_dv_call.bind(wasm_DV.getInt8);
+
+//Provides: wasm_dv_get_ui8
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_get_ui8 = wasm_dv_call.bind(wasm_DV.getUint8);
+
+//Provides: wasm_dv_set_f64
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_set_f64 = wasm_dv_call.bind(wasm_DV.setFloat64);
+
+//Provides: wasm_dv_set_f32
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_set_f32 = wasm_dv_call.bind(wasm_DV.setFloat32);
+
+//Provides: wasm_dv_set_i64
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_set_i64 = wasm_dv_call.bind(wasm_DV.setBigInt64);
+
+//Provides: wasm_dv_set_i32
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_set_i32 = wasm_dv_call.bind(wasm_DV.setInt32);
+
+//Provides: wasm_dv_set_i16
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_set_i16 = wasm_dv_call.bind(wasm_DV.setInt16);
+
+//Provides: wasm_dv_set_i8
+//Requires: wasm_dv_call, wasm_DV
+//If: wasm
+var wasm_dv_set_i8 = wasm_dv_call.bind(wasm_DV.setInt8);
+
+//Provides: wasm_littleEndian
+//If: wasm
+var wasm_littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0];

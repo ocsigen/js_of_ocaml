@@ -202,8 +202,10 @@ import "io" {
     fn caml_ml_open_descriptor_in(&eq) -> &eq;
     fn caml_ml_open_descriptor_out(&eq) -> &eq;
 }
-import "bindings" {
+import "js" {
+    #[import = "wasm_ta_new"]
     fn ta_new(i32) -> &extern;
+    #[import = "wasm_dv_make"]
     fn dv_make(&extern) -> &extern;
 }
 import "bigarray" {
