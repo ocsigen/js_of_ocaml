@@ -38,6 +38,14 @@ Possible values:
 - {b [browser]} - Browser-specific, smaller output
 - {b [nodejs]} - Node.js-specific, smaller output
 
+With {b wasm_of_ocaml}, [browser] and [nodejs] also fix the environment the
+loader runs in, instead of detecting Node.js. A [browser] program uses no
+Node.js API, even when [process] is defined: this is what hosts such as
+Cloudflare Workers need. The option is accepted by [compile], [link] and
+[build-runtime]; with dune, give it in [flags], [link_flags] and
+[build_runtime_flags], since whole-program and separate compilation use
+different ones.
+
 {1:effects Effect handlers}
 
 {t
