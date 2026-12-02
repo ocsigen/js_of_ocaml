@@ -90,48 +90,6 @@
     "reaches": ["callback"]
   },
   {
-    "name": "alloc_times",
-    "export": "caml_alloc_times"
-  },
-  {
-    "name": "times",
-    "import": ["bindings", "times"],
-    "reaches": ["alloc_times"]
-  },
-  {
-    "name": "alloc_tm",
-    "export": "caml_alloc_tm"
-  },
-  {
-    "name": "gmtime",
-    "import": ["bindings", "gmtime"],
-    "reaches": ["alloc_tm"]
-  },
-  {
-    "name": "localtime",
-    "import": ["bindings", "localtime"],
-    "reaches": ["alloc_tm"]
-  },
-  {
-    "name": "alloc_stat",
-    "export": "caml_alloc_stat"
-  },
-  {
-    "name": "stat",
-    "import": ["bindings", "stat"],
-    "reaches": ["alloc_stat"]
-  },
-  {
-    "name": "lstat",
-    "import": ["bindings", "lstat"],
-    "reaches": ["alloc_stat"]
-  },
-  {
-    "name": "fstat",
-    "import": ["bindings", "fstat"],
-    "reaches": ["alloc_stat"]
-  },
-  {
     "name": "effects",
     "export": "caml_start_fiber"
   },

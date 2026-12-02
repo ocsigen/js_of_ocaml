@@ -49,7 +49,7 @@
 (@else
    (import "fail" "javascript_exception"
       (tag $javascript_exception (param externref)))
-   (import "bindings" "write" (func $write (param i32) (param externref)))
+   (import "js" "wasm_write" (func $write (param i32) (param externref)))
    (import "bindings" "exit" (func $exit (param i32)))
 ))
 

@@ -38,7 +38,7 @@
       (func $blit_memory_to_string (param i32 i32) (result (ref $bytes))))
 )
 (@else
-   (import "bindings" "format_float"
+   (import "js" "wasm_format_float"
       (func $format_float (param f64 i32 i32) (result externref)))
    (import "bindings" "identity"
       (func $parse_float (param externref) (result f64)))

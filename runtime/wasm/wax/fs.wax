@@ -53,15 +53,36 @@
         const on_windows: i32;
         fn getcwd() -> &?extern;
         fn chdir(&?extern);
+    }
+    import "js" {
+        #[import = "wasm_mkdir"]
         fn mkdir(&?extern, i32);
+        #[import = "wasm_rmdir"]
         fn rmdir(&?extern);
+        #[import = "wasm_unlink"]
         fn unlink(&?extern);
+        #[import = "wasm_tmpdir"]
         fn tmpdir() -> &?extern;
-        fn read_dir(&?extern) -> &extern;
-        fn file_exists(&?extern) -> &eq;
-        fn filepath_exists(&?extern) -> &eq;
-        fn is_directory(&?extern) -> &eq;
-        fn is_file(&?extern) -> &eq;
+    }
+    // VFS-touching operations take the vfs object (from $vfs) as an extra
+    // first parameter, supplied at each call site.
+    import "bindings" const vfs: &extern;
+    import "js" {
+        #[import = "wasm_read_dir"]
+        fn read_dir(&extern, &?extern) -> &extern;
+        #[import = "wasm_file_exists"]
+        fn file_exists(&extern, &?extern) -> &eq;
+        #[import = "wasm_filepath_exists"]
+        fn filepath_exists(&extern, &?extern) -> &eq;
+        #[import = "wasm_is_directory"]
+        fn is_directory(&extern, &?extern) -> &eq;
+        #[import = "wasm_is_file"]
+        fn is_file(&extern, &?extern) -> &eq;
+        #[import = "wasm_register_file"]
+        fn register_file(&extern, &?extern, &?extern);
+        #[import = "wasm_read_file"]
+        fn read_file(&extern, &?extern) -> &?extern;
+        #[import = "wasm_rename"]
         fn rename(&?extern, &?extern);
     }
     import "jslib" {
@@ -80,10 +101,6 @@
 }
 import "string" fn caml_string_concat(&eq, &eq) -> &eq;
 import "fail" fn caml_raise_sys_error(&eq);
-import "bindings" {
-    fn register_file(&?extern, &?extern);
-    fn read_file(&?extern) -> &?extern;
-}
 
 type bytes = [mut i8];
 type block = [mut &eq];
@@ -527,7 +544,7 @@ type block = [mut &eq];
     #[export]
     fn caml_sys_read_directory(name: &eq) -> &eq {
         try_legacy {
-            caml_js_to_string_array(read_dir(js_of_value(caml_jsstring_of_string(name))));
+            caml_js_to_string_array(read_dir(vfs, js_of_value(caml_jsstring_of_string(name))));
         } catch {
             javascript_exception => {
                 caml_handle_sys_error(_);
@@ -661,13 +678,13 @@ type block = [mut &eq];
 {
     #[export]
     fn caml_sys_file_exists(name: &eq) -> &eq {
-        become file_exists(js_of_value(caml_jsstring_of_string(name)));
+        become file_exists(vfs, js_of_value(caml_jsstring_of_string(name)));
     }
 
     #[export]
     fn caml_sys_filepath_exists(name: &eq) -> &eq {
         try_legacy {
-            filepath_exists(js_of_value(caml_jsstring_of_string(name)));
+            filepath_exists(vfs, js_of_value(caml_jsstring_of_string(name)));
         } catch {
             javascript_exception => {
                 caml_handle_sys_error(_);
@@ -695,7 +712,7 @@ fn caml_raise_no_such_file(name: &eq) {
 {
     #[export]
     fn caml_read_file_content(name: &eq) -> &eq {
-        let res = read_file(js_of_value(caml_jsstring_of_string(name)));
+        let res = read_file(vfs, js_of_value(caml_jsstring_of_string(name)));
         if !res {
             caml_raise_no_such_file(name);
             return 0 as &i31;
@@ -716,6 +733,7 @@ fn caml_raise_no_such_file(name: &eq) {
     #[export]
     fn caml_create_file(name: &eq, content: &eq) -> &eq {
         register_file(
+            vfs,
             js_of_value(caml_jsstring_of_string(name)),
             js_of_value(caml_uint8_array_of_string(content)),
         );
@@ -749,7 +767,7 @@ fn caml_fs_init() -> &eq {
     #[export]
     fn caml_sys_is_directory(name: &eq) -> &eq {
         try_legacy {
-            is_directory(js_of_value(caml_jsstring_of_string(name)));
+            is_directory(vfs, js_of_value(caml_jsstring_of_string(name)));
         } catch {
             javascript_exception => {
                 caml_handle_sys_error(_);
@@ -771,7 +789,7 @@ fn caml_fs_init() -> &eq {
     #[export]
     fn caml_sys_is_regular_file(name: &eq) -> &eq {
         try_legacy {
-            is_file(js_of_value(caml_jsstring_of_string(name)));
+            is_file(vfs, js_of_value(caml_jsstring_of_string(name)));
         } catch {
             javascript_exception => {
                 caml_handle_sys_error(_);
