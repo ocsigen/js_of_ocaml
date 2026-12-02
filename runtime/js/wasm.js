@@ -222,6 +222,50 @@ function wasm_format_float(x, prec, fixed) {
   return prec > 100 ? wasm_exact_exponential(x, prec) : x.toExponential(prec);
 }
 
+//Provides: wasm_float32_exact_compare
+//If: wasm
+// The sign of |v| - a, where v is the exact value of the float literal s
+// (a finite literal accepted by caml_parse_float) and a is a positive
+// double
+function wasm_float32_exact_compare(s, a) {
+  s = s.replace(/_/g, "").trim();
+  const c = s.charAt(0);
+  if (c === "-" || c === "+") s = s.slice(1);
+  // v = num * base^exp
+  let num, base, exp;
+  let m = /^0[xX]([0-9a-fA-F]*)\.?([0-9a-fA-F]*)(?:[pP]([-+]?[0-9]+))?$/.exec(
+    s,
+  );
+  if (m) {
+    num = BigInt(`0x0${m[1]}${m[2]}`);
+    base = 2n;
+    exp = (+m[3] || 0) - 4 * m[2].length;
+  } else {
+    m = /^([0-9]*)\.?([0-9]*)(?:[eE]([-+]?[0-9]+))?$/.exec(s);
+    num = BigInt(`0${m[1]}${m[2]}`);
+    base = 10n;
+    exp = (+m[3] || 0) - m[2].length;
+  }
+  // a = mant * 2^e
+  const dv = new DataView(new ArrayBuffer(8));
+  dv.setFloat64(0, a);
+  const hi = dv.getUint32(0);
+  const eb = (hi >>> 20) & 0x7ff;
+  let mant = (BigInt(hi & 0xfffff) << 32n) | BigInt(dv.getUint32(4));
+  let e = -1074;
+  if (eb !== 0) {
+    mant |= 1n << 52n;
+    e = eb - 1075;
+  }
+  let l = num;
+  let r = mant;
+  if (exp >= 0) l *= base ** BigInt(exp);
+  else r *= base ** BigInt(-exp);
+  if (e >= 0) r <<= BigInt(e);
+  else l <<= BigInt(-e);
+  return l > r ? 1 : l < r ? -1 : 0;
+}
+
 // ---- Filesystem ----
 // These operations used to live in the `bindings` object of
 // runtime/wasm/runtime.js. The ones that consult the virtual filesystem
@@ -714,4 +758,169 @@ function wasm_load_wasmo(state, zipBytes) {
   Object.assign(state.imports.OCaml, inst.exports);
   const names = decoder.decode(entries.link_order).split("\x00");
   for (const name of names) inst.exports[name + ".init"]();
+}
+
+// ---- Assorted self-contained primitives ----
+
+//Provides: wasm_gettimeofday
+//If: wasm
+function wasm_gettimeofday() {
+  return Date.now() / 1000;
+}
+
+//Provides: wasm_mktime
+//If: wasm
+function wasm_mktime(year, month, day, h, m, s) {
+  return new Date(year, month, day, h, m, s).getTime();
+}
+
+//Provides: wasm_random_seed
+//If: wasm
+function wasm_random_seed() {
+  return crypto.getRandomValues(new Int32Array(12));
+}
+
+//Provides: wasm_time
+//If: wasm
+function wasm_time() {
+  return performance.now();
+}
+
+//Provides: wasm_weak_new
+//If: wasm
+function wasm_weak_new(v) {
+  return new WeakRef(v);
+}
+
+//Provides: wasm_weak_deref
+//If: wasm
+function wasm_weak_deref(w) {
+  var v = w.deref();
+  return v === undefined ? null : v;
+}
+
+//Provides: wasm_weak_map_new
+//If: wasm
+function wasm_weak_map_new() {
+  return new WeakMap();
+}
+
+//Provides: wasm_system
+//If: wasm
+function wasm_system(c) {
+  var res = require("node:child_process").spawnSync(c, {
+    shell: true,
+    stdio: "inherit",
+  });
+  if (res.error) throw res.error;
+  return res.signal ? 255 : res.status;
+}
+
+//Provides: wasm_isatty
+//If: wasm
+// In a browser there is no tty and no [require]; report false instead of
+// throwing on the undefined [require].
+function wasm_isatty(fd) {
+  return globalThis.process?.versions?.node
+    ? +require("node:tty").isatty(fd)
+    : 0;
+}
+
+//Provides: wasm_getuid
+//If: wasm
+function wasm_getuid() {
+  return globalThis.process?.getuid ? globalThis.process.getuid() : 1;
+}
+
+//Provides: wasm_geteuid
+//If: wasm
+function wasm_geteuid() {
+  return globalThis.process?.geteuid ? globalThis.process.geteuid() : 1;
+}
+
+//Provides: wasm_getgid
+//If: wasm
+function wasm_getgid() {
+  return globalThis.process?.getgid ? globalThis.process.getgid() : 1;
+}
+
+//Provides: wasm_getegid
+//If: wasm
+function wasm_getegid() {
+  return globalThis.process?.getegid ? globalThis.process.getegid() : 1;
+}
+
+//Provides: wasm_wrap_fun_arguments
+//If: wasm
+function wasm_wrap_fun_arguments(f) {
+  return (...args) => f(args);
+}
+
+//Provides: wasm_hash_int
+//If: wasm
+function wasm_hash_int(h, d) {
+  d = Math.imul(d, 0xcc9e2d51 | 0);
+  d = (d << 15) | (d >>> 17); // ROTL32(d, 15);
+  d = Math.imul(d, 0x1b873593);
+  h ^= d;
+  h = (h << 13) | (h >>> 19); //ROTL32(h, 13);
+  return (((h + (h << 2)) | 0) + (0xe6546b64 | 0)) | 0;
+}
+
+//Provides: wasm_hash_string
+//Requires: wasm_hash_int
+//If: wasm
+function wasm_hash_string(h, s) {
+  // A string whose code units all fit in a byte (every ASCII string, all of
+  // Latin-1) is mixed four code units per word, like a byte string, which
+  // matches the JS runtime. This is done in a single pass, which also
+  // records whether some code unit does not fit in a byte.
+  var len = s.length,
+    h0 = h,
+    any = 0,
+    i,
+    w,
+    c0,
+    c1,
+    c2,
+    c3;
+  for (i = 0; i + 4 <= len; i += 4) {
+    c0 = s.charCodeAt(i);
+    c1 = s.charCodeAt(i + 1);
+    c2 = s.charCodeAt(i + 2);
+    c3 = s.charCodeAt(i + 3);
+    any |= c0 | c1 | c2 | c3;
+    h = wasm_hash_int(h, c0 | (c1 << 8) | (c2 << 16) | (c3 << 24));
+  }
+  w = 0;
+  switch (len & 3) {
+    // biome-ignore lint/suspicious/noFallthroughSwitchClause: falls through
+    case 3:
+      c2 = s.charCodeAt(i + 2);
+      any |= c2;
+      w = c2 << 16;
+    // falls through
+    // biome-ignore lint/suspicious/noFallthroughSwitchClause: falls through
+    case 2:
+      c1 = s.charCodeAt(i + 1);
+      any |= c1;
+      w |= c1 << 8;
+    // falls through
+    case 1:
+      c0 = s.charCodeAt(i);
+      any |= c0;
+      w |= c0;
+      h = wasm_hash_int(h, w);
+  }
+  if (any <= 0xff) return h ^ len;
+  // Genuine Unicode text: start again, mixing two 16-bit code units per
+  // word, so no information is lost (packing them four per word at byte
+  // offsets would overlap their high bits).
+  h = h0;
+  for (i = 0; i + 2 <= len; i += 2) {
+    w = s.charCodeAt(i) | (s.charCodeAt(i + 1) << 16);
+    h = wasm_hash_int(h, w);
+  }
+  if (len & 1) h = wasm_hash_int(h, s.charCodeAt(i));
+  return h ^ len;
 }

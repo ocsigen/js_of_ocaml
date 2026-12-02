@@ -35,7 +35,7 @@
       (func $release_memory (param i32 i32)))
 )
 (@else
-   (import "bindings" "float32_exact_compare"
+   (import "js" "wasm_float32_exact_compare"
       (func $float32_exact_compare (param externref) (param f64) (result i32)))
    (import "jsstring" "jsstring_of_bytes"
       (func $jsstring_of_bytes (param (ref $bytes)) (result externref)))
