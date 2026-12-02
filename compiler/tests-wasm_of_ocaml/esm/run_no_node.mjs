@@ -4,9 +4,10 @@
 // returned by [init]. [mode] ("exit" or "raise") makes the initialization
 // fail. The code is fetched with a [fetch] function reading files.
 import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 
 const [file, mode] = process.argv.slice(2);
-const url = new URL(file, `file://${process.cwd()}/`);
+const url = pathToFileURL(file);
 globalThis.fetch = async (u) =>
   new Response(await readFile(new URL(u)), {
     headers: { "content-type": "application/wasm" },

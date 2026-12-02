@@ -4,10 +4,11 @@
 // Cloudflare Workers, the program cannot get the code by itself: [process]
 // is removed and [fetch] fails.
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const [file, assets, kind] = process.argv.slice(2);
-const base = `file://${process.cwd()}/`;
-const url = new URL(file, base);
+const url = pathToFileURL(file);
 globalThis.fetch = (u) => {
   throw new Error(`unexpected fetch of ${u}`);
 };
@@ -16,7 +17,7 @@ const init = (await import(url)).default;
 let loaded = 0;
 async function load(name) {
   loaded++;
-  const bytes = await readFile(new URL(`${assets}/${name}`, base));
+  const bytes = await readFile(join(assets, name));
   switch (kind) {
     case "bytes":
       return bytes;
