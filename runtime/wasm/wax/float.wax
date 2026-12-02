@@ -37,11 +37,10 @@
 }
 #[else]
 {
-    import "bindings" {
-        fn format_float(f64, i32, i32) -> &?extern;
-        #[import = "identity"]
-        fn parse_float(&?extern) -> f64;
-    }
+    import "js" fn format_float(f64, i32, i32) -> &?extern;
+    import "bindings"
+    #[import = "identity"]
+    fn parse_float(&?extern) -> f64;
     import "Math" fn exp(f64) -> f64;
 }
 import "fail" {

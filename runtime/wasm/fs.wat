@@ -57,21 +57,23 @@
    (import "bindings" "on_windows" (global $on_windows i32))
    (import "bindings" "getcwd" (func $getcwd (result externref)))
    (import "bindings" "chdir" (func $chdir (param externref)))
-   (import "bindings" "mkdir" (func $mkdir (param externref) (param i32)))
-   (import "bindings" "rmdir" (func $rmdir (param externref)))
-   (import "bindings" "unlink" (func $unlink (param externref)))
-   (import "bindings" "tmpdir" (func $tmpdir (result externref)))
-   (import "bindings" "read_dir"
-      (func $read_dir (param externref) (result (ref extern))))
-   (import "bindings" "file_exists"
-      (func $file_exists (param externref) (result (ref eq))))
-   (import "bindings" "filepath_exists"
-      (func $filepath_exists (param externref) (result (ref eq))))
-   (import "bindings" "is_directory"
-      (func $is_directory (param externref) (result (ref eq))))
-   (import "bindings" "is_file"
-      (func $is_file (param externref) (result (ref eq))))
-   (import "bindings" "rename" (func $rename (param externref) (param externref)))
+   (import "js" "mkdir" (func $mkdir (param externref) (param i32)))
+   (import "js" "rmdir" (func $rmdir (param externref)))
+   (import "js" "unlink" (func $unlink (param externref)))
+   (import "js" "tmpdir" (func $tmpdir (result externref)))
+   ;; VFS-touching operations take the vfs object (from $get_vfs, imported
+   ;; below) as an extra first parameter, supplied at each call site.
+   (import "js" "read_dir"
+      (func $read_dir (param (ref extern) externref) (result (ref extern))))
+   (import "js" "file_exists"
+      (func $file_exists (param (ref extern) externref) (result (ref eq))))
+   (import "js" "filepath_exists"
+      (func $filepath_exists (param (ref extern) externref) (result (ref eq))))
+   (import "js" "is_directory"
+      (func $is_directory (param (ref extern) externref) (result (ref eq))))
+   (import "js" "is_file"
+      (func $is_file (param (ref extern) externref) (result (ref eq))))
+   (import "js" "rename" (func $rename (param externref) (param externref)))
    (import "jslib" "value_of_js"
       (func $value_of_js (param externref) (result (ref eq))))
    (import "jslib" "js_of_value"
@@ -95,10 +97,11 @@
       (func $caml_string_concat (param (ref eq) (ref eq)) (result (ref eq))))
    (import "fail" "caml_raise_sys_error"
       (func $caml_raise_sys_error (param (ref eq))))
-   (import "bindings" "register_file"
-      (func $register_file (param externref) (param externref)))
-   (import "bindings" "read_file"
-      (func $read_file (param externref) (result externref)))
+   (import "bindings" "get_vfs" (func $get_vfs (result (ref extern))))
+   (import "js" "register_file"
+      (func $register_file (param (ref extern) externref externref)))
+   (import "js" "read_file"
+      (func $read_file (param (ref extern) externref) (result externref)))
 
    (type $bytes (array (mut i8)))
    (type $block (array (mut (ref eq))))
@@ -634,7 +637,7 @@
       (try (result (ref eq))
          (do
             (call $caml_js_to_string_array
-               (call $read_dir
+               (call $read_dir (call $get_vfs)
                   (call $js_of_value
                      (call $caml_jsstring_of_string (local.get $name))))))
          (catch $javascript_exception
@@ -790,14 +793,14 @@
 (@else
    (func (export "caml_sys_file_exists")
       (param $name (ref eq)) (result (ref eq))
-      (return_call $file_exists
+      (return_call $file_exists (call $get_vfs)
          (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))))
 
    (func (export "caml_sys_filepath_exists")
       (param $name (ref eq)) (result (ref eq))
       (try (result (ref eq))
          (do
-            (call $filepath_exists
+            (call $filepath_exists (call $get_vfs)
                (call $js_of_value
                   (call $caml_jsstring_of_string (local.get $name)))))
          (catch $javascript_exception
@@ -824,7 +827,7 @@
       (param $name (ref eq)) (result (ref eq))
       (local $res externref)
       (local.set $res
-         (call $read_file
+         (call $read_file (call $get_vfs)
             (call $js_of_value
                (call $caml_jsstring_of_string (local.get $name)))))
       (if (ref.is_null (local.get $res))
@@ -844,7 +847,7 @@
 (@else
    (func (export "caml_create_file")
       (param $name (ref eq)) (param $content (ref eq)) (result (ref eq))
-      (call $register_file
+      (call $register_file (call $get_vfs)
          (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))
          (call $js_of_value
             (call $caml_uint8_array_of_string (local.get $content))))
@@ -885,7 +888,7 @@
       (param $name (ref eq)) (result (ref eq))
       (try (result (ref eq))
          (do
-            (call $is_directory
+            (call $is_directory (call $get_vfs)
                (call $js_of_value
                   (call $caml_jsstring_of_string (local.get $name)))))
          (catch $javascript_exception
@@ -905,7 +908,7 @@
       (param $name (ref eq)) (result (ref eq))
       (try (result (ref eq))
          (do
-            (call $is_file
+            (call $is_file (call $get_vfs)
                (call $js_of_value
                   (call $caml_jsstring_of_string (local.get $name)))))
          (catch $javascript_exception
