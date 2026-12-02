@@ -51,6 +51,18 @@ let init_loc lb filename =
      do not inline a source excerpt (locations are reported on their own). *)
   Location.input_lexbuf := None
 
+(* Same as [Location.report_exception] before OCaml 5.7. Since then, it
+   prints an additional blank line after the error. *)
+let report_exception ppf x =
+  let rec loop n x =
+    match Location.error_of_exn x with
+    | None -> raise x
+    | Some `Already_displayed -> ()
+    | Some (`Ok err) -> Location.print_report ppf err
+    | exception x when n > 0 -> loop (n - 1) x
+  in
+  loop 5 x
+
 (* Reimplements [Toploop.use_silently] so that the toplevel's in-process ppx
    rewriters are applied (via [Ppx.preprocess_phrase]); [use_silently] only
    knows about external [-ppx] executables, which cannot run in the browser. *)
@@ -72,7 +84,7 @@ let use ?(print_outcome = false) ffp content =
       false
   | x ->
       flush_all ();
-      Location.report_exception ffp x;
+      report_exception ffp x;
       false
 
 let execute printval ?pp_code ?highlight_location pp_answer s =
@@ -93,7 +105,7 @@ let execute printval ?pp_code ?highlight_location pp_answer s =
                match Error_loc.loc x with
                | None -> ()
                | Some loc -> f loc));
-           Location.report_exception Format.err_formatter x
+           report_exception Format.err_formatter x
      done
    with End_of_file -> ());
   flush_all ()

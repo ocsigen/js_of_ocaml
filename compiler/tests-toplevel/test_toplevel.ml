@@ -1,3 +1,15 @@
+(* Same as [Location.report_exception] before OCaml 5.7. Since then, it
+   prints an additional blank line after the error. *)
+let report_exception ppf x =
+  let rec loop n x =
+    match Location.error_of_exn x with
+    | None -> raise x
+    | Some `Already_displayed -> ()
+    | Some (`Ok err) -> Location.print_report ppf err
+    | exception x when n > 0 -> loop (n - 1) x
+  in
+  loop 5 x
+
 let () =
   let content =
     {|
@@ -23,5 +35,5 @@ let y = float 1 /. float 3;;
       if not res then raise Exit
     with
     | End_of_file -> exit 0
-    | x -> Location.report_exception Format.std_formatter x
+    | x -> report_exception Format.std_formatter x
   done
