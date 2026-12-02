@@ -108,7 +108,7 @@
    (import "js" "fchmod" (func $fchmod (param (ref eq) (ref eq))))
    (import "js" "rename" (func $rename (param externref) (param externref)))
    (import "bindings" "getcwd" (func $getcwd (result externref)))
-   (import "bindings" "chdir" (func $chdir (param externref)))
+   (import "js" "chdir" (func $chdir (param externref)))
    (import "js" "mkdir" (func $mkdir (param externref) (param i32)))
    (import "js" "opendir" (func $opendir (param externref) (result externref)))
    (import "js" "readdir" (func $readdir (param externref) (result externref)))

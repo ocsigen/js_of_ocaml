@@ -48,7 +48,7 @@ type int_array = [mut i32];
 #[if(not(wasi))]
 {
     // JavaScript Map, keyed on identity
-    import "bindings" {
+    import "js" {
         fn map_new() -> &any;
         fn map_get_or_set(&any, &eq, &i31) -> &?i31;
     }

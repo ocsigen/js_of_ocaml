@@ -52,9 +52,9 @@
     import "bindings" {
         const on_windows: i32;
         fn getcwd() -> &?extern;
-        fn chdir(&?extern);
     }
     import "js" {
+        fn chdir(&?extern);
         fn mkdir(&?extern, i32);
         fn rmdir(&?extern);
         fn unlink(&?extern);

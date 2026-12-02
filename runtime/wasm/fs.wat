@@ -56,7 +56,7 @@
 (@else
    (import "bindings" "on_windows" (global $on_windows i32))
    (import "bindings" "getcwd" (func $getcwd (result externref)))
-   (import "bindings" "chdir" (func $chdir (param externref)))
+   (import "js" "chdir" (func $chdir (param externref)))
    (import "js" "mkdir" (func $mkdir (param externref) (param i32)))
    (import "js" "rmdir" (func $rmdir (param externref)))
    (import "js" "unlink" (func $unlink (param externref)))

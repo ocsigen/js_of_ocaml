@@ -210,7 +210,7 @@ import "bigarray" fn caml_ba_get_data(&eq) -> &extern;
 }
 #[else]
 {
-    import "bindings" {
+    import "js" {
         fn map_new() -> &extern;
         fn map_get(&extern, i32) -> &?fd_offset;
         fn map_set(&extern, i32, &fd_offset);

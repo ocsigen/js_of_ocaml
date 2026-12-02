@@ -94,11 +94,9 @@
         fn fchmod(&eq, &eq);
         fn rename(&?extern, &?extern);
     }
-    import "bindings" {
-        fn getcwd() -> &?extern;
-        fn chdir(&?extern);
-    }
+    import "bindings" fn getcwd() -> &?extern;
     import "js" {
+        fn chdir(&?extern);
         fn mkdir(&?extern, i32);
         fn opendir(&?extern) -> &?extern;
         fn readdir(&?extern) -> &?extern;
