@@ -53,6 +53,7 @@ let%expect_test _ =
     +sys.js
     +toplevel.js
     +unix.js
+    +wasm.js
     +weak.js
     +zstd.js
     |}];
@@ -98,6 +99,7 @@ let%expect_test _ =
     +sync.js
     +sys.js
     +unix.js
+    +wasm.js
     +weak.js
     +zstd.js
     |}];
