@@ -48,13 +48,14 @@ import "fail" {
 }
 #[else]
 {
-    import "bindings" {
+    import "js" {
+        #[import = "wasm_ta_length"]
         fn ta_length(&extern) -> i32;
+        #[import = "wasm_ta_get_i32"]
         fn ta_get_i32(&extern, i32) -> i32;
+        #[import = "wasm_random_seed"]
+        fn random_seed() -> &extern;
     }
-    import "js"
-    #[import = "wasm_random_seed"]
-    fn random_seed() -> &extern;
     import "jslib" {
         fn js_of_value(&eq) -> &?extern;
         fn value_of_js(&?extern) -> &eq;

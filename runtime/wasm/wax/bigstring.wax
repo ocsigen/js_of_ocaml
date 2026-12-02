@@ -44,14 +44,20 @@ import "bigarray" {
 }
 #[else]
 {
-    import "bindings" {
+    import "js" {
+        #[import = "wasm_ta_create"]
         fn ta_create(i32, &?extern) -> &?extern;
-        #[import = "dv_get_i32"]
+        #[import = "wasm_dv_get_i32"]
         fn dv_get_i32_unaligned(&?extern, i32, i32) -> i32;
+        #[import = "wasm_dv_get_ui8"]
         fn dv_get_ui8(&?extern, i32) -> i32;
+        #[import = "wasm_dv_set_i8"]
         fn dv_set_i8(&?extern, i32, i32);
+        #[import = "wasm_ta_subarray"]
         fn ta_subarray(&extern, i32, i32) -> &extern;
+        #[import = "wasm_ta_set"]
         fn ta_set(&extern, &extern, i32);
+        #[import = "wasm_ta_bytes"]
         fn ta_bytes(&?extern) -> &?extern;
     }
 }

@@ -378,44 +378,66 @@ import "marshal" {
 }
 #[else]
 {
-    import "bindings" {
+    import "js" {
+        #[import = "wasm_ta_create"]
         fn ta_create(i32, i32) -> &extern;
+        #[import = "wasm_ta_normalize"]
         fn ta_normalize(&extern) -> &extern;
+        #[import = "wasm_ta_kind"]
         fn ta_kind(&extern) -> i32;
+        #[import = "wasm_ta_length"]
         fn ta_length(&extern) -> i32;
-        #[import = "ta_fill"]
+        #[import = "wasm_ta_fill"]
         fn ta_fill_int(&extern, i32);
-        #[import = "ta_fill"]
+        #[import = "wasm_ta_fill"]
         fn ta_fill_float(&extern, f64);
+        #[import = "wasm_ta_blit"]
         fn ta_blit(&extern, &extern);
+        #[import = "wasm_ta_subarray"]
         fn ta_subarray(&extern, i32, i32) -> &extern;
+        #[import = "wasm_dv_make"]
         fn dv_make(&extern) -> &extern;
+        #[import = "wasm_dv_get_f64"]
         fn dv_get_f64(&?extern, i32, i32) -> f64;
+        #[import = "wasm_dv_get_f32"]
         fn dv_get_f32(&?extern, i32, i32) -> f32;
+        #[import = "wasm_dv_get_i64"]
         fn dv_get_i64(&?extern, i32, i32) -> i64;
+        #[import = "wasm_dv_get_i32"]
         fn dv_get_i32(&?extern, i32, i32) -> i32;
+        #[import = "wasm_dv_get_i16"]
         fn dv_get_i16(&?extern, i32, i32) -> i32;
+        #[import = "wasm_dv_get_ui16"]
         fn dv_get_ui16(&?extern, i32, i32) -> i32;
+        #[import = "wasm_dv_get_i8"]
         fn dv_get_i8(&?extern, i32) -> i32;
+        #[import = "wasm_dv_get_ui8"]
         fn dv_get_ui8(&?extern, i32) -> i32;
+        #[import = "wasm_dv_set_f64"]
         fn dv_set_f64(&?extern, i32, f64, i32);
+        #[import = "wasm_dv_set_f32"]
         fn dv_set_f32(&?extern, i32, f32, i32);
+        #[import = "wasm_dv_set_i64"]
         fn dv_set_i64(&?extern, i32, i64, i32);
+        #[import = "wasm_dv_set_i32"]
         fn dv_set_i32(&?extern, i32, i32, i32);
+        #[import = "wasm_dv_set_i16"]
         fn dv_set_i16(&?extern, i32, i32, i32);
+        #[import = "wasm_dv_set_i8"]
         fn dv_set_i8(&?extern, i32, i32);
-        #[import = "dv_get_i64"]
+        #[import = "wasm_dv_get_i64"]
         fn dv_get_i64_unaligned(&?extern, i32, i32) -> i64;
-        #[import = "dv_get_i32"]
+        #[import = "wasm_dv_get_i32"]
         fn dv_get_i32_unaligned(&?extern, i32, i32) -> i32;
-        #[import = "dv_get_ui16"]
+        #[import = "wasm_dv_get_ui16"]
         fn dv_get_ui16_unaligned(&?extern, i32, i32) -> i32;
-        #[import = "dv_set_i64"]
+        #[import = "wasm_dv_set_i64"]
         fn dv_set_i64_unaligned(&?extern, i32, i64, i32);
-        #[import = "dv_set_i32"]
+        #[import = "wasm_dv_set_i32"]
         fn dv_set_i32_unaligned(&?extern, i32, i32, i32);
-        #[import = "dv_set_i16"]
+        #[import = "wasm_dv_set_i16"]
         fn dv_set_i16_unaligned(&?extern, i32, i32, i32);
+        #[import = "wasm_littleEndian"]
         const littleEndian: i32;
     }
 }
