@@ -51,6 +51,8 @@
     #[export]
     memory caml_buffer: i32 [1];
 
+    import "string" fn caml_check_string_length(i32);
+
     type bytes = [mut i8];
     type wstring = [mut i16];
 
@@ -125,15 +127,18 @@
 
     #[export]
     fn bytes_of_jsstring(s: &?extern) -> &bytes {
+        let b: &bytes;
         if text_converters_available {
-            become encodeStringToUTF8Array(s);
+            b = encodeStringToUTF8Array(s);
+            caml_check_string_length(b.length());
+            return b;
         }
         let s': &?extern;
         let len: i32;
         'continue: if
             string_builtins_available & ((len := string_length(s' := s)) <=u utf16_buffer_size) {
             _ = intoCharCodeArray(s', buffer, 0);
-            let b: &bytes = [..; len];
+            b = [..; len];
             let i: i32;
             while i <u len : (i += 1) {
                 let c = buffer[i] as i32_u;
@@ -189,25 +194,29 @@
         let len = write_string(s);
         let s': &bytes;
         if !stack {
+            caml_check_string_length(len);
             s' = [0; len];
             read_from_buffer(s', 0, len);
             return s';
         }
+        let head = stack;
+        stack = null;
         let ofs: i32;
         let item: &stack;
         'done: do {
-            item = br_on_null 'done stack;
+            item = br_on_null 'done head;
             'loop: loop {
                 ofs += item.s.length();
+                caml_check_string_length(ofs);
                 item = br_on_null 'done item.next;
                 br 'loop;
             }
         }
+        caml_check_string_length(len + ofs);
         s' = [0; len + ofs];
         read_from_buffer(s', ofs, len);
         'done: do {
-            item = br_on_null 'done stack;
-            stack = null;
+            item = br_on_null 'done head;
             'loop: loop {
                 let s'' = item.s;
                 len = s''.length();

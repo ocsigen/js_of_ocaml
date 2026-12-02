@@ -15,8 +15,9 @@
 // along with this program; if not, write to the Free Software
 // Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
+import "fail" fn caml_failwith(&eq);
+import "string" fn caml_check_string_length(i32);
 import "fail" {
-    fn caml_failwith(&eq);
     tag ocaml_exception(&eq);
     tag javascript_exception(&?extern);
     fn caml_invalid_argument(&eq);
@@ -548,6 +549,11 @@ fn intern_rec(s: &intern_state, h: &marshal_header) -> &eq {
                         br 'done;
                     }
                     // read_string
+                    // The length of a string is an OCaml integer; the compiler
+                    // relies on it
+                    if len >u 0x3fffffff {
+                        fail_too_large(input_value);
+                    }
                     let str: &bytes = [0; len];
                     readblock(s, str);
                     v = str;
@@ -555,6 +561,9 @@ fn intern_rec(s: &intern_state, h: &marshal_header) -> &eq {
                     br 'done;
                 }
                 // read_block
+                // The size comes from a 32-bit header, so it is less than 2^22:
+                // no need to check it against the maximal array length (see
+                // array.wat), unlike the length of a float array ($readfloats)
                 let b: &block = [0 as &i31; size + 1];
                 b[0] = tg as &i31;
                 if size {
@@ -1456,6 +1465,7 @@ fn extern_value(
 fn caml_output_value_to_string(v: &eq, flags: &eq) -> &eq {
     let blk = { next: null, end: SIZE_EXTERN_OUTPUT_BLOCK, dat: [0; SIZE_EXTERN_OUTPUT_BLOCK] };
     let (r_0, r_1, _) = extern_value(flags, blk, 0, 0, v);
+    caml_check_string_length(r_0 + 20);
     let res: &bytes = [0; r_0 + 20];
     res.copy(0, r_1, 0, 20);
     let pos = 20;

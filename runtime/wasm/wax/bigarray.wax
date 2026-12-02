@@ -15,8 +15,9 @@
 // along with this program; if not, write to the Free Software
 // Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
+import "fail" fn caml_bound_error();
+import "string" fn caml_check_string_length(i32);
 import "fail" {
-    fn caml_bound_error();
     fn caml_raise_out_of_memory();
     fn caml_invalid_argument(&eq);
     fn caml_failwith(&eq);
@@ -2183,6 +2184,7 @@ fn caml_blit_bytes_to_dataview(s: &bytes, i: i32, dv: &extern, j: i32, len: i32)
         // used to convert a typed array to a string
         let a = js_of_value(v)!;
         let len = ta_length(a);
+        caml_check_string_length(len);
         let s: &bytes = [0; len];
         caml_blit_dataview_to_bytes(dv_make(a), 0, s, 0, len);
         s;

@@ -756,8 +756,46 @@ let link_and_pack ?(standalone = true) ?(wrap_with_fun = `Iife) ?(link = `No) p 
   |> pack ~wrap_with_fun ~standalone
   |> check_js
 
+(* Remove the bound checks the range analysis proves unnecessary. As for
+   Wasm, the analysis only runs from [--opt 2]. *)
+let int_range_js profile =
+  Config.Flag.int_range ()
+  && (match Config.target () with
+    | `JavaScript -> true
+    | `Wasm -> false)
+  &&
+  match (profile : Profile.t) with
+  | O1 -> false
+  | O2 | O3 -> true
+
+(* The flow information of the program after the CPS transformation (see
+   [optimize]) *)
+let cps_global_flow ~in_cps ~profile p =
+  let cps_calls =
+    (* With double translation, CPS calls may call functions without
+       CPS version (see [Global_flow.called_version]) *)
+    match Config.effects () with
+    | `Double_translation -> in_cps
+    | `Disabled | `Cps | `Jspi | `Native -> Code.Var.Set.empty
+  in
+  let fast =
+    match (profile : Profile.t) with
+    | O1 -> true
+    | O2 | O3 -> false
+  in
+  Global_flow.f ~cps_calls ~fast p
+
+(* The flow information must be the one of the program [p] *)
+let remove_bound_checks (global_flow_state, global_flow_info) p =
+  let t = Timer.make () in
+  let ranges = Int_range.f ~global_flow_state ~global_flow_info p in
+  let p = Bound_checks.f ~ranges p in
+  if times () then Format.eprintf "  range analysis: %a@." Timer.print t;
+  p
+
 let optimize ~shapes ~profile ~keep_flow_data p =
   let exn_sentinel = Raising_calls.enabled () in
+  let int_range_js = int_range_js profile in
   let deadcode_sentinel =
     (* If deadcode is disabled, this field is just fresh variable *)
     Code.Var.fresh_n "dummy"
@@ -782,7 +820,7 @@ let optimize ~shapes ~profile ~keep_flow_data p =
       | `Wasm -> cond_propagation
       | `JavaScript -> Fun.id)
     +> effects_and_exact_calls
-         ~keep_flow_data:(keep_flow_data || exn_sentinel)
+         ~keep_flow_data:(keep_flow_data || exn_sentinel || int_range_js)
          ~deadcode_sentinel
          ~shapes
          profile
@@ -790,6 +828,18 @@ let optimize ~shapes ~profile ~keep_flow_data p =
   if times () then Format.eprintf "Start Optimizing...@.";
   let t = Timer.make () in
   let p, trampolined_calls, in_cps, global_flow_info, shapes = opt p in
+  let p =
+    match Config.effects (), global_flow_info with
+    | `Disabled, Some data when int_range_js ->
+        (* Removing a check only substitutes the array for the result of
+           the check: the flow information remains valid for
+           [Raising_calls] *)
+        remove_bound_checks data p
+    | (`Disabled | `Cps | `Double_translation | `Jspi | `Native), _ ->
+        (* With effects, the bound checks are removed below, with the flow
+           information of the transformed program *)
+        p
+  in
   let p, raising =
     match Config.target (), Config.effects () with
     | `JavaScript, `Disabled ->
@@ -828,26 +878,24 @@ let optimize ~shapes ~profile ~keep_flow_data p =
           | `Cps -> p
           | `Disabled | `Jspi | `Native -> assert false
         in
+        (* With effects, the flow information is computed again on the
+           transformed program (as for Wasm, see [optimize_for_wasm]), in
+           fast mode at -O1, as without effects *)
+        let global_flow_data =
+          if exn_sentinel || int_range_js
+          then Some (cps_global_flow ~in_cps ~profile p)
+          else None
+        in
+        let p =
+          match global_flow_data with
+          | Some data when int_range_js -> remove_bound_checks data p
+          | Some _ | None -> p
+        in
         let p, raising =
-          if exn_sentinel
-          then
-            (* With effects, the flow information is computed again on
-               the transformed program (as for Wasm, see
-               [optimize_for_wasm]), in fast mode at -O1, as without
-               effects *)
-            let cps_calls =
-              match Config.effects () with
-              | `Double_translation -> in_cps
-              | `Disabled | `Cps | `Jspi | `Native -> Code.Var.Set.empty
-            in
-            let fast =
-              match profile with
-              | Profile.O1 -> true
-              | O2 | O3 -> false
-            in
-            let info = snd (Global_flow.f ~cps_calls ~fast p) in
-            Raising_calls.f ~in_cps ~trampolined_calls p info
-          else p, Raising_calls.empty
+          match global_flow_data with
+          | Some (_, info) when exn_sentinel ->
+              Raising_calls.f ~in_cps ~trampolined_calls p info
+          | Some _ | None -> p, Raising_calls.empty
         in
         p, raising
     | `Wasm, (`Disabled | `Jspi | `Cps | `Double_translation | `Native) ->
