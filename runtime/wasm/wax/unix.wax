@@ -66,8 +66,9 @@
 }
 #[else]
 {
-    import "bindings" fn gettimeofday() -> f64;
     import "js" {
+        #[import = "wasm_gettimeofday"]
+        fn gettimeofday() -> f64;
         #[import = "wasm_times"]
         fn times() -> &extern;
         #[import = "wasm_gmtime"]
@@ -83,9 +84,10 @@
         fn to_int(&?extern) -> i32;
         #[import = "identity"]
         fn to_float(&?extern) -> f64;
-        fn mktime(i32, i32, i32, i32, i32, i32) -> f64;
     }
     import "js" {
+        #[import = "wasm_mktime"]
+        fn mktime(i32, i32, i32, i32, i32, i32) -> f64;
         #[import = "wasm_utimes"]
         fn utimes(&?extern, f64, f64);
         #[import =
@@ -158,17 +160,18 @@
         fn fsync(&eq);
         #[import = "wasm_close"]
         fn close(&extern, &eq);
-    }
-    import "bindings" {
+        #[import = "wasm_isatty"]
         #[export = "unix_isatty"]
         #[export = "caml_unix_isatty"]
         fn isatty(&eq) -> &eq;
+        #[import = "wasm_getuid"]
         fn getuid() -> i32;
+        #[import = "wasm_geteuid"]
         fn geteuid() -> i32;
+        #[import = "wasm_getgid"]
         fn getgid() -> i32;
+        #[import = "wasm_getegid"]
         fn getegid() -> i32;
-    }
-    import "js" {
         #[import = "unix_error"]
         const unix_error_js: &extern;
         fn caml_strerror(i32) -> &extern;
