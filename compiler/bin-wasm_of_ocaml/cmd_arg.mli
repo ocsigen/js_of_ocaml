@@ -40,7 +40,10 @@ type t =
   ; no_cmis : bool
   ; export_file : string option
   ; fs_files : string list
+  ; esm : bool
   }
+
+val esm : bool Cmdliner.Term.t
 
 val options : unit -> t Cmdliner.Term.t
 

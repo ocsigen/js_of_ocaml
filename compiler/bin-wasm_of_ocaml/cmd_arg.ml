@@ -74,7 +74,15 @@ type t =
   ; no_cmis : bool
   ; export_file : string option
   ; fs_files : string list
+  ; esm : bool
   }
+
+let esm =
+  let doc =
+    "Output an ES module, whose default export is a function [init(options)], which \
+     starts the program and returns a promise for the values exported with [Js.export]."
+  in
+  Arg.(value & flag & info [ "esm" ] ~doc)
 
 let set_param =
   let doc = "Set compiler options." in
@@ -221,7 +229,8 @@ let options () =
       effects
       shape_files
       build_config
-      apply_build_config =
+      apply_build_config
+      esm =
     let chop_extension s = try Filename.chop_extension s with Invalid_argument _ -> s in
     let common =
       if toplevel
@@ -280,6 +289,7 @@ let options () =
           ; no_cmis
           ; export_file
           ; fs_files
+          ; esm
           }
   in
   let t =
@@ -306,7 +316,8 @@ let options () =
       $ effects
       $ shape_files
       $ build_config
-      $ apply_build_config)
+      $ apply_build_config
+      $ esm)
   in
   Term.ret t
 
@@ -411,6 +422,7 @@ let options_runtime_only () =
       ; no_cmis = false
       ; export_file = None
       ; fs_files = []
+      ; esm = false
       }
   in
   let t =

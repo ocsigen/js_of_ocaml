@@ -72,6 +72,8 @@
 * Runtime/Wasm: faster decimal formatting of integers (#2631)
 * Runtime/Wasm: format integers in base 8 and 16 with shifts rather than
   divisions (#2640)
+* Compiler/Wasm: `--esm` outputs an ES module, whose default export
+  `init(options)` starts the program and returns its exports (#NNNN)
 
 ### Runtime
 * Runtime: fast path for immediates in polymorphic comparisons (#2567)
