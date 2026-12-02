@@ -44,7 +44,7 @@ import "bigarray" {
 }
 #[else]
 {
-    import "bindings" {
+    import "js" {
         fn ta_create(i32, &?extern) -> &?extern;
         #[import = "dv_get_i32"]
         fn dv_get_i32_unaligned(&?extern, i32, i32) -> i32;

@@ -66,20 +66,36 @@
 }
 #[else]
 {
-    import "bindings" {
+    import "js" {
         fn gettimeofday() -> f64;
-        fn times() -> &eq;
-        fn gmtime(f64) -> &eq;
-        fn localtime(f64) -> &eq;
+        fn times() -> &extern;
+        fn gmtime(f64) -> &extern;
+        fn localtime(f64) -> &extern;
+    }
+    // Read the fields of the JS arrays returned by $times / $gmtime / $localtime.
+    import "bindings" {
+        fn array_get(&extern, i32) -> &?extern;
+        #[import = "identity"]
+        fn to_int(&?extern) -> i32;
+        #[import = "identity"]
+        fn to_float(&?extern) -> f64;
+    }
+    import "js" {
         fn mktime(i32, i32, i32, i32, i32, i32) -> f64;
         fn utimes(&?extern, f64, f64);
-        fn stat(&?extern, i32) -> &eq;
-        fn lstat(&?extern, i32) -> &eq;
-        fn fstat(&eq, i32) -> &eq;
+        fn stat(
+            // stat/lstat/fstat return the fields as a JS array; $alloc_stat (below)
+            // reads it and builds the OCaml record.
+            &?extern,
+        ) -> &extern;
+        fn lstat(&?extern) -> &extern;
+        fn fstat(&eq) -> &extern;
         fn chmod(&?extern, &eq);
         fn fchmod(&eq, &eq);
         fn rename(&?extern, &?extern);
-        fn getcwd() -> &?extern;
+    }
+    import "bindings" fn getcwd() -> &?extern;
+    import "js" {
         fn chdir(&?extern);
         fn mkdir(&?extern, i32);
         fn opendir(&?extern) -> &?extern;
@@ -96,18 +112,23 @@
         fn ftruncate(&eq, &eq);
         #[import = "ftruncate"]
         fn ftruncate_64(&eq, f64);
-        fn file_size(i32) -> i64;
+    }
+    // VFS-touching operations take the vfs object (from $get_vfs) as an extra
+    // first parameter, supplied at each call site.
+    import "bindings" fn get_vfs() -> &extern;
+    import "js" {
+        fn file_size(&extern, i32) -> i64;
         fn access(&?extern, i32);
         #[import = "open"]
-        fn open_fn(&?extern, i32, i32) -> i32;
+        fn open_fn(&extern, &?extern, i32, i32) -> i32;
         fn write(i32, &extern, i32, i32, i64) -> i32;
         #[import = "write"]
         fn write'(i32, &extern, i32, i32, &?noextern) -> i32;
-        fn read(i32, &extern, i32, i32, i64) -> i32;
+        fn read(&extern, i32, &extern, i32, i32, i64) -> i32;
         #[import = "read"]
-        fn read'(i32, &extern, i32, i32, &?noextern) -> i32;
+        fn read'(&extern, i32, &extern, i32, i32, &?noextern) -> i32;
         fn fsync(&eq);
-        fn close(&eq);
+        fn close(&extern, &eq);
         #[export = "unix_isatty"]
         #[export = "caml_unix_isatty"]
         fn isatty(&eq) -> &eq;
@@ -115,8 +136,6 @@
         fn geteuid() -> i32;
         fn getgid() -> i32;
         fn getegid() -> i32;
-    }
-    import "js" {
         #[import = "unix_error"]
         const unix_error_js: &extern;
         fn caml_strerror(i32) -> &extern;
@@ -148,7 +167,7 @@ import "io" {
     fn caml_ml_open_descriptor_in(&eq) -> &eq;
     fn caml_ml_open_descriptor_out(&eq) -> &eq;
 }
-import "bindings" {
+import "js" {
     fn ta_new(i32) -> &extern;
     fn dv_make(&extern) -> &extern;
 }
@@ -536,15 +555,14 @@ const no_arg = "";
 }
 #[else]
 {
-    #[export]
-    fn caml_alloc_times(u: f64, s: f64) -> &eq {
-        [float_array|u, s, 0, 0];
+    fn alloc_times(a: &extern) -> &eq {
+        [float_array|to_float(array_get(a, 0)), to_float(array_get(a, 1)), 0, 0];
     }
 
     #[export]
     #[export = "caml_unix_times"]
     fn unix_times(&eq) -> &eq {
-        become times();
+        become alloc_times(times());
     }
 }
 
@@ -567,29 +585,18 @@ const no_arg = "";
 }
 #[else]
 {
-    #[export]
-    fn caml_alloc_tm(
-        sec: i32,
-        min: i32,
-        hour: i32,
-        mday: i32,
-        mon: i32,
-        year: i32,
-        wday: i32,
-        yday: i32,
-        isdst: i32,
-    ) -> &eq {
+    fn alloc_tm(a: &extern) -> &eq {
         [block|
             0 as &i31,
-            sec as &i31,
-            min as &i31,
-            hour as &i31,
-            mday as &i31,
-            mon as &i31,
-            year as &i31,
-            wday as &i31,
-            yday as &i31,
-            isdst as &i31,
+            to_int(array_get(a, 0)) as &i31,
+            to_int(array_get(a, 1)) as &i31,
+            to_int(array_get(a, 2)) as &i31,
+            to_int(array_get(a, 3)) as &i31,
+            to_int(array_get(a, 4)) as &i31,
+            to_int(array_get(a, 5)) as &i31,
+            to_int(array_get(a, 6)) as &i31,
+            to_int(array_get(a, 7)) as &i31,
+            to_int(array_get(a, 8)) as &i31,
         ];
     }
 }
@@ -613,7 +620,7 @@ const no_arg = "";
     #[export]
     #[export = "unix_gmtime"]
     fn caml_unix_gmtime(t: &eq) -> &eq {
-        gmtime((t as &float).f);
+        become alloc_tm(gmtime((t as &float).f));
     }
 }
 
@@ -636,7 +643,7 @@ const no_arg = "";
     #[export]
     #[export = "unix_localtime"]
     fn caml_unix_localtime(t: &eq) -> &eq {
-        localtime((t as &float).f);
+        become alloc_tm(localtime((t as &float).f));
     }
 }
 
@@ -698,7 +705,7 @@ const no_arg = "";
                 tm[2] as i32_s,
                 tm[1] as i32_s,
             ) / 1000;
-        [block|0 as &i31, { f: t }, localtime(t)];
+        [block|0 as &i31, { f: t }, alloc_tm(localtime(t))];
     }
 }
 
@@ -782,42 +789,30 @@ const no_arg = "";
         ];
     }
 }
-
-#[export]
-fn caml_alloc_stat(
-    large: i32,
-    dev: i32,
-    ino: i32,
-    kind: i32,
-    perm: i32,
-    nlink: i32,
-    uid: i32,
-    gid: i32,
-    rdev: i32,
-    size: i64,
-    atime: f64,
-    mtime: f64,
-    ctime: f64,
-) -> &eq {
-    [block|
-        0 as &i31,
-        dev as &i31,
-        ino as &i31,
-        kind as &i31,
-        perm as &i31,
-        nlink as &i31,
-        uid as &i31,
-        gid as &i31,
-        rdev as &i31,
-        if large {
-            caml_copy_int64(size);
-        } else {
-            size as &i31;
-        },
-        { f: atime },
-        { f: mtime },
-        { f: ctime },
-    ];
+#[else]
+{
+    fn alloc_stat(large: i32, a: &extern) -> &eq {
+        let size = to_float(array_get(a, 8)) as i64_s;
+        [block|
+            0 as &i31,
+            to_int(array_get(a, 0)) as &i31,
+            to_int(array_get(a, 1)) as &i31,
+            to_int(array_get(a, 2)) as &i31,
+            to_int(array_get(a, 3)) as &i31,
+            to_int(array_get(a, 4)) as &i31,
+            to_int(array_get(a, 5)) as &i31,
+            to_int(array_get(a, 6)) as &i31,
+            to_int(array_get(a, 7)) as &i31,
+            if large {
+                caml_copy_int64(size);
+            } else {
+                size as &i31;
+            },
+            { f: to_float(array_get(a, 9)) },
+            { f: to_float(array_get(a, 10)) },
+            { f: to_float(array_get(a, 11)) },
+        ];
+    }
 }
 
 #[if(wasi)]
@@ -891,7 +886,7 @@ fn caml_alloc_stat(
     #[export = "caml_unix_stat"]
     fn unix_stat(path: &eq) -> &eq {
         try_legacy {
-            stat(js_of_value(caml_jsstring_of_string(path)), 0);
+            alloc_stat(0, stat(js_of_value(caml_jsstring_of_string(path))));
         } catch {
             javascript_exception => {
                 caml_unix_error(_, null);
@@ -904,7 +899,7 @@ fn caml_alloc_stat(
     #[export = "caml_unix_stat_64"]
     fn unix_stat_64(path: &eq) -> &eq {
         try_legacy {
-            stat(js_of_value(caml_jsstring_of_string(path)), 1);
+            alloc_stat(1, stat(js_of_value(caml_jsstring_of_string(path))));
         } catch {
             javascript_exception => {
                 caml_unix_error(_, null);
@@ -917,7 +912,7 @@ fn caml_alloc_stat(
     #[export = "caml_unix_lstat"]
     fn unix_lstat(path: &eq) -> &eq {
         try_legacy {
-            lstat(js_of_value(caml_jsstring_of_string(path)), 0);
+            alloc_stat(0, lstat(js_of_value(caml_jsstring_of_string(path))));
         } catch {
             javascript_exception => {
                 caml_unix_error(_, null);
@@ -930,7 +925,7 @@ fn caml_alloc_stat(
     #[export = "caml_unix_lstat_64"]
     fn unix_lstat_64(path: &eq) -> &eq {
         try_legacy {
-            lstat(js_of_value(caml_jsstring_of_string(path)), 1);
+            alloc_stat(1, lstat(js_of_value(caml_jsstring_of_string(path))));
         } catch {
             javascript_exception => {
                 caml_unix_error(_, null);
@@ -943,7 +938,7 @@ fn caml_alloc_stat(
     #[export = "caml_unix_fstat"]
     fn unix_fstat(fd: &eq) -> &eq {
         try_legacy {
-            fstat(fd, 0);
+            alloc_stat(0, fstat(fd));
         } catch {
             javascript_exception => {
                 caml_unix_error(_, null);
@@ -956,7 +951,7 @@ fn caml_alloc_stat(
     #[export = "caml_unix_fstat_64"]
     fn unix_fstat_64(fd: &eq) -> &eq {
         try_legacy {
-            fstat(fd, 1);
+            alloc_stat(1, fstat(fd));
         } catch {
             javascript_exception => {
                 caml_unix_error(_, null);
@@ -1844,7 +1839,13 @@ type flags = [i16];
         let flags = convert_flag_list(unix_open_flags, vflags);
         let fd: i32;
         try_legacy {
-            fd = open_fn(js_of_value(caml_jsstring_of_string(path)), flags, perm as i32_u);
+            fd =
+                open_fn(
+                    get_vfs(),
+                    js_of_value(caml_jsstring_of_string(path)),
+                    flags,
+                    perm as i32_u,
+                );
         } catch {
             javascript_exception => {
                 caml_unix_error(_, null);
@@ -2030,7 +2031,7 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
         // [O_APPEND]: every write goes to the end of the file, regardless of the
         // current offset.
         if fd_offset.append {
-            offset = file_size(fd);
+            offset = file_size(get_vfs(), fd);
         }
         let written: i32;
         while len >u 0 : (len -= n) {
@@ -2071,7 +2072,7 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
         // [O_APPEND]: every write goes to the end of the file, regardless of the
         // current offset.
         if fd_offset.append {
-            offset = file_size(fd);
+            offset = file_size(get_vfs(), fd);
         }
         let n: i32;
         if len >u 0 {
@@ -2112,9 +2113,9 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
         try_legacy {
             n =
                 if fd_offset.seeked {
-                    read(fd, buf, 0, len, offset);
+                    read(get_vfs(), fd, buf, 0, len, offset);
                 } else {
-                    read'(fd, buf, 0, len, null);
+                    read'(get_vfs(), fd, buf, 0, len, null);
                 };
         } catch {
             javascript_exception => {
@@ -2139,7 +2140,7 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
         // [O_APPEND]: every write goes to the end of the file, regardless of the
         // current offset.
         if fd_offset.append {
-            offset = file_size(fd);
+            offset = file_size(get_vfs(), fd);
         }
         let written: i32;
         'loop: loop {
@@ -2181,9 +2182,9 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
         try_legacy {
             n =
                 if fd_offset.seeked {
-                    read(fd, buf, pos, len, offset);
+                    read(get_vfs(), fd, buf, pos, len, offset);
                 } else {
-                    read'(fd, buf, pos, len, null);
+                    read'(get_vfs(), fd, buf, pos, len, null);
                 };
         } catch {
             javascript_exception => {
@@ -2222,7 +2223,7 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
             offset = fd_offset.offset + offset;
         } else {
             if cmd == 2 as &i31 {
-                offset = file_size(fd) + offset;
+                offset = file_size(get_vfs(), fd) + offset;
             }
         }
         if offset <s 0 {
@@ -2301,7 +2302,7 @@ fn channel_of_descr_name(out: i32) -> &eq {
     fn caml_unix_check_stream_semantics(fd: &eq, out: i32) {
         let s =
             try_legacy {
-                fstat(fd, 0);
+                alloc_stat(0, fstat(fd));
             } catch {
                 javascript_exception => {
                     caml_unix_error(_, channel_of_descr_name(out));
@@ -2359,7 +2360,7 @@ fn unix_outchannel_of_filedescr(fd: &eq) -> &eq {
     fn unix_close(fd: &eq) -> &eq {
         release_fd_offset(fd as i32_u);
         try_legacy {
-            close(fd);
+            close(get_vfs(), fd);
         } catch {
             javascript_exception => {
                 caml_unix_error(_, null);

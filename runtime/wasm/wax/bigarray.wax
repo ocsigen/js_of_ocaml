@@ -378,7 +378,7 @@ import "marshal" {
 }
 #[else]
 {
-    import "bindings" {
+    import "js" {
         fn ta_create(i32, i32) -> &extern;
         fn ta_normalize(&extern) -> &extern;
         fn ta_kind(&extern) -> i32;

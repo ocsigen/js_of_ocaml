@@ -60,49 +60,56 @@
       (func $caml_sys_resolve_path (param (ref eq)) (result i32 i32 i32)))
 )
 (@else
-   (import "bindings" "open"
-      (func $open_fn (param externref) (param i32) (param i32) (result i32)))
-   (import "bindings" "close" (func $close (param i32)))
-   (import "bindings" "write"
+   ;; The virtual-filesystem tables live in the runtime.js closure; the file
+   ;; operations that consult them (open, close, read, file_size) take the vfs
+   ;; object as an extra first parameter, obtained per call through $get_vfs.
+   (import "bindings" "get_vfs" (func $get_vfs (result (ref extern))))
+   (import "js" "open"
+      (func $open_fn
+         (param (ref extern)) (param externref) (param i32) (param i32)
+         (result i32)))
+   (import "js" "close" (func $close (param (ref extern)) (param i32)))
+   (import "js" "write"
       (func $write
          (param i32) (param (ref extern)) (param i32) (param i32) (param i64)
          (result i32)))
-   (import "bindings" "write"
+   (import "js" "write"
       (func $write'
          (param i32) (param (ref extern)) (param i32) (param i32)
          (param nullexternref) (result i32)))
-   (import "bindings" "read"
+   (import "js" "read"
       (func $read
-         (param i32) (param (ref extern)) (param i32) (param i32) (param i64)
-         (result i32)))
-   (import "bindings" "read"
+         (param (ref extern)) (param i32) (param (ref extern)) (param i32)
+         (param i32) (param i64) (result i32)))
+   (import "js" "read"
       (func $read'
-         (param i32) (param (ref extern)) (param i32) (param i32)
-         (param nullexternref) (result i32)))
-   (import "bindings" "file_size" (func $file_size (param i32) (result i64)))
-   (import "bindings" "register_channel"
+         (param (ref extern)) (param i32) (param (ref extern)) (param i32)
+         (param i32) (param nullexternref) (result i32)))
+   (import "js" "file_size"
+      (func $file_size_js (param (ref extern)) (param i32) (result i64)))
+   (import "js" "register_channel"
       (func $register_channel (param (ref eq))))
-   (import "bindings" "unregister_channel"
+   (import "js" "unregister_channel"
       (func $unregister_channel (param (ref eq))))
-   (import "bindings" "channel_list" (func $channel_list (result externref)))
+   (import "js" "channel_list" (func $channel_list (result externref)))
    (import "jslib" "caml_js_fun_call"
       (func $caml_js_fun_call
          (param (ref eq)) (param (ref eq)) (result (ref eq))))
    (import "jslib" "caml_jsbytes_of_string"
       (func $caml_jsbytes_of_string (param (ref eq)) (result (ref eq))))
-   (import "bindings" "ta_new" (func $ta_new (param i32) (result (ref extern))))
-   (import "bindings" "ta_copy"
+   (import "js" "ta_new" (func $ta_new (param i32) (result (ref extern))))
+   (import "js" "ta_copy"
       (func $ta_copy (param (ref extern)) (param i32) (param i32) (param i32)))
-   (import "bindings" "ta_subarray"
+   (import "js" "ta_subarray"
       (func $ta_subarray
          (param (ref extern)) (param i32) (param i32) (result (ref extern))))
-   (import "bindings" "ta_set"
+   (import "js" "ta_set"
       (func $ta_set (param (ref extern)) (param (ref extern)) (param i32)))
-   (import "bindings" "dv_make"
+   (import "js" "dv_make"
       (func $dv_make (param (ref extern)) (result (ref extern))))
-   (import "bindings" "dv_get_ui8"
+   (import "js" "dv_get_ui8"
       (func $dv_get_ui8 (param externref i32) (result i32)))
-   (import "bindings" "dv_set_i8"
+   (import "js" "dv_set_i8"
       (func $dv_set_i8 (param externref i32 i32)))
    (import "sys" "caml_handle_sys_error"
       (func $caml_handle_sys_error (param externref)))
@@ -282,14 +289,14 @@
       (i64.const 0))
 )
 (@else
-   (import "bindings" "map_new" (func $map_new (result (ref extern))))
-   (import "bindings" "map_get"
+   (import "js" "map_new" (func $map_new (result (ref extern))))
+   (import "js" "map_get"
       (func $map_get
          (param (ref extern)) (param i32) (result (ref null $fd_offset))))
-   (import "bindings" "map_set"
+   (import "js" "map_set"
       (func $map_set
          (param (ref extern)) (param i32) (param (ref $fd_offset))))
-   (import "bindings" "map_delete"
+   (import "js" "map_delete"
       (func $map_delete (param (ref extern)) (param i32)))
 
    (func $ta_blit_from_buffer
@@ -310,6 +317,11 @@
          (call $ta_subarray (local.get $ta) (local.get $i)
             (i32.add (local.get $i) (local.get $len)))
          (local.get $j)))
+
+   ;; file_size consults the vfs; wrap it so its callers, some of which are
+   ;; shared with the WASI backend, keep passing just the fd.
+   (func $file_size (param $fd i32) (result i64)
+      (call $file_size_js (call $get_vfs) (local.get $fd)))
 ))
 
    (type $block (array (mut (ref eq))))
@@ -515,7 +527,7 @@
       (try
          (do
             (local.set $fd
-               (call $open_fn
+               (call $open_fn (call $get_vfs)
                   (call $js_of_value
                      (call $caml_jsstring_of_string (local.get $path)))
                   (local.get $flags)
@@ -547,7 +559,7 @@
       (call $release_fd_offset (local.get $fd))
       (try
          (do
-            (call $close (local.get $fd)))
+            (call $close (call $get_vfs) (local.get $fd)))
          (catch $javascript_exception
             (call $caml_handle_sys_error)))
       (ref.i31 (i32.const 0)))
@@ -710,7 +722,7 @@
 (@else
             (try
                (do
-                  (call $close (local.get $fd)))
+                  (call $close (call $get_vfs) (local.get $fd)))
                (catch $javascript_exception
                   ;; ignore exception
                   (drop)))
@@ -772,14 +784,14 @@
                (if (result i32)
                    (struct.get $fd_offset $seeked (local.get $fd_offset))
                   (then
-                     (call $read
+                     (call $read (call $get_vfs)
                         (local.get $fd)
                         (struct.get $channel $buffer (local.get $ch))
                         (local.get $pos)
                         (local.get $len)
                         (local.get $offset)))
                   (else
-                     (call $read'
+                     (call $read' (call $get_vfs)
                         (local.get $fd)
                         (struct.get $channel $buffer (local.get $ch))
                         (local.get $pos)

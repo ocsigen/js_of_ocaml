@@ -26,7 +26,7 @@ import "bigarray" fn caml_ba_get_view(&eq) -> &extern;
 }
 #[else]
 {
-    import "bindings" {
+    import "js" {
         fn dv_get_i64(&?extern, i32, i32) -> i64;
         fn dv_set_i64(&?extern, i32, i64, i32);
         const littleEndian: i32;
