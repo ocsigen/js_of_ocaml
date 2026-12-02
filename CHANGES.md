@@ -99,6 +99,8 @@
 ## Bug fixes
 
 ### Compiler
+* Compiler: keep `Callback.register` calls for names only looked up by
+  Wasm stubs or by stubs linked after separate compilation (#2682)
 * Compiler: fix the negation of a comparison of an integer with zero,
   which gave a wrong result when used as a value (`not (compare x 0 <> 0)`
   could evaluate to a negative integer, hence to `true`) (#2665)
