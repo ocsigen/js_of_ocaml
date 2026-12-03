@@ -118,6 +118,8 @@ module Param : sig
 
   val inlining_limit : unit -> int
 
+  val functor_inlining_limit : unit -> int
+
   val tailcall_max_depth : unit -> int
 
   val constant_max_depth : unit -> int
