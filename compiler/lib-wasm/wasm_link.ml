@@ -34,6 +34,7 @@ type heaptype =
   | Array
   | None_
   | Type of int
+  | Exact of int  (** Exact reference to a defined type (custom descriptors) *)
 
 type reftype =
   { nullable : bool
@@ -75,14 +76,18 @@ type comptype =
 type subtype =
   { final : bool
   ; supertype : int option
+  ; describes : int option
+  ; descriptor : int option
+        (** [describes] and [descriptor] clauses (custom descriptors) *)
   ; typ : comptype
   }
 
 type rectype = subtype array
 
+(* Limits are unsigned 64-bit integers *)
 type limits =
-  { min : int
-  ; max : int option
+  { min : Int64.t
+  ; max : Int64.t option
   ; shared : bool
   ; index_type : [ `I32 | `I64 ]
   }
@@ -93,7 +98,10 @@ type tabletype =
   }
 
 type importdesc =
-  | Func of int
+  | Func of
+      { exact : bool  (** Exact function import (custom descriptors) *)
+      ; typ : int
+      }
   | Table of tabletype
   | Mem of limits
   | Global of valtype mut
@@ -116,7 +124,7 @@ let heaptype_eq t1 t2 =
   Stdlib.phys_equal t1 t2
   ||
   match t1, t2 with
-  | Type i1, Type i2 -> i1 = i2
+  | Type i1, Type i2 | Exact i1, Exact i2 -> i1 = i2
   | _ -> false
 
 let reftype_eq { nullable = n1; typ = t1 } { nullable = n2; typ = t2 } =
@@ -128,13 +136,6 @@ let valtype_eq t1 t2 =
   match t1, t2 with
   | Ref t1, Ref t2 -> reftype_eq t1 t2
   | _ -> false
-
-let rec output_uint ch i =
-  if i < 128
-  then output_byte ch i
-  else (
-    output_byte ch (128 + (i land 127));
-    output_uint ch (i lsr 7))
 
 module Write = struct
   type st =
@@ -159,6 +160,13 @@ module Write = struct
     else (
       byte ch (128 + (i land 127));
       uint ch (i lsr 7))
+
+  let rec uint64 ch i =
+    if Int64.unsigned_compare i 128L < 0
+    then byte ch (Int64.to_int i)
+    else (
+      byte ch (128 + (Int64.to_int i land 127));
+      uint64 ch (Int64.shift_right_logical i 7))
 
   let vec f ch l =
     uint ch (Array.length l);
@@ -188,11 +196,15 @@ module Write = struct
     | Exn -> byte ch 0x69
     | Cont -> byte ch 0x68
     | Type idx -> sint ch (typeidx st idx)
+    | Exact idx ->
+        (* Unlike a plain type index, this index is unsigned *)
+        byte ch 0x62;
+        uint ch (typeidx st idx)
 
   let reftype st ch { nullable; typ } =
     (match nullable, typ with
     | false, _ -> byte ch 0x64
-    | true, Type _ -> byte ch 0x63
+    | true, (Type _ | Exact _) -> byte ch 0x63
     | _ -> ());
     heaptype st ch typ
 
@@ -221,7 +233,7 @@ module Write = struct
     vec (valtype st) ch params;
     vec (valtype st) ch results
 
-  let subtype st ch { final; supertype; typ } =
+  let subtype st ch { final; supertype; describes; descriptor; typ } =
     (match supertype, final with
     | None, true -> ()
     | None, false ->
@@ -231,6 +243,12 @@ module Write = struct
         byte ch (if final then 0X4F else 0x50);
         byte ch 1;
         uint ch (typeidx st supertype));
+    Option.iter describes ~f:(fun idx ->
+        byte ch 0x4C;
+        uint ch (typeidx st idx));
+    Option.iter descriptor ~f:(fun idx ->
+        byte ch 0x4D;
+        uint ch (typeidx st idx));
     match typ with
     | Cont idx ->
         byte ch 0x5D;
@@ -267,8 +285,8 @@ module Write = struct
       | `I32 -> 0
     in
     byte ch kind;
-    uint ch min;
-    Option.iter ~f:(uint ch) max
+    uint64 ch min;
+    Option.iter ~f:(uint64 ch) max
 
   let globaltype st ch mut typ =
     valtype st ch typ;
@@ -284,8 +302,8 @@ module Write = struct
         name ch module_;
         name ch nm;
         match desc with
-        | Func typ ->
-            byte ch 0x00;
+        | Func { exact; typ } ->
+            byte ch (if exact then 0x20 else 0x00);
             uint ch st.type_map.(typ)
         | Table typ ->
             byte ch 0x01;
@@ -404,10 +422,23 @@ module Read = struct
     then failwith (file ^ " is not a Wasm binary file (bad magic)")
 
   type ch =
-    { buf : string
+    { file : string
+    ; buf : string
     ; mutable pos : int
     ; limit : int
     }
+
+  (* The input is not a valid Wasm binary *)
+  let error ch fmt =
+    Printf.ksprintf
+      (fun msg ->
+        failwith
+          (Printf.sprintf
+             "%s: malformed Wasm binary (%s at offset %d)"
+             ch.file
+             msg
+             ch.pos))
+      fmt
 
   let pos_in ch = ch.pos
 
@@ -415,24 +446,35 @@ module Read = struct
 
   let input_byte ch =
     let pos = ch.pos in
+    if pos >= ch.limit then error ch "unexpected end";
     ch.pos <- pos + 1;
     Char.code ch.buf.[pos]
 
-  let peek_byte ch = Char.code ch.buf.[ch.pos]
+  let peek_byte ch =
+    if ch.pos >= ch.limit then error ch "unexpected end";
+    Char.code ch.buf.[ch.pos]
 
   let really_input_string ch len =
     let pos = ch.pos in
+    if len > ch.limit - pos then error ch "unexpected end";
     ch.pos <- pos + len;
     String.sub ch.buf ~pos ~len
 
   let rec uint ?(n = 5) ch =
     let i = input_byte ch in
-    if n = 1 then assert (i < 16);
+    if n = 1 && i >= 16 then error ch "integer too large";
     if i < 128 then i else i - 128 + (uint ~n:(n - 1) ch lsl 7)
+
+  let rec uint64 ?(n = 10) ch =
+    let i = input_byte ch in
+    if n = 1 && i >= 2 then error ch "integer too large";
+    if i < 128
+    then Int64.of_int i
+    else Int64.add (Int64.of_int (i - 128)) (Int64.shift_left (uint64 ~n:(n - 1) ch) 7)
 
   let rec sint ?(n = 5) ch =
     let i = input_byte ch in
-    if n = 1 then assert (i < 8 || (i > 120 && i < 128));
+    if n = 1 && not (i < 8 || (i > 120 && i < 128)) then error ch "integer too large";
     if i < 64 then i else if i < 128 then i - 128 else i - 128 + (sint ~n:(n - 1) ch lsl 7)
 
   let repeat n f ch = Array.init n ~f:(fun _ -> f ch)
@@ -465,6 +507,7 @@ module Read = struct
     else
       let id = input_byte ch in
       let size = uint ch in
+      if size > ch.limit - pos_in ch then error ch "section extending past the end";
       Some { id; pos = pos_in ch; size }
 
   let skip_section ch { pos; size; _ } = seek_in ch (pos + size)
@@ -494,7 +537,7 @@ module Read = struct
 
   let open_in f buf =
     check_header f buf;
-    let ch = { buf; pos = 8; limit = String.length buf } in
+    let ch = { file = f; buf; pos = 8; limit = String.length buf } in
     { ch; type_mapping = [||]; type_index_count = 0; index = index ch }
 
   let find_section contents n =
@@ -513,7 +556,7 @@ module Read = struct
       | Some { pos; size; _ } -> pos, pos + size
       | None -> 0, 0
     in
-    let ch = { buf = contents.ch.buf; pos; limit } in
+    let ch = { contents.ch with pos; limit } in
     if limit > 0 then ignore (name ch);
     { contents with index = index ch }
 
@@ -552,14 +595,19 @@ module Read = struct
       | Cont i1, Cont i2 -> i1 = i2
       | _ -> false
 
+    let typeidx_opt_eq (i1 : int option) i2 =
+      match i1, i2 with
+      | Some _, None | None, Some _ -> false
+      | None, None -> true
+      | Some i1, Some i2 -> i1 = i2
+
     let subtype_eq
-        { final = f1; supertype = s1; typ = t1 }
-        { final = f2; supertype = s2; typ = t2 } =
+        { final = f1; supertype = s1; describes = d1; descriptor = d1'; typ = t1 }
+        { final = f2; supertype = s2; describes = d2; descriptor = d2'; typ = t2 } =
       Bool.(f1 = f2)
-      && (match s1, s2 with
-        | Some _, None | None, Some _ -> false
-        | None, None -> true
-        | Some i1, Some i2 -> i1 = i2)
+      && typeidx_opt_eq s1 s2
+      && typeidx_opt_eq d1 d2
+      && typeidx_opt_eq d1' d2'
       && comptype_eq t1 t2
 
     let equal t1 t2 =
@@ -602,6 +650,14 @@ module Read = struct
         :: types.rev_subtyping_info;
       index
 
+  (* Type indices are mapped to the indices of the linked module. While
+     reading a recursive group, the references to the types of this group
+     are relative to its start (and negative). *)
+  let map_typeidx st i =
+    if i >= st.type_index_count
+    then lnot (i - st.type_index_count)
+    else st.type_mapping.(i)
+
   let heaptype st ch =
     let i = sint ch in
     match i + 128 with
@@ -619,14 +675,10 @@ module Read = struct
     | 0x6A -> Array
     | 0x69 -> Exn
     | 0x68 -> Cont
+    | 0x62 -> Exact (map_typeidx st (uint ch))
     | _ ->
-        if i < 0 then failwith (Printf.sprintf "Unknown heaptype %x@." i);
-        let i =
-          if i >= st.type_index_count
-          then lnot (i - st.type_index_count)
-          else st.type_mapping.(i)
-        in
-        Type i
+        if i < 0 then error ch "unknown heap type 0x%02x" (i + 128);
+        Type (map_typeidx st i)
 
   let nullable typ = { nullable = true; typ }
 
@@ -652,7 +704,7 @@ module Read = struct
     | 0x68 -> nullable Cont
     | 0x63 -> nullable (heaptype st ch)
     | 0x64 -> { nullable = false; typ = heaptype st ch }
-    | _ -> failwith (Printf.sprintf "Unknown reftype %x@." i)
+    | _ -> error ch "unknown reference type 0x%02x" i
 
   let reftype st ch = reftype' st (input_byte ch) ch
 
@@ -696,42 +748,45 @@ module Read = struct
 
   let comptype st i ch =
     match i with
-    | 0x5D ->
-        let i = sint ch in
-        let i =
-          if i >= st.type_index_count
-          then lnot (i - st.type_index_count)
-          else st.type_mapping.(i)
-        in
-        Cont i
+    | 0x5D -> Cont (map_typeidx st (sint ch))
     | 0x5E -> Array (fieldtype st ch)
     | 0x5F -> Struct (vec (fieldtype st) ch)
     | 0x60 ->
         let params = vec (valtype st) ch in
         let results = vec (valtype st) ch in
         Func { params; results }
-    | c -> failwith (Printf.sprintf "Unknown comptype %d" c)
+    | c -> error ch "unknown composite type 0x%02x" c
 
   let supertype st ch =
     match input_byte ch with
     | 0 -> None
-    | 1 ->
-        let t = uint ch in
-        Some
-          (if t >= st.type_index_count
-           then lnot (t - st.type_index_count)
-           else st.type_mapping.(t))
-    | _ -> assert false
+    | 1 -> Some (map_typeidx st (uint ch))
+    | _ -> error ch "several supertypes"
+
+  (* The [describes] (0x4C) and [descriptor] (0x4D) clauses come before
+     the composite type, in this order; [i] is the byte following the
+     supertypes. *)
+  let described_comptype st ~final ~supertype i ch =
+    let clause tag i =
+      if i = tag
+      then
+        let idx = map_typeidx st (uint ch) in
+        Some idx, input_byte ch
+      else None, i
+    in
+    let describes, i = clause 0x4C i in
+    let descriptor, i = clause 0x4D i in
+    { final; supertype; describes; descriptor; typ = comptype st i ch }
 
   let subtype st i ch =
     match i with
     | 0x50 ->
         let supertype = supertype st ch in
-        { final = false; supertype; typ = comptype st (input_byte ch) ch }
+        described_comptype st ~final:false ~supertype (input_byte ch) ch
     | 0x4F ->
         let supertype = supertype st ch in
-        { final = true; supertype; typ = comptype st (input_byte ch) ch }
-    | _ -> { final = true; supertype = None; typ = comptype st i ch }
+        described_comptype st ~final:true ~supertype (input_byte ch) ch
+    | _ -> described_comptype st ~final:true ~supertype:None i ch
 
   let rectype st ch =
     match input_byte ch with
@@ -763,11 +818,11 @@ module Read = struct
 
   let limits ch =
     let kind = input_byte ch in
-    assert (kind < 8);
+    if kind >= 8 then error ch "unsupported limits flags 0x%02x" kind;
     let shared = kind land 2 <> 0 in
     let index_type = if kind land 4 = 0 then `I32 else `I64 in
-    let min = uint ch in
-    let max = if kind land 1 = 0 then None else Some (uint ch) in
+    let min = uint64 ch in
+    let max = if kind land 1 = 0 then None else Some (uint64 ch) in
     { min; max; shared; index_type }
 
   let memtype = limits
@@ -777,39 +832,42 @@ module Read = struct
     let limits = limits ch in
     { limits; typ }
 
-  let typeidx st ch = st.type_mapping.(uint ch)
+  let typeidx st ch =
+    let i = uint ch in
+    if i >= st.type_index_count then error ch "unknown type %d" i;
+    st.type_mapping.(i)
 
   let globaltype st ch =
     let typ = valtype st ch in
     let mut = input_byte ch in
-    assert (mut < 2);
+    if mut >= 2 then error ch "bad mutability 0x%02x" mut;
     { mut = mut <> 0; typ }
 
   let import tbl st ch =
     let module_ = name ch in
     let name = name ch in
-    let d = uint ch in
-    if d > 4 then failwith (Printf.sprintf "Unknown import %x@." d);
+    let d = input_byte ch in
     let importdesc : importdesc =
       match d with
-      | 0 -> Func st.type_mapping.(uint ch)
+      | 0 -> Func { exact = false; typ = typeidx st ch }
+      | 0x20 -> Func { exact = true; typ = typeidx st ch }
       | 1 -> Table (tabletype st ch)
       | 2 -> Mem (memtype ch)
       | 3 -> Global (globaltype st ch)
       | 4 ->
-          let b = uint ch in
-          assert (b = 0);
-          Tag st.type_mapping.(uint ch)
-      | _ -> assert false
+          let b = input_byte ch in
+          if b <> 0 then error ch "bad tag attribute 0x%02x" b;
+          Tag (typeidx st ch)
+      | _ -> error ch "unknown import kind 0x%02x" d
     in
     let entry = { module_; name; desc = importdesc } in
-    let kind = exportable_kind d in
+    let kind = exportable_kind (if d = 0x20 then 0 else d) in
     set_exportable_info tbl kind (entry :: get_exportable_info tbl kind)
 
   let export tbl ch =
     let name = name ch in
-    let d = uint ch in
-    if d > 4 then failwith (Printf.sprintf "Unknown export %x@." d);
+    let d = input_byte ch in
+    if d > 4 then error ch "unknown export kind 0x%02x" d;
     let idx = uint ch in
     let entry = name, idx in
     let kind = exportable_kind d in
@@ -848,7 +906,7 @@ module Read = struct
 
   let tag contents ch =
     let b = input_byte ch in
-    assert (b = 0);
+    if b <> 0 then error ch "bad tag attribute 0x%02x" b;
     typeidx contents ch
 
   let tags contents =
@@ -895,6 +953,12 @@ module Scan = struct
     ; data = [||]
     ; tag = [||]
     }
+
+  (* The input is not a valid Wasm binary *)
+  let malformed ~file fmt =
+    Printf.ksprintf
+      (fun msg -> failwith (Printf.sprintf "%s: malformed Wasm binary (%s)" file msg))
+      fmt
 
   (* A live entry refers to an entry which was found dead: the liveness
      analysis missed a reference *)
@@ -968,12 +1032,19 @@ module Scan = struct
     | `Data
     | `Type
     | `Ref_func (* Function referenced by [ref.func] *)
+    | `Elem_drop
+    | `Data_drop
+      (* Segment referenced by [elem.drop] / [data.drop]: it needs to
+         exist, but its contents is not used *)
     ]
 
   type scanner =
     { table_section : count:int -> int -> unit
     ; elem_section : keep:(int -> bool) -> count:int -> int -> unit
-    ; data_section : keep:(int -> bool) -> count:int -> int -> unit
+    ; data_section :
+        keep:(int -> bool) -> placeholder:(int -> bool) -> count:int -> int -> unit
+          (** A segment which is not kept is removed, or replaced by an
+              empty passive segment when [placeholder] holds *)
     ; func : int -> unit
     ; local_namemap : int -> unit
     ; table : int -> int
@@ -998,20 +1069,9 @@ module Scan = struct
       maps
       buf
       code =
-    let rec output_uint buf i =
-      if i < 128
-      then Buffer.add_char buf (Char.chr i)
-      else (
-        Buffer.add_char buf (Char.chr (128 + (i land 127)));
-        output_uint buf (i lsr 7))
-    in
-    let rec output_sint buf i =
-      if i >= -64 && i < 64
-      then Buffer.add_char buf (Char.chr (i land 127))
-      else (
-        Buffer.add_char buf (Char.chr (128 + (i land 127)));
-        output_sint buf (i asr 7))
-    in
+    let output_uint = Write.uint in
+    let output_sint = Write.sint in
+    let bad fmt = malformed ~file fmt in
     let start = ref 0 in
     (* Set while going through an entry that is dropped: indices are not
        rewritten, since the entry may refer to dropped entries. *)
@@ -1057,6 +1117,8 @@ module Scan = struct
       start := pos'
     in
     let flush pos = flush' pos pos in
+    (* When the size of an index changes, the change is reported at the
+       position following the index *)
     let rewrite kind visit map pos =
       let pos', idx =
         let i = get pos in
@@ -1102,7 +1164,7 @@ module Scan = struct
           let p' = Buffer.length buf in
           let dp = p' - p in
           let dpos = pos' - pos in
-          if dp <> dpos then report pos (dp - dpos));
+          if dp <> dpos then report pos' (dp - dpos));
         pos'
     in
     let no_visit _ = () in
@@ -1112,6 +1174,8 @@ module Scan = struct
     let visit_elem idx = visit `Elem idx in
     let visit_tag idx = visit `Tag idx in
     let visit_data idx = visit `Data idx in
+    let visit_elem_drop idx = visit `Elem_drop idx in
+    let visit_data_drop idx = visit `Data_drop idx in
     let visit_type idx = visit `Type idx in
     let typ_map idx = maps.typ.(idx) in
     let typeidx pos = rewrite "type" visit_type typ_map pos in
@@ -1135,7 +1199,11 @@ module Scan = struct
     let laneidx pos = pos + 1 in
     let heaptype pos =
       let c = get pos in
-      if c >= 64 && c < 128 then (* absheaptype *) pos + 1 else signed_typeidx pos
+      if c = 0x62
+      then (* exact *) pos + 1 |> typeidx
+      else if c >= 64 && c < 128
+      then (* absheaptype *) pos + 1
+      else signed_typeidx pos
     in
     let absheaptype pos =
       match get pos with
@@ -1153,7 +1221,7 @@ module Scan = struct
       | 0x74 (* noexn *)
       | 0x68 (* cont *)
       | 0x75 (* nocont *) -> pos + 1
-      | c -> failwith (Printf.sprintf "Bad heap type 0x%02X@." c)
+      | c -> bad "bad heap type 0x%02X" c
     in
     let reftype pos =
       match get pos with
@@ -1183,7 +1251,7 @@ module Scan = struct
           let p' = Buffer.length buf in
           let dp = p' - p in
           let dpos = pos' - pos in
-          if dp <> dpos then report pos (dp - dpos));
+          if dp <> dpos then report pos' (dp - dpos));
         pos' |> int)
       else pos' |> memidx |> int
     in
@@ -1402,15 +1470,19 @@ module Scan = struct
           | 20 (* sub128 *)
           | 21 | 22 (* mul_wide *) -> pos + 2 |> instructions
           | 8 (* memory.init *) -> pos + 2 |> dataidx |> memidx |> instructions
-          | 9 (* data.drop *) -> pos + 2 |> dataidx |> instructions
+          | 9 (* data.drop *) ->
+              pos + 2 |> rewrite "data segment" visit_data_drop data_map |> instructions
           | 10 (* memory.copy *) -> pos + 2 |> memidx |> memidx |> instructions
           | 11 (* memory.fill *) -> pos + 2 |> memidx |> instructions
           | 12 (* table.init *) -> pos + 2 |> elemidx |> tableidx |> instructions
-          | 13 (* elem.drop *) -> pos + 2 |> elemidx |> instructions
+          | 13 (* elem.drop *) ->
+              pos + 2
+              |> rewrite "element segment" visit_elem_drop elem_map
+              |> instructions
           | 14 (* table.copy *) -> pos + 2 |> tableidx |> tableidx |> instructions
           | 15 (* table.grow *) | 16 (* table.size *) | 17 (* table.fill *) ->
               pos + 2 |> tableidx |> instructions
-          | c -> failwith (Printf.sprintf "Bad instruction 0xFC 0x%02X" c))
+          | c -> bad "bad instruction 0xFC 0x%02X" c)
       | 0xFD -> pos + 1 |> vector_instruction
       | 0xFE -> pos + 1 |> atomic_instruction
       | _ -> pos
@@ -1452,7 +1524,7 @@ module Scan = struct
       | 37 (* br_on_cast_desc_eq *)
       | 38 (* br_on_cast_desc_eq_fail *) ->
           pos + 2 |> labelidx |> heaptype |> heaptype |> instructions
-      | c -> failwith (Printf.sprintf "Bad instruction 0xFB 0x%02X" c)
+      | c -> bad "bad instruction 0xFB 0x%02X" c
     and vector_instruction pos =
       if debug then Format.eprintf "  %d@." (get pos);
       (* [uint32] consumes the sub-opcode: [pos] is now at the immediates *)
@@ -1495,11 +1567,8 @@ module Scan = struct
         | 211
         | 212
         | 226
-        | 238 ) as c -> failwith (Printf.sprintf "Bad instruction 0xFD 0x%02X" c)
-      | c ->
-          if c <= 275
-          then pos |> instructions
-          else failwith (Printf.sprintf "Bad instruction 0xFD 0x%02X" c)
+        | 238 ) as c -> bad "bad instruction 0xFD 0x%02X" c
+      | c -> if c <= 275 then pos |> instructions else bad "bad instruction 0xFD 0x%02X" c
     and atomic_instruction pos =
       if debug then Format.eprintf "  %d@." (get pos);
       match get pos with
@@ -1516,10 +1585,9 @@ module Scan = struct
       | 72 | 73 | 74 | 75 | 76 | 77 | 78 (* xx.atomic.rmw.cmpxchg *) ->
           pos + 1 |> memarg |> instructions
       | 3 (* memory.fence *) ->
-          let c = get (pos + 1) in
-          assert (c = 0);
+          if get (pos + 1) <> 0 then bad "bad instruction atomic.fence";
           pos + 2 |> instructions
-      | c -> failwith (Printf.sprintf "Bad instruction 0xFE 0x%02X" c)
+      | c -> bad "bad instruction 0xFE 0x%02X" c
     and opt_else pos =
       if debug then Format.eprintf "0x%02X (@%d) else@." (get pos) pos;
       match get pos with
@@ -1536,17 +1604,17 @@ module Scan = struct
       match get pos with
       | 0 (* catch *) | 1 (* catch_ref *) -> pos + 1 |> tagidx |> labelidx
       | 2 (* catch_all *) | 3 (* catch_all_ref *) -> pos + 1 |> labelidx
-      | c -> failwith (Printf.sprintf "bad catch 0x%02x@." c)
+      | c -> bad "bad catch clause 0x%02X" c
     and on_clause pos =
       match get pos with
       | 0 (* on *) -> pos + 1 |> tagidx |> labelidx
       | 1 (* on .. switch *) -> pos + 1 |> tagidx
-      | c -> failwith (Printf.sprintf "bad on clause 0x%02x@." c)
+      | c -> bad "bad on clause 0x%02X" c
     and block_end pos =
       if debug then Format.eprintf "0x%02X (@%d) block end@." (get pos) pos;
       match get pos with
       | 0x0B -> pos + 1
-      | c -> failwith (Printf.sprintf "Bad instruction 0x%02X" c)
+      | c -> bad "bad instruction 0x%02X at offset %d" c pos
     in
     let locals pos = pos |> int |> valtype in
     let expr pos = pos |> instructions |> block_end in
@@ -1557,7 +1625,7 @@ module Scan = struct
     let mut pos = pos + 1 in
     let limits pos =
       let c = get pos in
-      assert (c < 8);
+      if c >= 8 then bad "unsupported limits flags 0x%02X" c;
       if c land 1 = 0 then pos + 1 |> int else pos + 1 |> int |> int
     in
     let tabletype pos =
@@ -1567,7 +1635,7 @@ module Scan = struct
     let table pos =
       match get pos with
       | 0x40 ->
-          assert (get (pos + 1) = 0);
+          if get (pos + 1) <> 0 then bad "bad table";
           pos + 2 |> tabletype |> expr
       | _ -> pos |> tabletype
     in
@@ -1580,23 +1648,6 @@ module Scan = struct
       pos |> valtype |> mut
     in
     let global pos = pos |> globaltype |> expr in
-    (* Go through [count] entries, dropping the ones not satisfying [keep] *)
-    let filtered_entries entry ~keep ~count pos =
-      let rec loop j pos =
-        if j = count
-        then pos
-        else if keep j
-        then loop (j + 1) (entry j pos)
-        else (
-          flush pos;
-          skipping := true;
-          let pos' = entry j pos in
-          skipping := analysis;
-          start := pos';
-          loop (j + 1) pos')
-      in
-      loop 0 pos
-    in
     let global_entry pos =
       start := pos;
       let pos' = global pos in
@@ -1604,7 +1655,7 @@ module Scan = struct
       pos'
     in
     let elemkind pos =
-      assert (get pos = 0);
+      if get pos <> 0 then bad "bad element kind 0x%02X" (get pos);
       pos + 1
     in
     (* An active segment with an implicit table or memory (element kinds
@@ -1638,7 +1689,7 @@ module Scan = struct
       | 5 -> pos + 1 |> reftype |> vector expr
       | 6 -> pos + 1 |> tableidx |> expr |> reftype |> vector expr
       | 7 -> pos + 1 |> reftype |> vector expr
-      | c -> failwith (Printf.sprintf "Bad element 0x%02X" c)
+      | c -> bad "bad element segment 0x%02X" c
     in
     let bytes pos =
       let pos, len = uint32 pos in
@@ -1649,7 +1700,7 @@ module Scan = struct
       | 0 -> pos |> active_segment ~map:mem_map ~flag:'\x02' bytes
       | 1 -> pos + 1 |> bytes
       | 2 -> pos + 1 |> memidx |> expr |> bytes
-      | c -> failwith (Printf.sprintf "Bad data segment 0x%02X" c)
+      | c -> bad "bad data segment 0x%02X" c
     in
     (* The functions of a passive or declarative segment which remain
        declared when the segment is not kept (see [filtered_elem]): all
@@ -1688,7 +1739,7 @@ module Scan = struct
         match flag with
         | 1 | 3 -> pos + 1 |> elemkind
         | 5 | 7 -> pos + 1 |> reftype
-        | c -> failwith (Printf.sprintf "Bad element 0x%02X" c)
+        | c -> bad "bad element segment 0x%02X" c
       in
       let pos', n = uint32 pos' in
       let res = collect n pos' [] in
@@ -1730,26 +1781,50 @@ module Scan = struct
       in
       pos |> loop 0 |> flush
     in
-    let data_section ~keep ~count pos =
+    (* A data segment which is not kept is dropped. When it is still
+       referenced by a [data.drop] instruction, an empty passive segment
+       takes its place. *)
+    let data_section ~keep ~placeholder ~count pos =
       start := pos;
-      pos |> filtered_entries (fun _ pos -> data pos) ~keep ~count |> flush
+      let rec loop j pos =
+        if j = count
+        then pos
+        else if keep j
+        then loop (j + 1) (data pos)
+        else (
+          flush pos;
+          skipping := true;
+          let pos' = data pos in
+          skipping := analysis;
+          if placeholder j then Buffer.add_string buf "\x01\x00";
+          start := pos';
+          loop (j + 1) pos')
+      in
+      pos |> loop 0 |> flush
     in
     let local_nameassoc pos = pos |> localidx |> name in
     let local_namemap pos =
       start := pos;
       pos |> vector local_nameassoc |> flush
     in
-    { table_section
-    ; elem_section
-    ; data_section
-    ; func
-    ; local_namemap
-    ; table
-    ; global
-    ; global_entry
-    ; elem
-    ; segment_functions = (fun pos -> snd (segment_functions pos))
-    ; data
+    (* Reading past the end of the input or using an index which is out
+       of range raises [Invalid_argument] *)
+    let guard f pos =
+      try f pos with Invalid_argument _ -> bad "truncated input or index out of range"
+    in
+    { table_section = (fun ~count pos -> guard (table_section ~count) pos)
+    ; elem_section = (fun ~keep ~count pos -> guard (elem_section ~keep ~count) pos)
+    ; data_section =
+        (fun ~keep ~placeholder ~count pos ->
+          guard (data_section ~keep ~placeholder ~count) pos)
+    ; func = guard func
+    ; local_namemap = guard local_namemap
+    ; table = guard table
+    ; global = guard global
+    ; global_entry = guard global_entry
+    ; elem = guard elem
+    ; segment_functions = guard (fun pos -> snd (segment_functions pos))
+    ; data = guard data
     }
 
   let table_section ?visit ~file positions maps buf s =
@@ -1782,12 +1857,13 @@ module Scan = struct
        s)
       .func
 
-  let local_namemap buf s =
-    (scanner (fun _ _ -> ()) (fun _ -> ()) default_maps buf s).local_namemap
+  let local_namemap ~file buf s =
+    (scanner ~file (fun _ _ -> ()) (fun _ -> ()) default_maps buf s).local_namemap
 
-  let analysis ~visit s =
+  let analysis ~file ~visit s =
     scanner
       ~analysis:true
+      ~file
       ~visit
       (fun _ _ -> ())
       (fun _ -> ())
@@ -1814,12 +1890,12 @@ type import_status =
 let check_limits export import =
   Bool.equal export.shared import.shared
   && Poly.equal export.index_type import.index_type
-  && export.min >= import.min
+  && Int64.unsigned_compare export.min import.min >= 0
   &&
   match export.max, import.max with
   | _, None -> true
   | None, Some _ -> false
-  | Some e, Some i -> e <= i
+  | Some e, Some i -> Int64.unsigned_compare e i <= 0
 
 let rec subtype subtyping_info (i : int) i' =
   i = i'
@@ -1828,8 +1904,14 @@ let rec subtype subtyping_info (i : int) i' =
   | None -> false
   | Some s -> subtype subtyping_info s i'
 
-let heap_subtype (subtyping_info : subtype array) (ty : heaptype) (ty' : heaptype) =
+(* An exact reference type [exact i] only contains the values of type
+   [i], and not the values of its strict subtypes. *)
+let rec heap_subtype (subtyping_info : subtype array) (ty : heaptype) (ty' : heaptype) =
   match ty, ty' with
+  | Exact i, Exact i' -> i = i'
+  | Exact i, _ -> heap_subtype subtyping_info (Type i) ty'
+  | Type _, Exact _ -> false
+  | _, Exact i' -> heap_subtype subtyping_info ty (Type i')
   | (Func | Nofunc), Func
   | Nofunc, Nofunc
   | (Extern | Noextern), Extern
@@ -1890,7 +1972,9 @@ let val_subtype subtyping_info ty ty' =
 let check_export_import_types ~subtyping_info ~files i (desc : importdesc) i' import =
   let ok =
     match desc, import.desc with
-    | Func t, Func t' -> subtype subtyping_info t t'
+    | Func { exact; typ = t }, Func { exact = exact'; typ = t' } ->
+        (* An exact import expects a function of precisely this type *)
+        if exact' then exact && t = t' else subtype subtyping_info t t'
     | Table { limits; typ }, Table { limits = limits'; typ = typ' } ->
         check_limits limits limits' && reftype_eq typ typ'
     | Mem limits, Mem limits' -> check_limits limits limits'
@@ -1970,8 +2054,10 @@ let add_section out_ch ~id ?count buf =
   | _ ->
       let buf' = Buffer.create 5 in
       Option.iter ~f:(fun c -> Write.uint buf' c) count;
-      output_byte out_ch id;
-      output_uint out_ch (Buffer.length buf' + Buffer.length buf);
+      let header = Buffer.create 6 in
+      Write.byte header id;
+      Write.uint header (Buffer.length buf' + Buffer.length buf);
+      Buffer.output_buffer out_ch header;
       Buffer.output_buffer out_ch buf';
       Buffer.output_buffer out_ch buf;
       Buffer.clear buf
@@ -2012,8 +2098,10 @@ let check_exports_against_imports
         statuses)
     intfs
 
-let read_desc_from_file ~intfs ~files ~positions ~read i j =
-  let offset = Array.length (get_exportable_info intfs.(i).Read.imports Table) in
+(* The type of the [j]-th entity of kind [kind] of module [i], read at the
+   position recorded in [positions]; [None] for an import. *)
+let read_desc_from_file ~intfs ~files ~positions ~kind ~read i j =
+  let offset = Array.length (get_exportable_info intfs.(i).Read.imports kind) in
   if j < offset
   then None
   else
@@ -2187,12 +2275,14 @@ let write_namemap
     Write.uint buf len;
     Buffer.add_substring buf s pos len
   in
-  let write_entry_with_suffix i idx' idx s pos len =
-    match suffix i idx' with
-    | None -> write_entry idx s pos len
+  (* [idx] is the index of the entry in module [i], and [idx'] its index
+     in the output *)
+  let write_entry_with_suffix i idx idx' s pos len =
+    match suffix i idx with
+    | None -> write_entry idx' s pos len
     | Some suffix ->
         incr count;
-        Write.nameassoc buf idx (String.sub s ~pos ~len ^ suffix)
+        Write.nameassoc buf idx' (String.sub s ~pos ~len ^ suffix)
   in
   (* Entries must be sorted by index. Only globals are reordered: the
      other entries are already in the right order. *)
@@ -2217,14 +2307,14 @@ let write_namemap
           if idx >= import_count && mapping.(idx) >= 0
           then
             if reordered
-            then entries := (mapping.(idx), ch.buf, ch.pos, len) :: !entries
+            then entries := (mapping.(idx), (i, idx, ch.buf, ch.pos, len)) :: !entries
             else write_entry_with_suffix i idx mapping.(idx) ch.buf ch.pos len;
           ch.pos <- ch.pos + len
         done)
     name_sections;
   List.iter
-    ~f:(fun (idx, s, pos, len) -> write_entry idx s pos len)
-    (List.sort ~cmp:(fun (i, _, _, _) (i', _, _, _) -> compare i i') !entries);
+    ~f:(fun (idx', (i, idx, s, pos, len)) -> write_entry_with_suffix i idx idx' s pos len)
+    (List.sort ~cmp:(fun (i, _) (i', _) -> compare i i') !entries);
   add_subsection name_section_buffer ~id:section_id ~count:!count buf
 
 let write_indirectnamemap ~name_sections ~name_section_buffer ~buf ~section_id ~mappings =
@@ -2234,7 +2324,9 @@ let write_indirectnamemap ~name_sections ~name_section_buffer ~buf ~section_id ~
       if Read.find_section name_section section_id
       then
         let n = Read.uint name_section.ch in
-        let scan_map = Scan.local_namemap buf name_section.ch.buf in
+        let scan_map =
+          Scan.local_namemap ~file:name_section.ch.file buf name_section.ch.buf
+        in
         for _ = 1 to n do
           let idx = mapping.(Read.uint name_section.ch) in
           (* The entry of a removed function is still copied, to find
@@ -2259,7 +2351,21 @@ let rec resolve
     ~kind
     i
     ({ module_; name; _ } as import) =
-  let i', index = Poly.Hashtbl.find exports (module_, name) in
+  let i', index =
+    match Poly.Hashtbl.find_all exports (module_, name) with
+    | [] -> raise Not_found
+    | [ export ] -> export
+    | (i2, _) :: (i1, _) :: _ ->
+        failwith
+          (Printf.sprintf
+             "In module %s, the import %s / %s is ambiguous: it is exported by both %s \
+              and %s"
+             files.(i).file
+             module_
+             name
+             files.(i1).file
+             files.(i2).file)
+  in
   let imports = get_exportable_info intfs.(i').Read.imports kind in
   if index < Array.length imports
   then (
@@ -2345,16 +2451,18 @@ let code_entries (contents : Read.t) =
 
 let iter_valtype_types f (t : valtype) =
   match t with
-  | Ref { typ = Type i; _ } -> f i
+  | Ref { typ = Type i | Exact i; _ } -> f i
   | _ -> ()
 
-let iter_subtype_types f ({ supertype; typ; _ } : subtype) =
+let iter_subtype_types f ({ supertype; describes; descriptor; typ; _ } : subtype) =
   let field ({ typ; _ } : fieldtype) =
     match typ with
     | Val t -> iter_valtype_types f t
     | Packed _ -> ()
   in
   Option.iter ~f supertype;
+  Option.iter ~f describes;
+  Option.iter ~f descriptor;
   match (typ : comptype) with
   | Func { params; results } ->
       Array.iter ~f:(iter_valtype_types f) params;
@@ -2365,7 +2473,7 @@ let iter_subtype_types f ({ supertype; typ; _ } : subtype) =
 
 let iter_importdesc_types f (desc : importdesc) =
   match desc with
-  | Func t | Tag t -> f t
+  | Func { typ = t; _ } | Tag t -> f t
   | Table { typ; _ } -> iter_valtype_types f (Ref typ)
   | Global { typ; _ } -> iter_valtype_types f typ
   | Mem _ -> ()
@@ -2431,6 +2539,9 @@ type liveness =
         (** Per input module, for each local index (imports included) *)
   ; segments : bool array array
   ; data : bool array array
+  ; data_placeholders : bool array array
+        (** Data segments which are not live but are still referenced by a
+            [data.drop] instruction: they are replaced by empty segments *)
   ; unresolved : bool array exportable_info
   ; keep_export : string -> bool
   ; ordering : ordering
@@ -2483,9 +2594,10 @@ let order_globals ~(files : t array) ~resolved_imports ~live ~global_counts ~glo
   let definition i j =
     if j < global_import_count i
     then
+      (* [Resolved] always refers to a definition *)
       match (get_exportable_info resolved_imports.(i) Global).(j) with
-      | Resolved (i', j') when j' >= global_import_count i' -> Some (i', j')
-      | Resolved _ | Unresolved _ -> None
+      | Resolved (i', j') -> Some (i', j')
+      | Unresolved _ -> None
     else Some (i, j)
   in
   let global_ids = Array.map ~f:(fun l -> Array.make (Array.length l.global) (-1)) live in
@@ -2611,6 +2723,9 @@ let compute_liveness
       ~f:(fun { contents; _ } -> Array.make (Read.data_count contents) (not dce))
       files
   in
+  let data_placeholders =
+    Array.map ~f:(fun l -> Array.make (Array.length l) false) data
+  in
   let type_live = Array.make types.Read.last_index (not dce) in
   if not dce
   then
@@ -2621,15 +2736,23 @@ let compute_liveness
     in
     let global_positions =
       Array.mapi
-        ~f:(fun i { contents; _ } ->
+        ~f:(fun i { contents; file; _ } ->
           let current = ref 0 in
           let scanner =
             Scan.analysis
+              ~file
               ~visit:(fun kind idx ->
                 match kind with
                 | `Global ->
                     global_deps.(i).(!current) <- idx :: global_deps.(i).(!current)
-                | `Func | `Ref_func | `Tag | `Elem | `Data | `Type -> ())
+                | `Func
+                | `Ref_func
+                | `Tag
+                | `Elem
+                | `Data
+                | `Type
+                | `Elem_drop
+                | `Data_drop -> ())
               contents.ch.buf
           in
           let offset = import_count i Global in
@@ -2664,13 +2787,15 @@ let compute_liveness
       | _ :: _ ->
           let declared = ref [] in
           Array.iteri
-            ~f:(fun i { contents; _ } ->
+            ~f:(fun i { contents; file; _ } ->
               let scanner =
                 Scan.analysis
+                  ~file
                   ~visit:(fun kind idx ->
                     match kind with
                     | `Func | `Ref_func -> declared := (i, idx) :: !declared
-                    | `Global | `Tag | `Elem | `Data | `Type -> ())
+                    | `Global | `Tag | `Elem | `Data | `Type | `Elem_drop | `Data_drop ->
+                        ())
                   contents.ch.buf
               in
               ignore (section_entries contents 4 scanner.table);
@@ -2687,6 +2812,7 @@ let compute_liveness
     { live
     ; segments
     ; data
+    ; data_placeholders
     ; unresolved
     ; keep_export = filter_export
     ; ordering =
@@ -2823,9 +2949,10 @@ let compute_liveness
     (* Other roots *)
     let scanners =
       Array.mapi
-        ~f:(fun i { contents; _ } ->
+        ~f:(fun i { contents; file; _ } ->
           let type_mapping = contents.type_mapping in
           Scan.analysis
+            ~file
             ~visit:(fun kind idx ->
               match kind with
               | `Func ->
@@ -2847,17 +2974,22 @@ let compute_liveness
               | `Tag -> mark i Tag idx
               | `Elem -> mark_segment i idx
               | `Data -> mark_data i idx
+              | `Elem_drop ->
+                  (* A segment which is not live is still there, with only
+                     the functions it declares *)
+                  ()
+              | `Data_drop -> data_placeholders.(i).(idx) <- true
               | `Type -> mark_type type_mapping.(idx))
             contents.ch.buf)
         files
     in
     let positions id entry =
       Array.map
-        ~f:(fun { contents; _ } ->
+        ~f:(fun { contents; file; _ } ->
           section_entries
             contents
             id
-            (entry (Scan.analysis ~visit:(fun _ _ -> ()) contents.ch.buf)))
+            (entry (Scan.analysis ~file ~visit:(fun _ _ -> ()) contents.ch.buf)))
         files
     in
     let global_positions = positions 6 (fun scanner -> scanner.Scan.global) in
@@ -2954,8 +3086,8 @@ let compute_liveness
          their live functions, except for those occurring inside
          expressions other than [ref.func], which are dropped *)
       Array.iteri
-        ~f:(fun i { contents; _ } ->
-          let scanner = Scan.analysis ~visit:(fun _ _ -> ()) contents.ch.buf in
+        ~f:(fun i { contents; file; _ } ->
+          let scanner = Scan.analysis ~file ~visit:(fun _ _ -> ()) contents.ch.buf in
           Array.iteri
             ~f:(fun j pos ->
               if not segments.(i).(j)
@@ -2975,6 +3107,7 @@ let compute_liveness
     { live
     ; segments
     ; data
+    ; data_placeholders
     ; unresolved
     ; keep_export = (fun name -> String.Hashtbl.mem kept_exports name)
     ; ordering =
@@ -3143,6 +3276,19 @@ let duplicate_functions ~files ~functions ~live =
       replacements)
     files
 
+(* On failure, no partial output file is left behind *)
+let with_output_file file f =
+  let ch = open_out_bin file in
+  match f ch with
+  | res ->
+      close_out ch;
+      res
+  | exception e ->
+      let bt = Printexc.get_raw_backtrace () in
+      close_out_noerr ch;
+      (try Sys.remove file with Sys_error _ -> ());
+      Printexc.raise_with_backtrace e bt
+
 type output =
   { source_map : Source_map.t
   ; imports : (string * string) list
@@ -3185,7 +3331,11 @@ let f
     if start_count > 1
     then
       let typ : comptype = Func { params = [||]; results = [||] } in
-      Some (Read.add_rectype types [| { final = true; supertype = None; typ } |])
+      Some
+        (Read.add_rectype
+           types
+           [| { final = true; supertype = None; describes = None; descriptor = None; typ }
+           |])
     else None
   in
   let groups = type_groups types in
@@ -3343,7 +3493,8 @@ let f
         statuses)
     resolved_imports;
 
-  let out_ch = open_out_bin output_file in
+  with_output_file output_file
+  @@ fun out_ch ->
   output_string out_ch Read.header;
   let buf = Buffer.create 100000 in
 
@@ -3400,7 +3551,7 @@ let f
     ~kind:Func
     ~to_desc:
       (defined_entity ~intfs ~kind:Func ~get:(fun i k : importdesc ->
-           Func functions.(i).(k)));
+           Func { exact = true; typ = functions.(i).(k) }));
 
   let global_mappings =
     global_mappings ~files ~resolved_imports ~unresolved_imports liveness.ordering
@@ -3443,7 +3594,8 @@ let f
           ~visit:(fun kind idx ->
             match kind with
             | `Global -> check_table_global i idx
-            | `Func | `Ref_func | `Tag | `Elem | `Data | `Type -> ())
+            | `Func | `Ref_func | `Tag | `Elem | `Data | `Type | `Elem_drop | `Data_drop
+              -> ())
           ~file:files.(i).file
           positions.(i)
           { maps with func = func_mappings.(i); global = global_mappings.(i) })
@@ -3459,8 +3611,12 @@ let f
     ~files
     ~kind:Table
     ~to_desc:
-      (read_desc_from_file ~intfs ~files ~positions ~read:(fun contents : importdesc ->
-           Table (Read.tabletype contents contents.ch)));
+      (read_desc_from_file
+         ~intfs
+         ~files
+         ~positions
+         ~kind:Table
+         ~read:(fun contents : importdesc -> Table (Read.tabletype contents contents.ch)));
   Array.iter ~f:Scan.clear_position_data positions;
 
   (* 5: memory *)
@@ -3518,14 +3674,14 @@ let f
     ~resolved_imports
     ~files
     ~kind:Global
-    ~to_desc:(fun i j : importdesc option ->
-      let offset = Array.length (get_exportable_info intfs.(i).imports Global) in
-      if j < offset
-      then None
-      else
-        let { contents; _ } = files.(i) in
-        Read.seek_in contents.ch positions.(i).pos.(j - offset);
-        Some (Global (Read.globaltype contents contents.ch)));
+    ~to_desc:
+      (read_desc_from_file
+         ~intfs
+         ~files
+         ~positions
+         ~kind:Global
+         ~read:(fun contents : importdesc ->
+           Global (Read.globaltype contents contents.ch)));
   Array.iter ~f:Scan.clear_position_data positions;
 
   (* 7: export *)
@@ -3632,7 +3788,15 @@ let f
   let elem_mappings = build_simple_mappings ~counts:elem_counts in
 
   (* 12: data count *)
-  let data_mappings, data_counts = compact liveness.data in
+  (* The segments which are only referenced by [data.drop] are replaced by
+     empty segments *)
+  let data_mappings, data_counts =
+    compact
+      (Array.map2
+         ~f:(fun live placeholders -> Array.map2 ~f:( || ) live placeholders)
+         liveness.data
+         liveness.data_placeholders)
+  in
   let data_count = Array.fold_left ~f:( + ) ~init:0 data_counts in
   if data_count > 0
   then (
@@ -3753,7 +3917,8 @@ let f
            { maps with mem = mem_mappings.(i); global = global_mappings.(i) }
            buf
            s
-           ~keep:(fun j -> liveness.data.(i).(j)))
+           ~keep:(fun j -> liveness.data.(i).(j))
+           ~placeholder:(fun j -> liveness.data_placeholders.(i).(j)))
        ~written:(fun i _ -> data_counts.(i))
        ());
 
@@ -3890,7 +4055,9 @@ let f
         if Read.find_section name_section 10
         then
           let n = Read.uint name_section.ch in
-          let scan_map = Scan.local_namemap buf name_section.ch.buf in
+          let scan_map =
+            Scan.local_namemap ~file:name_section.ch.file buf name_section.ch.buf
+          in
           for _ = 1 to n do
             let idx = type_map.(Read.uint name_section.ch) in
             scan_map name_section.ch.pos;
@@ -3926,20 +4093,7 @@ let f
 
     add_section out_ch ~id:0 name_section_buffer);
 
-  close_out out_ch;
-
   { source_map
   ; imports =
       Array.to_list (Array.map ~f:(fun { module_; name; _ } -> module_, name) imports)
   }
-
-(*
-LATER
-- testsuite : import/export matching, source maps, multiple start functions, ...
-- check features?
-
-MAYBE
-- topologic sort of globals?
-  => easy: just look at the import/export dependencies between modules
-- reorder types/globals/functions to generate a smaller binary
-*)
