@@ -199,6 +199,12 @@ module Param = struct
   let inlining_limit =
     p ~name:"inlining-limit" ~desc:"set the size limit for inlining" (int 150)
 
+  let functor_inlining_limit =
+    p
+      ~name:"functor-inlining-limit"
+      ~desc:"set the size limit for inlining functor-like functions"
+      (int 2000)
+
   let tailcall_max_depth =
     p
       ~name:"tc_depth"

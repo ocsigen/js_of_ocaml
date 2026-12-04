@@ -64,6 +64,8 @@
 * Compiler/Wasm: Binaryen is now optional; without `wasm-opt`, the generated
   code is not optimized and a `missing-wasm-opt` warning is emitted (#2571)
 * Compiler/Wasm: pass the arguments and result of `Float.fma` unboxed (#2632)
+* Compiler/Wasm: at -O2 and -O3, functor-like functions called more than once
+  are inlined only below a size limit (`functor-inlining-limit`) (#XXXX)
 * Compiler/JS: use an exit test at the start of a loop as the condition of
   the loop (`while(c){...}` rather than `for(;;){if(!c) break; ...}`)
   (#2667, #2672)

@@ -434,11 +434,18 @@ let open_recursion ~context info =
    code elimination, ...
 *)
 let functor_like ~context info =
-  (match Config.target (), context.profile with
-    | `Wasm, (O2 | O3) -> true
-    | `Wasm, O1 -> body_size ~context info <= 15
+  let should_inline =
+    let high_inlining_limit () = Config.Param.functor_inlining_limit () in
+    let low_inlining_limit () = Int.min 15 (high_inlining_limit ()) in
+    let body_size () = body_size ~context info in
+    let single_live_use () = context.live_vars.(Var.idx info.f) = 1 in
+    match Config.target (), context.profile with
+    | `Wasm, (O2 | O3) -> single_live_use () || body_size () <= high_inlining_limit ()
+    | `Wasm, O1 -> body_size () <= low_inlining_limit ()
     | `JavaScript, (O1 | O2) -> false
-    | `JavaScript, O3 -> body_size ~context info <= 15)
+    | `JavaScript, O3 -> body_size () <= low_inlining_limit ()
+  in
+  should_inline
   && (not info.recursive)
   && (not (open_recursion ~context info))
   &&
