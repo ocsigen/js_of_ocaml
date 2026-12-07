@@ -1,7 +1,10 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # The local composite actions are not scanned from /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
     labels:

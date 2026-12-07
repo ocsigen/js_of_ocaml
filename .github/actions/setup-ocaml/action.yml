@@ -1,0 +1,82 @@
+name: Set-up OCaml
+description: >
+  Set up OCaml with ocaml/setup-ocaml, together with the CI work-arounds
+  that depend on the compiler or the OS: 32-bit system dependencies,
+  the OxCaml opam repository for the +ox compilers, the opam.ocaml.org
+  archive cache, the mingw-w64-shims race on Windows and the ppxlib pin
+  for OCaml trunk.
+
+inputs:
+  ocaml-compiler:
+    description: The OCaml compiler to install (passed to ocaml/setup-ocaml)
+    required: true
+  oxcaml-opam-repo-ref:
+    description: >
+      Commit of the OxCaml opam repository, used when ocaml-compiler ends
+      with +ox. Single source of truth for the workflows: bump it here.
+    required: false
+    default: d89747aa6e7b9f44d6cc844dca5b5e7c8a90716f
+
+outputs:
+  oxcaml-opam-repo-ref:
+    description: Commit of the OxCaml opam repository
+    value: ${{ inputs.oxcaml-opam-repo-ref }}
+
+runs:
+  using: composite
+  steps:
+    # EJGA: Note that I tried to fix this upstream as depext is
+    # getting much better, but no luck yet, c.f:
+    # https://github.com/ocaml/opam-repository/pull/26626
+    # Must run before setup-ocaml, which builds the 32-bit compiler.
+    - name: Install apt 32-bit dependencies
+      if: ${{ runner.os == 'Linux' && contains(inputs.ocaml-compiler, 'ocaml-option-32bit') }}
+      shell: bash
+      run: |
+        sudo apt-get install aptitude
+        sudo dpkg --add-architecture i386
+        sudo aptitude -o Acquire::Retries=30 update -q
+        # Note we also install the 64-bit versions here as opam will
+        # try to install them anyways, so we save an apt-roundtrip.
+        sudo aptitude -o Acquire::Retries=30 install gcc-multilib g++-multilib pkg-config libgmp-dev libgmp-dev:i386 libx11-dev libx11-dev:i386 libxft-dev libxft-dev:i386 -y
+
+    - name: Set-up OCaml ${{ inputs.ocaml-compiler }}
+      if: ${{ ! endsWith(inputs.ocaml-compiler, '+ox') }}
+      uses: ocaml/setup-ocaml@v3
+      with:
+        ocaml-compiler: ${{ inputs.ocaml-compiler }}
+
+    - name: Set-up OxCaml ${{ inputs.ocaml-compiler }}
+      if: ${{ endsWith(inputs.ocaml-compiler, '+ox') }}
+      uses: ocaml/setup-ocaml@v3
+      with:
+        ocaml-compiler: ${{ inputs.ocaml-compiler }}
+        opam-repositories: |
+          default: https://github.com/ocaml/opam-repository.git
+          ox: https://github.com/oxcaml/opam-repository.git#${{ inputs.oxcaml-opam-repo-ref }}
+
+    # setup-ocaml uses the git opam repository, whose repo file (unlike
+    # the one served by https://opam.ocaml.org) does not declare the
+    # opam.ocaml.org archive cache, so opam would fetch every archive
+    # from its upstream URL. The cache is looked up by checksum and opam
+    # falls back to the upstream URL for archives it does not have
+    # (git pins, packages from other repositories).
+    # Use '=' rather than '+=': the opam root may come from the cache.
+    - name: Use the opam.ocaml.org archive cache
+      shell: bash
+      run: opam option --global 'archive-mirrors="https://opam.ocaml.org/cache"'
+
+    # Work-around a race between reinstalling mingw-w64-shims
+    # (because of conf-pkg-config optional dep) and installing other
+    # packages that implicitly depend on mingw-w64-shims.
+    # conf-mingw-w64-g++-i686 depends on conf-mingw-w64-gcc-i686.
+    - name: Install the mingw-w64 conf packages (Windows)
+      if: ${{ runner.os == 'Windows' }}
+      shell: pwsh
+      run: opam install conf-pkg-config conf-mingw-w64-g++-i686 conf-mingw-w64-g++-x86_64
+
+    # No release of ppxlib supports OCaml 5.7 yet
+    - name: Pin ppxlib (OCaml trunk)
+      if: ${{ inputs.ocaml-compiler == 'ocaml-variants.5.7.0+trunk' }}
+      shell: bash
+      run: opam pin add --no-action ppxlib.0.38.0 "git+https://github.com/hhugo/ppxlib.git#support-5.7"
