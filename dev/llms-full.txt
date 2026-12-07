@@ -4968,6 +4968,9 @@ val switch_max_case : unit -> int
 val inlining_limit : unit -> int
 ```
 ```ocaml
+val functor_inlining_limit : unit -> int
+```
+```ocaml
 val tailcall_max_depth : unit -> int
 ```
 ```ocaml
