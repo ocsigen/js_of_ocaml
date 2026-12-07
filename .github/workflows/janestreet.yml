@@ -22,7 +22,6 @@ jobs:
       WASM_OF_OCAML: ${{ matrix.backend == 'wasm' }}
       # Enable the build of tools/ci_setup.exe (needs opam-format)
       BUILD_CI_SETUP: true
-      OXCAML_OPAM_REPO_REF: d89747aa6e7b9f44d6cc844dca5b5e7c8a90716f
       # Jane Street packages for OCaml 5.5, see tools/ci_setup_config_mainstream.ml
       RELOADED_OPAM_REPO_REF: c5daed22034c1806f9f307d67bf8d899cad0903f
 
@@ -61,6 +60,17 @@ jobs:
         with:
           path: js_of_ocaml
 
+      - name: Set-up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.backend == 'wasm' && 'v26.0.0-v8-canary20260216631fb6e5ef' || '26' }}
+
+      - name: Set-up OCaml ${{ matrix.ocaml-compiler }}
+        id: setup-ocaml
+        uses: ./js_of_ocaml/.github/actions/setup-ocaml
+        with:
+          ocaml-compiler: ${{ matrix.ocaml-compiler }}
+
       - name: Checkout Jane Street opam repository
         if: ${{ ! endsWith(matrix.ocaml-compiler, '+ox') }}
         uses: actions/checkout@v7
@@ -74,28 +84,8 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: oxcaml/opam-repository
-          ref: ${{ env.OXCAML_OPAM_REPO_REF }}
+          ref: ${{ steps.setup-ocaml.outputs.oxcaml-opam-repo-ref }}
           path: janestreet/opam-repository
-
-      - name: Set-up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.backend == 'wasm' && 'v26.0.0-v8-canary20260216631fb6e5ef' || '26' }}
-
-      - name: Set-up OCaml ${{ matrix.ocaml-compiler }}
-        uses: ocaml/setup-ocaml@v3
-        with:
-          ocaml-compiler: ${{ matrix.ocaml-compiler }}
-        if: ${{ ! endsWith(matrix.ocaml-compiler, '+ox') }}
-
-      - name: Set-up OxCaml ${{ matrix.ocaml-compiler }}
-        uses: ocaml/setup-ocaml@v3
-        with:
-          ocaml-compiler: ${{ matrix.ocaml-compiler }}
-          opam-repositories: |
-            default: https://github.com/ocaml/opam-repository.git
-            ox: https://github.com/oxcaml/opam-repository.git#${{ env.OXCAML_OPAM_REPO_REF }}
-        if: ${{ endsWith(matrix.ocaml-compiler, '+ox') }}
 
       - name: Set-up Binaryen
         uses: Aandreba/setup-binaryen@v1.0.0

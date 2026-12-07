@@ -15,9 +15,6 @@ concurrency:
 
 jobs:
   build:
-    env:
-      OXCAML_OPAM_REPO_REF: d89747aa6e7b9f44d6cc844dca5b5e7c8a90716f
-
     strategy:
       # On pull requests, free the runners as soon as a job fails
       fail-fast: ${{ github.event_name == 'pull_request' }}
@@ -117,19 +114,9 @@ jobs:
         uses: ./wasm_of_ocaml/.github/actions/setup-wizard
 
       - name: Set-up OCaml ${{ matrix.ocaml-compiler }}
-        uses: ocaml/setup-ocaml@v3
+        uses: ./wasm_of_ocaml/.github/actions/setup-ocaml
         with:
           ocaml-compiler: ${{ matrix.ocaml-compiler }}
-        if: ${{ ! endsWith(matrix.ocaml-compiler, '+ox') }}
-
-      - name: Set-up OxCaml ${{ matrix.ocaml-compiler }}
-        uses: ocaml/setup-ocaml@v3
-        with:
-          ocaml-compiler: ${{ matrix.ocaml-compiler }}
-          opam-repositories: |
-            default: https://github.com/ocaml/opam-repository.git
-            ox: https://github.com/oxcaml/opam-repository.git#${{ env.OXCAML_OPAM_REPO_REF }}
-        if: ${{ endsWith(matrix.ocaml-compiler, '+ox') }}
 
       - name: Set-up Binaryen
         if: ${{ ! matrix.no-binaryen }}
@@ -146,12 +133,6 @@ jobs:
             echo "::error::wasm-opt is unexpectedly available"
             exit 1
           fi
-
-      # Work-around a race between reinstalling mingw-w64-shims
-      # (because of conf-pkg-config optional dep) and installing other
-      # packages that implicitly depend on mingw-w64-shims.
-      - run: opam install conf-pkg-config conf-mingw-w64-gcc-i686 conf-mingw-w64-g++-x86_64
-        if: runner.os == 'Windows'
 
       - name: Pin wasm_of_ocaml
         working-directory: ./wasm_of_ocaml
@@ -176,11 +157,6 @@ jobs:
       - name: Pin sedlex 3.8.1 (OxCaml)
         if: ${{ endsWith(matrix.ocaml-compiler, '+ox') }}
         run: wasm_of_ocaml/tools/ci_pin_sedlex_oxcaml.sh
-
-      # No release of ppxlib supports OCaml 5.7 yet
-      - name: Pin ppxlib (OCaml trunk)
-        if: ${{ matrix.ocaml-name == '5.7+trunk' }}
-        run: opam pin add --no-action ppxlib.0.38.0 "git+https://github.com/hhugo/ppxlib.git#support-5.7"
 
       - name: Install wasm_of_ocaml and its test dependencies
         working-directory: ./wasm_of_ocaml

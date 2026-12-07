@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: 26
       - name: Set-up OCaml
-        uses: ocaml/setup-ocaml@v3
+        uses: ./.github/actions/setup-ocaml
         with:
           ocaml-compiler: "5.5"
       - name: Set-up Binaryen
