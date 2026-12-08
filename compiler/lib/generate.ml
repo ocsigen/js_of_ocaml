@@ -1486,28 +1486,24 @@ let apply_fun_raw =
                (f_cps, apply_directly f_cps params, direct_with_continuation f params))
         , decls )
     | true, false ->
-        (* f.cps
-           ? (f.cps.l === m + 1
-              ? f.cps(a1, ..., am, k)
-              : caml_call_gen_cps(f, [a1, ..., am, k]))
-           : (f.l === m
-              ? k(f(a1, ..., am))
-              : caml_call_gen_cps(f, [a1, ..., am, k])) *)
+        (* f.l === m
+           ? (f.cps ? f.cps(a1, ..., am, k) : k(f(a1, ..., am)))
+           : caml_call_gen_cps(f, [a1, ..., am, k])
+           The CPS version of a closure pair always takes one more
+           argument than its direct-style version, so a single arity
+           check on the direct-style version is enough. This way, we
+           never read nor set the [l] field of the CPS version: most CPS
+           versions are never called, and setting this field is costly. *)
         let f, params, decls = bind f params in
         let f_cps, decls = bind_cps_version f decls in
         ( trampoline
             f
             params
             (J.ECond
-               ( f_cps
+               ( has_arity f (n - 1)
                , J.ECond
-                   ( has_arity f_cps n
-                   , apply_directly f_cps params
-                   , call_gen "caml_call_gen_cps" f params )
-               , J.ECond
-                   ( has_arity f (n - 1)
-                   , direct_with_continuation f params
-                   , call_gen "caml_call_gen_cps" f params ) ))
+                   (f_cps, apply_directly f_cps params, direct_with_continuation f params)
+               , call_gen "caml_call_gen_cps" f params ))
         , decls )
 
 let generate_apply_fun ctx { arity; exact; trampolined; in_cps } =

@@ -180,16 +180,15 @@ var caml_call_gen_tuple = (function () {
         return caml_call_gen_cps(f, args_.concat(extra_args));
       });
       ret.l = d;
-      ret.cps.l = d + 1;
       return ret;
     }
   }
   function caml_call_gen_cps(f, args) {
+    var n = f.l >= 0 ? f.l : (f.l = f.length);
     if (!f.cps) {
       // [f] cannot perform an effect, so it is called in direct style.
       // But if it is applied to too many arguments, the closure it
       // returns may perform one: it is then applied in CPS.
-      var n = f.l >= 0 ? f.l : (f.l = f.length);
       if (args.length - 1 > n) {
         var g = f.apply(null, args.slice(0, n));
         return caml_call_gen_cps(g, args.slice(n));
@@ -197,7 +196,8 @@ var caml_call_gen_tuple = (function () {
       var k = args.pop();
       return k(caml_call_gen_direct(f, args));
     }
-    var n = f.cps.l >= 0 ? f.cps.l : (f.cps.l = f.cps.length);
+    // The CPS version takes the continuation as an extra argument
+    n++;
     var argsLen = args.length;
     var d = n - argsLen;
     if (d === 0) {
@@ -228,7 +228,6 @@ var caml_call_gen_tuple = (function () {
       );
       var k = args[argsLen];
       cont.l = d;
-      cont.cps.l = d + 1;
       return k(cont);
     }
   }

@@ -437,6 +437,10 @@ function caml_resume(f, arg, stack, last) {
 //If: effects
 //If: doubletranslate
 function caml_cps_closure(direct_f, cps_f) {
+  // Call sites only check the arity of the direct-style version (the CPS
+  // version takes one more argument, the continuation). Setting [l]
+  // first, at creation, keeps the shape of closure pairs uniform.
+  direct_f.l = direct_f.length;
   direct_f.cps = cps_f;
   return direct_f;
 }

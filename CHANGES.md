@@ -43,6 +43,8 @@
 
 ### Effects
 * Compiler/Wasm: support `--effects=double-translation` (#2443)
+* Compiler/Runtime: with `--effects=double-translation`, check only the arity
+  of the direct-style version of a closure pair at CPS call sites
 
 ### Wasm
 * Compiler/Wasm: link with our own linker, which also removes dead code,
