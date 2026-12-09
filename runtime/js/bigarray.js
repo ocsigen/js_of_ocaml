@@ -185,7 +185,6 @@ class Ml_Bigarray {
     this.layout = layout;
     this.dims = dims;
     this.data = buffer;
-    this.caml_custom = caml_ba_custom_name;
   }
 
   offset(arg) {
@@ -360,6 +359,9 @@ class Ml_Bigarray {
     return 0;
   }
 }
+// The name of the custom operations (caml_custom_ops), shared by all the
+// bigarrays (see compiler/perf-notes/int64/README.md)
+Ml_Bigarray.prototype.caml_custom = caml_ba_custom_name;
 
 //Provides: Ml_Bigarray_c_1_1
 //Requires: Ml_Bigarray, caml_array_bound_error, caml_invalid_argument

@@ -80,6 +80,8 @@
   divisions (#2640)
 
 ### Runtime
+* Runtime: int64, bigarray and nat values are one field smaller:
+  `caml_custom` is on the prototype of their class (#2690)
 * Runtime: fast path for immediates in polymorphic comparisons (#2567)
 * Runtime: faster 16-, 32- and 64-bit reads and writes on bytes (#2608)
 * Runtime: faster hashing of strings: a single pass, without first scanning
