@@ -45,6 +45,8 @@ Unless stated otherwise, the numbers in these notes were measured on an
 
 | Choice | Where | Verdict |
 |---|---|---|
+| [Arity checks on closure pairs (double translation)](cps-arity/README.md) | `generate.ml`, `apply_fun_raw`; `runtime/js/effect.js`, `caml_cps_closure` | **not validated** (alternatives not adopted) |
+| [Partial applications: `bind` instead of wrapper closures](partial-application/README.md) | `runtime/js/stdlib.js`, `caml_call_gen` | **validated** on V8 and JSC (changed in #NNNN) |
 | [Packed arrays: no holes in blocks](holey-arrays/README.md) | `generate.ml`, dead fields; `runtime/js/array.js`, `caml_array_alloc_packed` | **validated** on V8 (changed in #2609) |
 | [Calls through block fields: `.call(null, …)`](call/README.md) | `generate.ml`, `apply_fun_raw` | **counterproductive** (changed in #2613) |
 | [Raising exceptions from a runtime function](raise-function/README.md) | `generate.ml`, `throw_statement`; `runtime/js/fail.js`, `caml_raise_exn` | **validated** on V8 (changed in #2539) |
