@@ -293,7 +293,7 @@ let analyze_stmt idx (stmt, loc) : stmt_info =
     | Import _
     | Export _ ->
         let free = new Js_traverse.free in
-        let (_ : statement) = free#statement stmt in
+        free#statement stmt;
         let hoisted = free#state.Js_traverse.def_var in
         hoisted, free#get_free, stmt_has_side_effects stmt
   in

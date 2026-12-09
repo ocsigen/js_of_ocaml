@@ -177,6 +177,13 @@ let extract_imports ~resolve (stmts : statement_list) : import_entry list =
                 match kind with
                 | SideEffect -> [ ImportSideEffect ]
                 | Default id -> [ ImportDefault id ]
+                | Source _ ->
+                    (* A source phase import binds the module source object,
+                       which bundling does not preserve. *)
+                    failwith
+                      (Printf.sprintf
+                         "Cannot bundle source phase import of module '%s'"
+                         from_path)
                 | DeferNamespace id | Namespace (None, id) -> [ ImportNamespace id ]
                 | Namespace (Some default_id, ns_id) ->
                     [ ImportDefault default_id; ImportNamespace ns_id ]
