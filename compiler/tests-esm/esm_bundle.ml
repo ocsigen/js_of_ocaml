@@ -1483,7 +1483,7 @@ export const { [KEY]: b } = globalThis.opts;
     export { a };
     |}]
 
-let%expect_test "BUG: reading a missing property of a namespace import" =
+let%expect_test "reading a missing property of a namespace import" =
   with_test_dir
   @@ fun ~write ->
   let _lib = write "lib.js" {|export const x = 1;|} in
@@ -1495,9 +1495,8 @@ import * as lib from './lib.js';
 export const r = lib.optionalHook ? lib.optionalHook() : lib.x;
 |}
   in
-  (* Expected: [lib.optionalHook] evaluates to [undefined] *)
   print_bundle_result ~tree_shake:false entry;
-  [%expect {| Failure: No export 'optionalHook' in lib.js |}]
+  [%expect {| const x = 1; const r = void 0 ? (void 0)() : x; export { r }; |}]
 
 let%expect_test "BUG: namespace objects are not live bindings" =
   with_test_dir

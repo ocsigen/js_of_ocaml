@@ -117,8 +117,11 @@ class collect_namespace_accesses (namespace_vars : Code.Var.Set.t) =
   end
 
 (* Transform namespace imports into named imports based on field usage analysis.
-   Returns updated module with transformed imports and body. *)
-let optimize_namespace_imports (m : Esm.esm_module) : Esm.esm_module =
+   Returns updated module with transformed imports and body. Accessing a field
+   that the imported module does not export evaluates to [undefined]. *)
+let optimize_namespace_imports
+    ~(modules : Esm.esm_module Esm.ModuleId.Map.t)
+    (m : Esm.esm_module) : Esm.esm_module =
   (* Collect all namespace import identifiers *)
   let namespace_vars =
     List.fold_left m.imports ~init:Code.Var.Map.empty ~f:(fun acc import ->
@@ -152,23 +155,31 @@ let optimize_namespace_imports (m : Esm.esm_module) : Esm.esm_module =
         m.exports
         Code.Var.Set.empty
     in
-    (* Build a map from (namespace_var, field) -> fresh_ident for optimizable namespaces *)
-    let field_idents : ident StringMap.t Code.Var.Map.t =
+    (* Build a map from (namespace_var, field) -> fresh_ident for optimizable
+       namespaces. A field that the source module does not export is mapped
+       to [None]. *)
+    let field_idents : ident option StringMap.t Code.Var.Map.t =
       Code.Var.Map.fold
-        (fun v _source acc ->
-          match Code.Var.Map.find_opt v usage with
-          | Some (Only_fields _) when Code.Var.Set.mem v exported_vars -> acc
-          | Some (Only_fields fields) ->
+        (fun v source acc ->
+          match
+            Code.Var.Map.find_opt v usage, Esm.ModuleId.Map.find_opt source modules
+          with
+          | Some (Only_fields _), _ when Code.Var.Set.mem v exported_vars -> acc
+          | Some (Only_fields fields), Some source_module ->
               let field_map =
                 StringSet.fold
                   (fun field fmap ->
-                    let fresh_id = V (Code.Var.fresh_n field) in
-                    StringMap.add field fresh_id fmap)
+                    let id =
+                      if StringMap.mem field source_module.Esm.exports
+                      then Some (V (Code.Var.fresh_n field))
+                      else None
+                    in
+                    StringMap.add field id fmap)
                   fields
                   StringMap.empty
               in
               Code.Var.Map.add v field_map acc
-          | Some Cannot_optimize | None -> acc)
+          | Some (Only_fields _), None | Some Cannot_optimize, _ | None, _ -> acc)
         namespace_vars
         Code.Var.Map.empty
     in
@@ -184,7 +195,9 @@ let optimize_namespace_imports (m : Esm.esm_module) : Esm.esm_module =
                         (* Replace with named imports *)
                         StringMap.fold
                           (fun field local_id acc ->
-                            Esm.ImportNamed (field, local_id) :: acc)
+                            match local_id with
+                            | Some local_id -> Esm.ImportNamed (field, local_id) :: acc
+                            | None -> acc)
                           field_map
                           []
                     | None ->
@@ -198,6 +211,7 @@ let optimize_namespace_imports (m : Esm.esm_module) : Esm.esm_module =
     in
     (* Transform body: replace ns.field with the fresh identifier *)
     let body =
+      let undefined = EUn (Void, ENum (Num.of_targetint Targetint.zero)) in
       let replacer =
         object
           inherit Js_traverse.map as super
@@ -208,14 +222,16 @@ let optimize_namespace_imports (m : Esm.esm_module) : Esm.esm_module =
                 match Code.Var.Map.find_opt v field_idents with
                 | Some field_map -> (
                     match StringMap.find_opt field field_map with
-                    | Some local_id -> EVar local_id
+                    | Some (Some local_id) -> EVar local_id
+                    | Some None -> undefined
                     | None -> super#expression e)
                 | None -> super#expression e)
             | EAccess (EVar (V v), _, EStr (Utf8 field)) -> (
                 match Code.Var.Map.find_opt v field_idents with
                 | Some field_map -> (
                     match StringMap.find_opt field field_map with
-                    | Some local_id -> EVar local_id
+                    | Some (Some local_id) -> EVar local_id
+                    | Some None -> undefined
                     | None -> super#expression e)
                 | None -> super#expression e)
             | _ -> super#expression e
@@ -282,7 +298,7 @@ let bundle (graph : Esm.module_graph) ~(entry_points : Esm.ModuleId.t list) : pr
         | None -> []
         | Some m ->
             (* Optimize namespace imports: convert `ns.field` to named imports *)
-            let m = optimize_namespace_imports m in
+            let m = optimize_namespace_imports ~modules:graph.modules m in
             (* Build substitution map and apply to body *)
             let subst = build_import_substitutions m graph.modules in
             let body = apply_import_substitutions subst m.body in
@@ -321,7 +337,10 @@ let bundle_modules ~parse ~resolve ~entry_points ~tree_shake:do_tree_shake : pro
          it optimizes into only keep the fields actually accessed. *)
       let graph =
         { graph with
-          modules = Esm.ModuleId.Map.map optimize_namespace_imports graph.modules
+          modules =
+            Esm.ModuleId.Map.map
+              (optimize_namespace_imports ~modules:graph.modules)
+              graph.modules
         }
       in
       let entry_exports =
