@@ -49,3 +49,4 @@ Unless stated otherwise, the numbers in these notes were measured on an
 | [Calls through block fields: `.call(null, …)`](call/README.md) | `generate.ml`, `apply_fun_raw` | **counterproductive** (changed in #2613) |
 | [Raising exceptions from a runtime function](raise-function/README.md) | `generate.ml`, `throw_statement`; `runtime/js/fail.js`, `caml_raise_exn` | **validated** on V8 (changed in #2539) |
 | [Switch size limit](switch/README.md) | `config.ml`, `switch_size`; `generate.ml`, `build_switch` | **not validated** (obsolete; changed in #2612) |
+| [Representation of `Int64.t`](int64/README.md) | `runtime/js/int64.js`, `MlInt64` | three 24/24/16-bit fields **validated** on V8 with pointer compression; `caml_custom` in each value **counterproductive** (changed in #2690) |
