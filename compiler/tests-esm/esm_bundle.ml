@@ -1448,7 +1448,7 @@ let print_result f =
       Printf.printf "Assertion failed in %s\n" (Filename.basename file)
   | exception Failure msg -> Printf.printf "Failure: %s\n" msg
 
-let%expect_test "BUG: tree shaking, side-effect import of a module without side effects" =
+let%expect_test "tree shaking, side-effect import of a module without side effects" =
   with_test_dir
   @@ fun ~write ->
   let _consts = write "consts.js" {|export const X = 1;|} in
@@ -1456,9 +1456,8 @@ let%expect_test "BUG: tree shaking, side-effect import of a module without side 
 import './consts.js';
 export const y = 2;
 |} in
-  (* Expected: [const y = 2; export { y };] *)
   print_bundle_result ~tree_shake:true entry;
-  [%expect {| Failure: Module not found: consts.js |}]
+  [%expect {| const y = 2; export { y }; |}]
 
 let%expect_test "BUG: tree shaking ignores uses inside destructuring patterns" =
   with_test_dir

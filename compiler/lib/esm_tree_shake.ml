@@ -508,10 +508,12 @@ let run (graph : Esm.module_graph) ~(entry_exports : StringSet.t Esm.ModuleId.Ma
             (fun name _ -> ExportSet.mem (module_id, name) !live_exports)
             m.Esm.exports
         in
-        (* Keep the module if it has live statements, or live exports:
-           a pure re-export module has an empty body but its export table
-           is still needed to resolve imports at bundle time. *)
-        if (not (Array.exists ~f:(fun x -> x) arr)) && StringMap.is_empty exports
+        (* Keep every reached module, even when nothing in it is live: the
+           modules importing it still refer to it. This covers pure
+           re-export modules, whose export table is needed to resolve
+           imports at bundle time, and modules imported for their side
+           effects that turn out to have none. *)
+        if not (Esm.ModuleId.Set.mem module_id !reached_modules)
         then None
         else
           let stmts = Esm.ModuleId.Map.find module_id module_stmts in
