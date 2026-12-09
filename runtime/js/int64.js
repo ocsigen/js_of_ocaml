@@ -27,7 +27,6 @@ class MlInt64 {
     this.lo = lo & 0xffffff;
     this.mi = mi & 0xffffff;
     this.hi = hi & 0xffff;
-    this.caml_custom = "_j";
   }
 
   static UNSIGNED_MAX = new MlInt64(0xffffff, 0xffffff, 0xffff);
@@ -270,6 +269,10 @@ class MlInt64 {
     return ((this.mi >>> 8) & 0xffff) | (this.hi << 16);
   }
 }
+// The name of the custom operations (caml_custom_ops), shared by all the
+// values rather than stored in each of them (see
+// compiler/perf-notes/int64/README.md)
+MlInt64.prototype.caml_custom = "_j";
 
 //Provides: caml_int64_ult const
 function caml_int64_ult(x, y) {

@@ -38,9 +38,11 @@ class MlNat {
     // - +1 for the tag
     // - +1 for the custom_ops slot
     this.length = this.data.length + 2;
-    this.caml_custom = "_nat";
   }
 }
+// The name of the custom operations (caml_custom_ops), shared by all the
+// values (see compiler/perf-notes/int64/README.md)
+MlNat.prototype.caml_custom = "_nat";
 
 //Provides: caml_hash_nat
 //Requires: caml_hash_mix_int, num_digits_nat
