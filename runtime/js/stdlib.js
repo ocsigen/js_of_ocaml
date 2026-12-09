@@ -30,33 +30,9 @@ function caml_call_gen(f, args) {
     if (typeof g !== "function") return g;
     return caml_call_gen(g, args.slice(n));
   } else {
-    switch (d) {
-      case 1: {
-        var g = function (x) {
-          var nargs = new Array(argsLen + 1);
-          for (var i = 0; i < argsLen; i++) nargs[i] = args[i];
-          nargs[argsLen] = x;
-          return f(...nargs);
-        };
-        break;
-      }
-      case 2: {
-        var g = function (x, y) {
-          var nargs = new Array(argsLen + 2);
-          for (var i = 0; i < argsLen; i++) nargs[i] = args[i];
-          nargs[argsLen] = x;
-          nargs[argsLen + 1] = y;
-          return f(...nargs);
-        };
-        break;
-      }
-      default: {
-        var g = function (...extra_args) {
-          if (extra_args.length === 0) extra_args = [undefined];
-          return caml_call_gen(f, args.concat(extra_args));
-        };
-      }
-    }
+    // Partial application. Engines call bound functions efficiently, and
+    // their length is the number of missing arguments.
+    var g = f.bind(null, ...args);
     g.l = d;
     return g;
   }
@@ -84,38 +60,10 @@ function caml_call_gen(f, args) {
     };
     return f(...args);
   } else {
+    // Partial application: bind all arguments but the continuation [k]
     argsLen--;
     var k = args[argsLen];
-    switch (d) {
-      case 1: {
-        var g = function (x, y) {
-          var nargs = new Array(argsLen + 2);
-          for (var i = 0; i < argsLen; i++) nargs[i] = args[i];
-          nargs[argsLen] = x;
-          nargs[argsLen + 1] = y;
-          return f(...nargs);
-        };
-        break;
-      }
-      case 2: {
-        var g = function (x, y, z) {
-          var nargs = new Array(argsLen + 3);
-          for (var i = 0; i < argsLen; i++) nargs[i] = args[i];
-          nargs[argsLen] = x;
-          nargs[argsLen + 1] = y;
-          nargs[argsLen + 2] = z;
-          return f(...nargs);
-        };
-        break;
-      }
-      default: {
-        args.length = argsLen;
-        var g = function (...extra_args) {
-          if (extra_args.length === 0) extra_args = [undefined];
-          return caml_call_gen(f, args.concat(extra_args));
-        };
-      }
-    }
+    var g = f.bind(null, ...args.slice(0, argsLen));
     g.l = d + 1;
     return k(g);
   }
@@ -129,7 +77,6 @@ function caml_call_gen(f, args) {
 var caml_call_gen_cps = caml_call_gen;
 
 //Provides: caml_call_gen_tuple (const, shallow)
-//Requires: caml_cps_closure
 //If: effects
 //If: doubletranslate
 //Weakdef
@@ -145,43 +92,15 @@ var caml_call_gen_tuple = (function () {
       if (typeof g !== "function") return g;
       return caml_call_gen_direct(g, args.slice(n));
     } else {
-      var args_ = args.slice();
-      args_.length = argsLen;
-      var direct;
-      switch (d) {
-        case 1: {
-          direct = function (x) {
-            var nargs = new Array(argsLen + 1);
-            for (var i = 0; i < argsLen; i++) nargs[i] = args[i];
-            nargs[argsLen] = x;
-            return f.apply(null, nargs);
-          };
-          break;
-        }
-        case 2: {
-          direct = function (x, y) {
-            var nargs = new Array(argsLen + 2);
-            for (var i = 0; i < argsLen; i++) nargs[i] = args[i];
-            nargs[argsLen] = x;
-            nargs[argsLen + 1] = y;
-            return f.apply(null, nargs);
-          };
-          break;
-        }
-        default: {
-          direct = function (...extra_args) {
-            if (extra_args.length === 0) extra_args = [undefined];
-            return caml_call_gen_direct(f, args.concat(extra_args));
-          };
-        }
+      // Partial application. A function without CPS version cannot
+      // perform an effect, and neither can its partial applications.
+      var g = f.bind(null, ...args);
+      g.l = d;
+      if (f.cps) {
+        g.cps = f.cps.bind(null, ...args);
+        g.cps.l = d + 1;
       }
-      var ret = caml_cps_closure(direct, function (...extra_args) {
-        if (extra_args.length === 0) extra_args = [undefined];
-        return caml_call_gen_cps(f, args_.concat(extra_args));
-      });
-      ret.l = d;
-      ret.cps.l = d + 1;
-      return ret;
+      return g;
     }
   }
   function caml_call_gen_cps(f, args) {
@@ -213,23 +132,15 @@ var caml_call_gen_tuple = (function () {
       };
       return f.cps.apply(null, args);
     } else {
+      // Partial application: bind all arguments but the continuation [k]
       argsLen--;
-      var args_ = args.slice();
-      args_.length = argsLen;
-      var cont = caml_cps_closure(
-        function (...extra_args) {
-          if (extra_args.length === 0) extra_args = [undefined];
-          return caml_call_gen_direct(f, args_.concat(extra_args));
-        },
-        function (...extra_args) {
-          if (extra_args.length === 0) extra_args = [undefined];
-          return caml_call_gen_cps(f, args_.concat(extra_args));
-        },
-      );
       var k = args[argsLen];
-      cont.l = d;
-      cont.cps.l = d + 1;
-      return k(cont);
+      args = args.slice(0, argsLen);
+      var g = f.bind(null, ...args);
+      g.l = d;
+      g.cps = f.cps.bind(null, ...args);
+      g.cps.l = d + 1;
+      return k(g);
     }
   }
   return [caml_call_gen_direct, caml_call_gen_cps];
