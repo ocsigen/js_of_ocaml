@@ -449,6 +449,18 @@ let merge_modules ~dest (modules : Esm.esm_module list) : program =
             then None (* Internal import - will be substituted *)
             else Some (generate_import_statement import, N)))
   in
+  (* Statements binding the imports from [dest] that cannot be replaced by a
+     binding of the merged module: imports of a name that [dest] re-exports
+     from another module, and namespace objects. *)
+  let internal_import_stmts = ref [] in
+  let add_internal_import_stmt stmt =
+    internal_import_stmts := (stmt, N) :: !internal_import_stmts
+  in
+  let import_from source orig local_id =
+    add_internal_import_stmt
+      (generate_import_statement
+         { Esm.source; bindings = [ Esm.ImportNamed (orig, local_id) ] })
+  in
   (* Process each module: filter imports and build substitutions *)
   let processed =
     List.map modules ~f:(fun m ->
@@ -460,19 +472,48 @@ let merge_modules ~dest (modules : Esm.esm_module list) : program =
         (* Build substitution for internal imports *)
         let subst =
           List.fold_left internal_imports ~init:Code.Var.Map.empty ~f:(fun acc import ->
+              let import_named acc orig_name local_id =
+                match resolve_export orig_name, local_id with
+                | `Local target, V v -> Code.Var.Map.add v target acc
+                | `Local _, S _ -> acc
+                | `External (source, orig), _ ->
+                    import_from source orig local_id;
+                    acc
+              in
               List.fold_left import.Esm.bindings ~init:acc ~f:(fun acc binding ->
                   match binding with
-                  | Esm.ImportNamed (orig_name, V v) -> (
-                      match StringMap.find_opt orig_name all_exports with
-                      | Some export -> Code.Var.Map.add v export.Esm.local_ident acc
-                      | None -> acc)
-                  | Esm.ImportDefault (V v) -> (
-                      match StringMap.find_opt "default" all_exports with
-                      | Some export -> Code.Var.Map.add v export.Esm.local_ident acc
-                      | None -> acc)
-                  | _ -> acc))
+                  | Esm.ImportNamed (orig_name, local_id) ->
+                      import_named acc orig_name local_id
+                  | Esm.ImportDefault local_id -> import_named acc "default" local_id
+                  | Esm.ImportNamespace local_id ->
+                      let exports =
+                        List.map (StringMap.bindings all_exports) ~f:(fun (name, _) ->
+                            match resolve_export name with
+                            | `Local target -> name, target
+                            | `External (source, orig) ->
+                                let id = V (Code.Var.fresh_n name) in
+                                import_from source orig id;
+                                name, id)
+                      in
+                      add_internal_import_stmt
+                        (Variable_statement
+                           ( Const
+                           , [ DeclIdent (local_id, Some (namespace_object exports, N)) ]
+                           ));
+                      acc
+                  | Esm.ImportSideEffect -> acc))
         in
         m, subst)
+  in
+  let internal_import_stmts =
+    (* Imports first, then namespace objects *)
+    let imports, others =
+      List.partition (List.rev !internal_import_stmts) ~f:(fun (stmt, _) ->
+          match stmt with
+          | Import _ -> true
+          | _ -> false)
+    in
+    imports @ others
   in
   let body_stmts =
     List.concat_map processed ~f:(fun (m, subst) ->
@@ -539,4 +580,4 @@ let merge_modules ~dest (modules : Esm.esm_module list) : program =
                 , N )
             end))
   in
-  import_stmts @ body_stmts @ export_stmts @ star_export_stmts
+  import_stmts @ internal_import_stmts @ body_stmts @ export_stmts @ star_export_stmts

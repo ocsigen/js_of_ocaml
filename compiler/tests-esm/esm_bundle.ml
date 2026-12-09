@@ -1638,26 +1638,54 @@ export const local = 1;
     export * from "./star.js";
     |}]
 
-let%expect_test "BUG: merge_modules drops imports it cannot substitute" =
-  let resolve _ = Some (Esm.ModuleId.of_path "bundle.js") in
-  let m1 = analyze_js ~resolve "a.js" {|export const foo = 42;|} in
-  let m2 =
+let%expect_test "merge_modules with imports that cannot be substituted" =
+  let resolve specifier =
+    (* [./a.js] and [./b.js] are merged into [bundle.js] *)
+    match specifier with
+    | "./a.js" | "./b.js" -> Some (Esm.ModuleId.of_path "bundle.js")
+    | _ -> Some (Esm.ModuleId.of_path specifier)
+  in
+  let a =
+    analyze_js
+      ~resolve
+      "a.js"
+      {|
+export const foo = 42;
+export { ext } from './ext.js';
+|}
+  in
+  let b =
     analyze_js
       ~resolve
       "b.js"
       {|
 import * as rt from './a.js';
-import { missing } from './c.js';
-export function useFoo() { return rt.foo + missing; }
+import { ext } from './a.js';
+export function useFoo() { return rt.foo + ext + Object.keys(rt).length; }
 |}
   in
-  (* Expected: [rt] and [missing] are bound *)
-  print_result (fun () -> Esm_bundle.merge_modules ~dest:"bundle.js" [ m1; m2 ]);
+  print_result (fun () -> Esm_bundle.merge_modules ~dest:"bundle.js" [ a; b ]);
   [%expect
     {|
-    Some variables escaped (#2) or were not named (#0). Use [--debug js_assign] for more info.
-    Assertion failed in js_assign.ml
-    |}]
+    import { ext as ext$0 } from "./ext.js";
+    import { ext } from "./ext.js";
+    const
+     rt =
+       {get ext(){return ext$0;},
+        get foo(){return foo;},
+        get useFoo(){return useFoo;}};
+    const foo = 42;
+    function useFoo(){return rt.foo + ext + Object.keys(rt).length;}
+    export { foo };
+    export { ext } from "./ext.js";
+    export { useFoo };
+    |}];
+  let b = analyze_js ~resolve "b.js" {|
+import { missing } from './a.js';
+missing();
+|} in
+  print_result (fun () -> Esm_bundle.merge_modules ~dest:"bundle.js" [ a; b ]);
+  [%expect {| Failure: No export 'missing' in bundle.js |}]
 
 let%expect_test "BUG: script_to_module ignores conditions and aliases" =
   let lexer =
