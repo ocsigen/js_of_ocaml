@@ -1261,13 +1261,16 @@ let replace_substring ~sub ~by s =
 
 let print_bundle_result ~tree_shake entry =
   match
-    Esm_bundle.bundle_modules
-      ~parse:parse_file
-      ~resolve
-      ~entry_points:[ entry ]
-      ~tree_shake
+    bundle_to_string
+      (Esm_bundle.bundle_modules
+         ~parse:parse_file
+         ~resolve
+         ~entry_points:[ entry ]
+         ~tree_shake)
   with
-  | bundled -> print_endline (bundle_to_string bundled)
+  | output -> print_endline output
+  | exception Assert_failure (file, _, _) ->
+      Printf.printf "Assertion failed in %s\n" (Filename.basename file)
   | exception Failure msg ->
       (* Normalize separators and drop the temporary directory prefix so
          that error messages are stable across platforms *)
@@ -1433,3 +1436,237 @@ let%expect_test "merge_modules deduplicates conflicting export names" =
   print_endline (bundle_to_string merged);
   [%expect
     {| function f(){return "from a";} function f$0(){return "from b";} export { f }; |}]
+
+(* ========== Known issues ==========
+
+   The tests below record the current, incorrect, behavior. *)
+
+let print_result f =
+  match bundle_to_string (f ()) with
+  | output -> print_endline output
+  | exception Assert_failure (file, _, _) ->
+      Printf.printf "Assertion failed in %s\n" (Filename.basename file)
+  | exception Failure msg -> Printf.printf "Failure: %s\n" msg
+
+let%expect_test "BUG: tree shaking, side-effect import of a module without side effects" =
+  with_test_dir
+  @@ fun ~write ->
+  let _consts = write "consts.js" {|export const X = 1;|} in
+  let entry = write "bare.js" {|
+import './consts.js';
+export const y = 2;
+|} in
+  (* Expected: [const y = 2; export { y };] *)
+  print_bundle_result ~tree_shake:true entry;
+  [%expect {| Failure: Module not found: consts.js |}]
+
+let%expect_test "BUG: tree shaking ignores uses inside destructuring patterns" =
+  with_test_dir
+  @@ fun ~write ->
+  let entry =
+    write
+      "pattern.js"
+      {|
+function fallback() { return 1; }
+const KEY = "k";
+export const { a = fallback() } = globalThis.opts;
+export const { [KEY]: b } = globalThis.opts;
+|}
+  in
+  (* Expected: [fallback] and [KEY] are kept *)
+  print_bundle_result ~tree_shake:true entry;
+  [%expect
+    {|
+    Some variables escaped (#2) or were not named (#0). Use [--debug js_assign] for more info.
+    Assertion failed in js_assign.ml
+    |}]
+
+let%expect_test "BUG: reading a missing property of a namespace import" =
+  with_test_dir
+  @@ fun ~write ->
+  let _lib = write "lib.js" {|export const x = 1;|} in
+  let entry =
+    write
+      "optional.js"
+      {|
+import * as lib from './lib.js';
+export const r = lib.optionalHook ? lib.optionalHook() : lib.x;
+|}
+  in
+  (* Expected: [lib.optionalHook] evaluates to [undefined] *)
+  print_bundle_result ~tree_shake:false entry;
+  [%expect {| Failure: No export 'optionalHook' in lib.js |}]
+
+let%expect_test "BUG: namespace objects are not live bindings" =
+  with_test_dir
+  @@ fun ~write ->
+  let _m = write "m.js" {|
+export let count = 0;
+export function inc() { count++; }
+|} in
+  let entry =
+    write
+      "live.js"
+      {|
+import * as m from './m.js';
+m.inc();
+export const values = Object.values(m);
+|}
+  in
+  (* Expected: [m.count] is read when accessed (it is 1 here), not when the
+     namespace object is built *)
+  print_bundle_result ~tree_shake:false entry;
+  [%expect
+    {|
+    let count = 0;
+    function inc(){count++;}
+    const m = {inc: inc, count: count};
+    m.inc();
+    const values = Object.values(m);
+    export { values };
+    |}]
+
+let%expect_test "BUG: namespace object reads uninitialized bindings in a cycle" =
+  with_test_dir
+  @@ fun ~write ->
+  let _b =
+    write
+      "nsb.js"
+      {|
+import { register } from './nsa.js';
+export const x = 1;
+register();
+|}
+  in
+  let entry =
+    write
+      "nsa.js"
+      {|
+import * as b from './nsb.js';
+export function register() { return Object.keys(b); }
+|}
+  in
+  (* Expected: [register] can be called while [nsb.js] is evaluated; here it
+     reads [b] before its declaration *)
+  print_bundle_result ~tree_shake:false entry;
+  [%expect
+    {|
+    const x = 1;
+    register();
+    const b = {x: x};
+    function register(){return Object.keys(b);}
+    export { register };
+    |}]
+
+let%expect_test "BUG: namespace used inside the index of a dynamic access" =
+  with_test_dir
+  @@ fun ~write ->
+  let _h = write "h.js" {|export function go() { return 1; }|} in
+  let _t = write "t.js" {|
+export const KEY = "go";
+export function init() {}
+|} in
+  let entry =
+    write
+      "index.js"
+      {|
+import * as handlers from './h.js';
+import * as T from './t.js';
+T.init();
+export const r = handlers[T.KEY]();
+|}
+  in
+  (* Expected: [T.KEY] is resolved to [KEY] *)
+  print_bundle_result ~tree_shake:false entry;
+  [%expect
+    {|
+    Some variables escaped (#1) or were not named (#0). Use [--debug js_assign] for more info.
+    Assertion failed in js_assign.ml
+    |}]
+
+let%expect_test "BUG: entry points exporting the same name" =
+  with_test_dir
+  @@ fun ~write ->
+  let a = write "entrya.js" {|export function init() { return "a"; }|} in
+  let b = write "entryb.js" {|export function init() { return "b"; }|} in
+  (* Expected: an error, or a single export of [init] *)
+  print_result (fun () ->
+      Esm_bundle.bundle_modules
+        ~parse:parse_file
+        ~resolve
+        ~entry_points:[ a; b ]
+        ~tree_shake:false);
+  [%expect
+    {|
+    function init(){return "a";}
+    function init$0(){return "b";}
+    export { init };
+    export { init$0 as init };
+    |}]
+
+let%expect_test "BUG: merge_modules with re-exports" =
+  let resolve specifier = Some (Esm.ModuleId.of_path specifier) in
+  let m1 = analyze_js ~resolve "a.js" {|export { helper } from './other.js';|} in
+  let m2 = analyze_js ~resolve "b.js" {|export * from './star.js';|} in
+  (* Expected: both re-exports are preserved *)
+  print_result (fun () -> Esm_bundle.merge_modules ~dest:"bundle.js" [ m1; m2 ]);
+  [%expect
+    {|
+    Some variables escaped (#0) or were not named (#1). Use [--debug js_assign] for more info.
+    Assertion failed in js_assign.ml
+    |}]
+
+let%expect_test "BUG: merge_modules drops imports it cannot substitute" =
+  let resolve _ = Some (Esm.ModuleId.of_path "bundle.js") in
+  let m1 = analyze_js ~resolve "a.js" {|export const foo = 42;|} in
+  let m2 =
+    analyze_js
+      ~resolve
+      "b.js"
+      {|
+import * as rt from './a.js';
+import { missing } from './c.js';
+export function useFoo() { return rt.foo + missing; }
+|}
+  in
+  (* Expected: [rt] and [missing] are bound *)
+  print_result (fun () -> Esm_bundle.merge_modules ~dest:"bundle.js" [ m1; m2 ]);
+  [%expect
+    {|
+    Some variables escaped (#2) or were not named (#0). Use [--debug js_assign] for more info.
+    Assertion failed in js_assign.ml
+    |}]
+
+let%expect_test "BUG: script_to_module ignores conditions and aliases" =
+  let lexer =
+    Parse_js.Lexer.of_string
+      {|
+//Provides: caml_foo
+//If: js-string
+function caml_foo() { return 1; }
+
+//Provides: caml_foo
+//If: !js-string
+function caml_foo() { return 2; }
+
+//Provides: caml_bar
+//Alias: caml_baz
+function caml_bar() { return 3; }
+|}
+  in
+  let p, toks = Parse_js.parse' `Script lexer in
+  let fragments = Linker.Fragment.attach_annot p toks in
+  (* Expected: a single [caml_foo], and [caml_baz] exported *)
+  print_result (fun () ->
+      Linker.Fragment.script_to_module
+        ~runtime_import:(Utf8_string.of_string_exn "./runtime.js")
+        fragments);
+  [%expect
+    {|
+    function caml_foo(){return 1;}
+    export { caml_foo };
+    function caml_foo(){return 2;}
+    export { caml_foo };
+    function caml_bar(){return 3;}
+    export { caml_bar };
+    |}]
