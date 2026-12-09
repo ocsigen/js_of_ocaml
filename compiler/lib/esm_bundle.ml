@@ -107,8 +107,10 @@ class collect_namespace_accesses (namespace_vars : Code.Var.Set.t) =
       | EAccess (EVar (V v), _, EStr (Utf8 field)) when Code.Var.Set.mem v namespace_vars
         -> self#add_field_access v field
       (* ns[expr] - dynamic access, cannot optimize *)
-      | EAccess (EVar (V v), _, _) when Code.Var.Set.mem v namespace_vars ->
-          self#mark_cannot_optimize v
+      | EAccess (EVar (V v), _, idx) when Code.Var.Set.mem v namespace_vars ->
+          self#mark_cannot_optimize v;
+          (* The index can itself use a namespace *)
+          self#expression idx
       (* EVar ns - namespace used as a value (not a field access) *)
       | EVar (V v) when Code.Var.Set.mem v namespace_vars -> self#mark_cannot_optimize v
       | _ -> super#expression e

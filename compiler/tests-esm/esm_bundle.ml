@@ -1560,7 +1560,7 @@ export function register() { return Object.keys(b); }
     export { register };
     |}]
 
-let%expect_test "BUG: namespace used inside the index of a dynamic access" =
+let%expect_test "namespace used inside the index of a dynamic access" =
   with_test_dir
   @@ fun ~write ->
   let _h = write "h.js" {|export function go() { return 1; }|} in
@@ -1578,12 +1578,16 @@ T.init();
 export const r = handlers[T.KEY]();
 |}
   in
-  (* Expected: [T.KEY] is resolved to [KEY] *)
   print_bundle_result ~tree_shake:false entry;
   [%expect
     {|
-    Some variables escaped (#1) or were not named (#0). Use [--debug js_assign] for more info.
-    Assertion failed in js_assign.ml
+    function go(){return 1;}
+    const KEY = "go";
+    function init(){}
+    const handlers = {go: go};
+    init();
+    const r = handlers[KEY]();
+    export { r };
     |}]
 
 let%expect_test "BUG: entry points exporting the same name" =
