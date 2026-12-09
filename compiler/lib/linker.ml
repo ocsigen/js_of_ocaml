@@ -292,42 +292,123 @@ module Fragment = struct
     in
     p
 
-  let script_to_module ~runtime_import p =
+  let script_to_module ~target_env ~runtime_import p =
     let open! Javascript in
-    List.concat_map p ~f:(fun (annots, code) ->
-        (* Extract provides and requires from annotations *)
-        let provides, requires =
-          List.fold_left annots ~init:(None, []) ~f:(fun (prov, reqs) ((_, a), _pi) ->
-              match a with
-              | `Provides (name, _, _) -> Some name, reqs
-              | `Requires names -> prov, names @ reqs
-              | _ -> prov, reqs)
-        in
-        (* Build import statement if there are requires *)
-        let import_stmt =
-          match requires with
-          | [] -> []
-          | _ ->
-              let named =
-                List.map requires ~f:(fun name ->
-                    let utf8 = Utf8_string.of_string_exn name in
-                    utf8, ident utf8)
-              in
-              let imp =
-                { from = runtime_import; kind = Named (None, named); withClause = None }
-              in
-              [ Import (imp, Parse_info.zero), N ]
-        in
-        (* Build export statement if there's a provides *)
+    (* Select the fragments like [load_fragment] does: drop those whose
+       conditions do not hold, and keep a single definition of each name. *)
+    let selected =
+      List.fold_left p ~init:[] ~f:(fun acc (annots, code) ->
+          let provides, requires, enabled, fragment_target, aliases =
+            List.fold_left
+              annots
+              ~init:(None, [], true, None, [])
+              ~f:(fun (prov, reqs, enabled, target, aliases) ((_, a), _pi) ->
+                match a with
+                | `Provides (name, _, _) -> Some name, reqs, enabled, target, aliases
+                | `Requires names -> prov, reqs @ names, enabled, target, aliases
+                | `Version l -> prov, reqs, enabled && version_match l, target, aliases
+                | `Alias name -> prov, reqs, enabled, target, name :: aliases
+                | `If name when Option.is_some (Target_env.of_string name) ->
+                    prov, reqs, enabled, Target_env.of_string name, aliases
+                | (`If v | `Ifnot v) as i -> (
+                    match StringMap.find_opt v allowed_flags with
+                    | None -> prov, reqs, enabled, target, aliases
+                    | Some flag ->
+                        let expected =
+                          match i with
+                          | `If _ -> true
+                          | `Ifnot _ -> false
+                        in
+                        ( prov
+                        , reqs
+                        , enabled && Bool.equal (flag ()) expected
+                        , target
+                        , aliases ))
+                | `Weakdef | `Always | `Deprecated _ ->
+                    prov, reqs, enabled, target, aliases)
+          in
+          let fragment_target =
+            Option.value ~default:Target_env.Isomorphic fragment_target
+          in
+          let fragment = provides, requires, fragment_target, List.rev aliases, code in
+          let target_matches =
+            match (fragment_target : Target_env.t), (target_env : Target_env.t) with
+            | Isomorphic, _ | Nodejs, Nodejs | Browser, Browser -> true
+            | (Nodejs | Browser), _ -> false
+          in
+          if not (enabled && target_matches)
+          then acc
+          else
+            match provides with
+            | None -> fragment :: acc
+            | Some name -> (
+                let same_name (provides', _, _, _, _) =
+                  match provides' with
+                  | Some name' -> String.equal name name'
+                  | None -> false
+                in
+                match List.find_opt ~f:same_name acc with
+                | None -> fragment :: acc
+                | Some (_, _, previous_target, _, _) -> (
+                    match (previous_target : Target_env.t), fragment_target with
+                    (* A definition specific to the target environment is not
+                       overridden by a generic one *)
+                    | (Nodejs | Browser), Isomorphic -> acc
+                    (* Otherwise, the last definition wins *)
+                    | _, _ -> fragment :: List.filter acc ~f:(fun f -> not (same_name f)))
+                ))
+      |> List.rev
+    in
+    (* Names defined in this file are not imported *)
+    let provided =
+      List.fold_left
+        selected
+        ~init:StringSet.empty
+        ~f:(fun acc (provides, _, _, aliases, _) ->
+          let acc =
+            match provides with
+            | Some name -> StringSet.add name acc
+            | None -> acc
+          in
+          List.fold_left aliases ~init:acc ~f:(fun acc alias -> StringSet.add alias acc))
+    in
+    (* A single import statement: importing a name twice is an error *)
+    let import_stmt =
+      let _, requires =
+        List.fold_left selected ~init:(provided, []) ~f:(fun acc (_, requires, _, _, _) ->
+            List.fold_left requires ~init:acc ~f:(fun (seen, l) name ->
+                if StringSet.mem name seen
+                then seen, l
+                else StringSet.add name seen, name :: l))
+      in
+      match List.rev requires with
+      | [] -> []
+      | requires ->
+          let named =
+            List.map requires ~f:(fun name ->
+                let utf8 = Utf8_string.of_string_exn name in
+                utf8, ident utf8)
+          in
+          let imp =
+            { from = runtime_import; kind = Named (None, named); withClause = None }
+          in
+          [ Import (imp, Parse_info.zero), N ]
+    in
+    import_stmt
+    @ List.concat_map selected ~f:(fun (provides, _, _, aliases, code) ->
+        (* Export the provided name, under its own name and its aliases *)
         let export_stmt =
           match provides with
           | None -> []
           | Some name ->
-              let utf8 = Utf8_string.of_string_exn name in
-              let id = ident utf8 in
-              [ Export (ExportNames [ id, utf8 ], Parse_info.zero), N ]
+              let id = ident (Utf8_string.of_string_exn name) in
+              let names =
+                List.map (name :: aliases) ~f:(fun name ->
+                    id, Utf8_string.of_string_exn name)
+              in
+              [ Export (ExportNames names, Parse_info.zero), N ]
         in
-        import_stmt @ code @ export_stmt)
+        code @ export_stmt)
 
   let parse_from_lex ~filename lex =
     let program =

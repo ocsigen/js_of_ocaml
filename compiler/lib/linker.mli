@@ -41,7 +41,8 @@ module Fragment : sig
       annotations preceding them. *)
 
   val script_to_module :
-       runtime_import:Utf8_string.t
+       target_env:Target_env.t
+    -> runtime_import:Utf8_string.t
     -> ((Js_token.Annot.t * Parse_info.t) list * Javascript.statement_list) list
     -> Javascript.program
 end

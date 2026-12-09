@@ -1687,36 +1687,64 @@ missing();
   print_result (fun () -> Esm_bundle.merge_modules ~dest:"bundle.js" [ a; b ]);
   [%expect {| Failure: No export 'missing' in bundle.js |}]
 
-let%expect_test "BUG: script_to_module ignores conditions and aliases" =
+let%expect_test "script_to_module selects fragments and exports aliases" =
   let lexer =
     Parse_js.Lexer.of_string
       {|
 //Provides: caml_foo
+//Requires: caml_dep, caml_bar
 //If: js-string
-function caml_foo() { return 1; }
+function caml_foo() { return caml_dep() + caml_bar(); }
 
 //Provides: caml_foo
 //If: !js-string
 function caml_foo() { return 2; }
 
 //Provides: caml_bar
+//Requires: caml_dep
 //Alias: caml_baz
-function caml_bar() { return 3; }
+function caml_bar() { return caml_dep(); }
+
+//Provides: caml_env
+function caml_env() { return "generic"; }
+
+//Provides: caml_env
+//If: browser
+function caml_env() { return "browser"; }
+
+//Provides: caml_env
+//If: nodejs
+function caml_env() { return "node"; }
 |}
   in
   let p, toks = Parse_js.parse' `Script lexer in
   let fragments = Linker.Fragment.attach_annot p toks in
-  (* Expected: a single [caml_foo], and [caml_baz] exported *)
-  print_result (fun () ->
-      Linker.Fragment.script_to_module
-        ~runtime_import:(Utf8_string.of_string_exn "./runtime.js")
-        fragments);
+  let convert target_env =
+    print_result (fun () ->
+        Linker.Fragment.script_to_module
+          ~target_env
+          ~runtime_import:(Utf8_string.of_string_exn "./runtime.js")
+          fragments)
+  in
+  convert Target_env.Isomorphic;
   [%expect
     {|
-    function caml_foo(){return 1;}
+    import { caml_dep } from "./runtime.js";
+    function caml_foo(){return caml_dep() + caml_bar();}
     export { caml_foo };
-    function caml_foo(){return 2;}
+    function caml_bar(){return caml_dep();}
+    export { caml_bar, caml_bar as caml_baz };
+    function caml_env(){return "generic";}
+    export { caml_env };
+    |}];
+  convert Target_env.Nodejs;
+  [%expect
+    {|
+    import { caml_dep } from "./runtime.js";
+    function caml_foo(){return caml_dep() + caml_bar();}
     export { caml_foo };
-    function caml_bar(){return 3;}
-    export { caml_bar };
+    function caml_bar(){return caml_dep();}
+    export { caml_bar, caml_bar as caml_baz };
+    function caml_env(){return "node";}
+    export { caml_env };
     |}]
