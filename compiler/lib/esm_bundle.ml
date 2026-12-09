@@ -241,6 +241,22 @@ let optimize_namespace_imports
     in
     { m with imports; body }
 
+(* Build a namespace object: one getter per export, in the order of the
+   export names. Getters make the properties live bindings, and they allow
+   creating the object before the exported bindings are initialized. *)
+let namespace_object (exports : (string * ident) list) : expression =
+  EObj
+    (List.map exports ~f:(fun (name, source_ident) ->
+         let name_utf8 = Utf8_string.of_string_exn name in
+         let pn = if is_ident name then PNI name_utf8 else PNS name_utf8 in
+         PropertyMethod
+           ( pn
+           , MethodGet
+               ( { async = false; generator = false }
+               , list []
+               , [ Return_statement (Some (EVar source_ident), N), N ]
+               , N ) )))
+
 (* Generate bindings only for namespace imports, which require object creation *)
 let generate_namespace_bindings
     (m : Esm.esm_module)
@@ -255,19 +271,14 @@ let generate_namespace_bindings
           match binding with
           | Esm.ImportNamespace local_id ->
               (* Create object with all exports *)
-              let props =
-                StringMap.fold
-                  (fun name export acc ->
-                    let source_ident = Esm.resolve_reexport all_modules export in
-                    let name_utf8 = Utf8_string.of_string_exn name in
-                    let pn = if is_ident name then PNI name_utf8 else PNS name_utf8 in
-                    Property (pn, EVar source_ident) :: acc)
-                  source_module.exports
-                  []
+              let exports =
+                List.map
+                  (StringMap.bindings source_module.exports)
+                  ~f:(fun (name, export) -> name, Esm.resolve_reexport all_modules export)
               in
               Some
                 ( Variable_statement
-                    (Const, [ DeclIdent (local_id, Some (EObj props, N)) ])
+                    (Const, [ DeclIdent (local_id, Some (namespace_object exports, N)) ])
                 , N )
           | Esm.ImportNamed _ | Esm.ImportDefault _ | Esm.ImportSideEffect -> None))
 
@@ -292,10 +303,10 @@ let apply_import_substitutions subst stmts =
 
 let bundle (graph : Esm.module_graph) ~(entry_points : Esm.ModuleId.t list) : program =
   let sorted = Esm.evaluation_order graph ~roots:entry_points in
-  let body_stmts =
-    List.concat_map sorted ~f:(fun id ->
+  let stmts =
+    List.map sorted ~f:(fun id ->
         match Esm.ModuleId.Map.find_opt id graph.modules with
-        | None -> []
+        | None -> [], []
         | Some m ->
             (* Optimize namespace imports: convert `ns.field` to named imports *)
             let m = optimize_namespace_imports ~modules:graph.modules m in
@@ -304,8 +315,13 @@ let bundle (graph : Esm.module_graph) ~(entry_points : Esm.ModuleId.t list) : pr
             let body = apply_import_substitutions subst m.body in
             (* Generate namespace bindings (only for non-optimized namespaces) *)
             let namespace_stmts = generate_namespace_bindings m graph.modules in
-            namespace_stmts @ body)
+            namespace_stmts, body)
   in
+  (* Namespace objects exist before any module is evaluated: with an import
+     cycle, a module can be used before the modules importing it have been
+     evaluated. So, they are all created first. *)
+  let namespace_stmts = List.concat_map stmts ~f:fst in
+  let body_stmts = List.concat_map stmts ~f:snd in
   (* Generate export statements for entry point modules *)
   let export_stmts =
     List.concat_map entry_points ~f:(fun entry_id ->
@@ -322,7 +338,7 @@ let bundle (graph : Esm.module_graph) ~(entry_points : Esm.ModuleId.t list) : pr
               m.exports
               [])
   in
-  body_stmts @ export_stmts
+  namespace_stmts @ body_stmts @ export_stmts
 
 (* ========== Convenience Function ========== *)
 

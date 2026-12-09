@@ -464,9 +464,7 @@ export function test() { return Lib["foo"] + Lib["bar"]; }
   let bundled = Esm_bundle.bundle graph ~entry_points:[ entry_id ] in
   let output = bundle_to_string bundled in
   print_endline output;
-  let has_object =
-    contains_substring output "{foo:" || contains_substring output "{ foo:"
-  in
+  let has_object = contains_substring output "const Lib = {" in
   Printf.printf "Namespace object created: %b\n" has_object;
   [%expect
     {|
@@ -496,15 +494,13 @@ export function test() { return useNamespace(Lib); }
   let bundled = Esm_bundle.bundle graph ~entry_points:[ entry_id ] in
   let output = bundle_to_string bundled in
   print_endline output;
-  let has_object =
-    contains_substring output "{bar:" || contains_substring output "{foo:"
-  in
+  let has_object = contains_substring output "const Lib = {" in
   Printf.printf "Namespace object created: %b\n" has_object;
   [%expect
     {|
+    const Lib = {get bar(){return bar;}, get foo(){return foo;}};
     const foo = 1;
     const bar = 2;
-    const Lib = {foo: foo, bar: bar};
     function useNamespace(ns){return ns.foo;}
     function test(){return useNamespace(Lib);}
     export { test };
@@ -529,15 +525,13 @@ export function test(key) { return Lib[key]; }
   let bundled = Esm_bundle.bundle graph ~entry_points:[ entry_id ] in
   let output = bundle_to_string bundled in
   print_endline output;
-  let has_object =
-    contains_substring output "{bar:" || contains_substring output "{foo:"
-  in
+  let has_object = contains_substring output "const Lib = {" in
   Printf.printf "Namespace object created: %b\n" has_object;
   [%expect
     {|
+    const Lib = {get bar(){return bar;}, get foo(){return foo;}};
     const foo = 1;
     const bar = 2;
-    const Lib = {foo: foo, bar: bar};
     function test(key){return Lib[key];}
     export { test };
 
@@ -1294,7 +1288,12 @@ export function f() { return x; }
   let entry = write "star_as.js" {|export * as ns from './a.js';|} in
   print_bundle_result ~tree_shake:false entry;
   [%expect
-    {| const x = 1; function f(){return x;} const ns = {x: x, f: f}; export { ns }; |}]
+    {|
+    const ns = {get f(){return f;}, get x(){return x;}};
+    const x = 1;
+    function f(){return x;}
+    export { ns };
+    |}]
 
 let%expect_test "re-export an imported binding" =
   with_test_dir
@@ -1395,7 +1394,13 @@ export { ns };
 |}
   in
   print_bundle_result ~tree_shake:false entry;
-  [%expect {| const x = 1; const ns = {x: x}; console.log(ns.x); export { ns }; |}]
+  [%expect
+    {|
+    const ns = {get x(){return x;}};
+    const x = 1;
+    console.log(ns.x);
+    export { ns };
+    |}]
 
 let%expect_test "tree shaking preserves side effects of re-exporting modules" =
   with_test_dir
@@ -1498,7 +1503,7 @@ export const r = lib.optionalHook ? lib.optionalHook() : lib.x;
   print_bundle_result ~tree_shake:false entry;
   [%expect {| const x = 1; const r = void 0 ? (void 0)() : x; export { r }; |}]
 
-let%expect_test "BUG: namespace objects are not live bindings" =
+let%expect_test "namespace objects are live bindings" =
   with_test_dir
   @@ fun ~write ->
   let _m = write "m.js" {|
@@ -1514,20 +1519,18 @@ m.inc();
 export const values = Object.values(m);
 |}
   in
-  (* Expected: [m.count] is read when accessed (it is 1 here), not when the
-     namespace object is built *)
   print_bundle_result ~tree_shake:false entry;
   [%expect
     {|
+    const m = {get count(){return count;}, get inc(){return inc;}};
     let count = 0;
     function inc(){count++;}
-    const m = {inc: inc, count: count};
     m.inc();
     const values = Object.values(m);
     export { values };
     |}]
 
-let%expect_test "BUG: namespace object reads uninitialized bindings in a cycle" =
+let%expect_test "namespace object used in a cycle before its importer is evaluated" =
   with_test_dir
   @@ fun ~write ->
   let _b =
@@ -1547,14 +1550,12 @@ import * as b from './nsb.js';
 export function register() { return Object.keys(b); }
 |}
   in
-  (* Expected: [register] can be called while [nsb.js] is evaluated; here it
-     reads [b] before its declaration *)
   print_bundle_result ~tree_shake:false entry;
   [%expect
     {|
+    const b = {get x(){return x;}};
     const x = 1;
     register();
-    const b = {x: x};
     function register(){return Object.keys(b);}
     export { register };
     |}]
@@ -1580,10 +1581,10 @@ export const r = handlers[T.KEY]();
   print_bundle_result ~tree_shake:false entry;
   [%expect
     {|
+    const handlers = {get go(){return go;}};
     function go(){return 1;}
     const KEY = "go";
     function init(){}
-    const handlers = {go: go};
     init();
     const r = handlers[KEY]();
     export { r };
