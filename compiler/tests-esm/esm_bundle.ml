@@ -1602,16 +1602,40 @@ let%expect_test "entry points exporting the same name" =
   print_bundle_results ~tree_shake:false [ a; b ];
   [%expect {| const shared = 1; export { shared }; |}]
 
-let%expect_test "BUG: merge_modules with re-exports" =
-  let resolve specifier = Some (Esm.ModuleId.of_path specifier) in
-  let m1 = analyze_js ~resolve "a.js" {|export { helper } from './other.js';|} in
-  let m2 = analyze_js ~resolve "b.js" {|export * from './star.js';|} in
-  (* Expected: both re-exports are preserved *)
+let%expect_test "merge_modules with re-exports" =
+  let resolve specifier =
+    (* [./a.js] and [./b.js] are merged into [bundle.js] *)
+    match specifier with
+    | "./a.js" | "./b.js" -> Some (Esm.ModuleId.of_path "bundle.js")
+    | _ -> Some (Esm.ModuleId.of_path specifier)
+  in
+  let m1 =
+    analyze_js
+      ~resolve
+      "a.js"
+      {|
+export { helper } from './other.js';
+export { local as renamed } from './b.js';
+|}
+  in
+  let m2 =
+    analyze_js
+      ~resolve
+      "b.js"
+      {|
+export * from './star.js';
+export * from './a.js';
+export const local = 1;
+|}
+  in
   print_result (fun () -> Esm_bundle.merge_modules ~dest:"bundle.js" [ m1; m2 ]);
   [%expect
     {|
-    Some variables escaped (#0) or were not named (#1). Use [--debug js_assign] for more info.
-    Assertion failed in js_assign.ml
+    const local = 1;
+    export { local as renamed };
+    export { helper } from "./other.js";
+    export { local };
+    export * from "./star.js";
     |}]
 
 let%expect_test "BUG: merge_modules drops imports it cannot substitute" =

@@ -425,6 +425,22 @@ let merge_modules ~dest (modules : Esm.esm_module list) : program =
           m.Esm.exports
           acc)
   in
+  (* Resolve a name exported by the merged module to the binding it denotes,
+     following re-exports from [dest] itself. *)
+  let rec resolve_export ~visited name =
+    match StringMap.find_opt name all_exports with
+    | None -> failwith (Printf.sprintf "No export '%s' in %s" name dest)
+    | Some export -> (
+        match export.Esm.kind with
+        | Esm.Export_reexport (source, orig) when Esm.ModuleId.equal source dest_id ->
+            if StringSet.mem name visited
+            then failwith (Printf.sprintf "Cyclic re-export of '%s' in %s" name dest)
+            else resolve_export ~visited:(StringSet.add name visited) orig
+        | Esm.Export_reexport (source, orig) -> `External (source, orig)
+        | Esm.Export_var | Esm.Export_fun | Esm.Export_class ->
+            `Local export.Esm.local_ident)
+  in
+  let resolve_export name = resolve_export ~visited:StringSet.empty name in
   (* Collect external imports (not from dest) and generate import statements *)
   let import_stmts =
     List.concat_map modules ~f:(fun m ->
@@ -462,12 +478,20 @@ let merge_modules ~dest (modules : Esm.esm_module list) : program =
     List.concat_map processed ~f:(fun (m, subst) ->
         apply_import_substitutions subst m.Esm.body)
   in
-  (* Collect exports from all modules. An export may reference an import
-     binding from [dest]: substitute it like the body. Duplicate export names
-     across modules would be a JavaScript syntax error: keep the first one,
-     consistent with the "first wins" rule used for import resolution. *)
+  (* Collect exports from all modules. Duplicate export names across modules
+     would be a JavaScript syntax error: keep the first one, consistent with
+     the "first wins" rule used for import resolution. A re-export from
+     [dest] denotes a binding of the merged module; a re-export from another
+     module is kept as such. *)
   let export_stmts =
     let seen = ref StringSet.empty in
+    let export_from source orig exported_name =
+      ExportFrom
+        { kind = Export_names [ Utf8_string.of_string_exn orig, exported_name ]
+        ; from = Utf8_string.of_string_exn (Esm.ModuleId.to_path source)
+        ; withClause = None
+        }
+    in
     List.concat_map processed ~f:(fun (m, subst) ->
         StringMap.fold
           (fun name export acc ->
@@ -475,19 +499,44 @@ let merge_modules ~dest (modules : Esm.esm_module list) : program =
             then acc
             else begin
               seen := StringSet.add name !seen;
-              let local_ident =
-                match export.Esm.local_ident with
-                | V v -> (
-                    match Code.Var.Map.find_opt v subst with
-                    | Some target -> target
-                    | None -> export.Esm.local_ident)
-                | S _ -> export.Esm.local_ident
-              in
               let exported_name = Utf8_string.of_string_exn export.Esm.exported_name in
-              (Export (ExportNames [ local_ident, exported_name ], Parse_info.zero), N)
-              :: acc
+              let export_stmt =
+                match resolve_export name with
+                | `External (source, orig) -> export_from source orig exported_name
+                | `Local local_ident ->
+                    let local_ident =
+                      match local_ident with
+                      | V v -> (
+                          match Code.Var.Map.find_opt v subst with
+                          | Some target -> target
+                          | None -> local_ident)
+                      | S _ -> local_ident
+                    in
+                    ExportNames [ local_ident, exported_name ]
+              in
+              (Export (export_stmt, Parse_info.zero), N) :: acc
             end)
           m.Esm.exports
           [])
   in
-  import_stmts @ body_stmts @ export_stmts
+  (* [export * from] another module is kept; from [dest], it is redundant *)
+  let star_export_stmts =
+    let seen = ref Esm.ModuleId.Set.empty in
+    List.concat_map modules ~f:(fun m ->
+        List.filter_map m.Esm.star_exports ~f:(fun source ->
+            if Esm.ModuleId.equal source dest_id || Esm.ModuleId.Set.mem source !seen
+            then None
+            else begin
+              seen := Esm.ModuleId.Set.add source !seen;
+              Some
+                ( Export
+                    ( ExportFrom
+                        { kind = Export_all None
+                        ; from = Utf8_string.of_string_exn (Esm.ModuleId.to_path source)
+                        ; withClause = None
+                        }
+                    , Parse_info.zero )
+                , N )
+            end))
+  in
+  import_stmts @ body_stmts @ export_stmts @ star_export_stmts
