@@ -322,8 +322,11 @@ let bundle (graph : Esm.module_graph) ~(entry_points : Esm.ModuleId.t list) : pr
      evaluated. So, they are all created first. *)
   let namespace_stmts = List.concat_map stmts ~f:fst in
   let body_stmts = List.concat_map stmts ~f:snd in
-  (* Generate export statements for entry point modules *)
+  (* Generate export statements for entry point modules. Exporting a name
+     twice is a syntax error: several entry points can export the same
+     binding under the same name, but not different ones. *)
   let export_stmts =
+    let seen = ref StringMap.empty in
     List.concat_map entry_points ~f:(fun entry_id ->
         match Esm.ModuleId.Map.find_opt entry_id graph.modules with
         | None -> []
@@ -332,9 +335,22 @@ let bundle (graph : Esm.module_graph) ~(entry_points : Esm.ModuleId.t list) : pr
               (fun _export_name export acc ->
                 (* Get the source identifier - resolve re-exports *)
                 let source_ident = Esm.resolve_reexport graph.modules export in
-                let exported_name = Utf8_string.of_string_exn export.exported_name in
-                (Export (ExportNames [ source_ident, exported_name ], Parse_info.zero), N)
-                :: acc)
+                match StringMap.find_opt export.exported_name !seen with
+                | Some (ident, _) when ident_equal ident source_ident -> acc
+                | Some (_, other_id) ->
+                    failwith
+                      (Printf.sprintf
+                         "Conflicting export '%s' in entry points %s and %s"
+                         export.exported_name
+                         (Esm.ModuleId.to_path other_id)
+                         (Esm.ModuleId.to_path entry_id))
+                | None ->
+                    seen :=
+                      StringMap.add export.exported_name (source_ident, entry_id) !seen;
+                    let exported_name = Utf8_string.of_string_exn export.exported_name in
+                    ( Export (ExportNames [ source_ident, exported_name ], Parse_info.zero)
+                    , N )
+                    :: acc)
               m.exports
               [])
   in

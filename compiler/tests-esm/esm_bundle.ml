@@ -1253,14 +1253,10 @@ let replace_substring ~sub ~by s =
   done;
   Buffer.contents buf
 
-let print_bundle_result ~tree_shake entry =
+let print_bundle_results ~tree_shake entry_points =
   match
     bundle_to_string
-      (Esm_bundle.bundle_modules
-         ~parse:parse_file
-         ~resolve
-         ~entry_points:[ entry ]
-         ~tree_shake)
+      (Esm_bundle.bundle_modules ~parse:parse_file ~resolve ~entry_points ~tree_shake)
   with
   | output -> print_endline output
   | exception Assert_failure (file, _, _) ->
@@ -1277,6 +1273,8 @@ let print_bundle_result ~tree_shake entry =
       let msg = replace_substring ~sub:(normalize_seps test_dir ^ "/") ~by:"" msg in
       let msg = replace_substring ~sub:"./" ~by:"" msg in
       Printf.printf "Failure: %s\n" msg
+
+let print_bundle_result ~tree_shake entry = print_bundle_results ~tree_shake [ entry ]
 
 let%expect_test "export * as namespace" =
   with_test_dir
@@ -1590,25 +1588,19 @@ export const r = handlers[T.KEY]();
     export { r };
     |}]
 
-let%expect_test "BUG: entry points exporting the same name" =
+let%expect_test "entry points exporting the same name" =
   with_test_dir
   @@ fun ~write ->
   let a = write "entrya.js" {|export function init() { return "a"; }|} in
   let b = write "entryb.js" {|export function init() { return "b"; }|} in
-  (* Expected: an error, or a single export of [init] *)
-  print_result (fun () ->
-      Esm_bundle.bundle_modules
-        ~parse:parse_file
-        ~resolve
-        ~entry_points:[ a; b ]
-        ~tree_shake:false);
+  print_bundle_results ~tree_shake:false [ a; b ];
   [%expect
-    {|
-    function init(){return "a";}
-    function init$0(){return "b";}
-    export { init };
-    export { init$0 as init };
-    |}]
+    {| Failure: Conflicting export 'init' in entry points entrya.js and entryb.js |}];
+  let _c = write "shared.js" {|export const shared = 1;|} in
+  let a = write "entryc.js" {|export { shared } from './shared.js';|} in
+  let b = write "entryd.js" {|export { shared } from './shared.js';|} in
+  print_bundle_results ~tree_shake:false [ a; b ];
+  [%expect {| const shared = 1; export { shared }; |}]
 
 let%expect_test "BUG: merge_modules with re-exports" =
   let resolve specifier = Some (Esm.ModuleId.of_path specifier) in
