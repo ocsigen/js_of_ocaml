@@ -73,14 +73,19 @@ See {{!page-"effects"}Effect handlers} for details.
 {1:pseudo-fs Pseudo filesystem}
 
 Js_of_ocaml provides a pseudo filesystem for programs that read files at runtime.
-The [--file] flag is also supported by wasm_of_ocaml.
+The [--file], [--extern-fs] and [--no-extern-fs] flags are also supported by
+wasm_of_ocaml.
+
+Files can also be added at runtime, from OCaml with {!Js_of_ocaml.Sys_js}
+([create_file], or [mount] to load files on demand), or from JavaScript with
+[globalThis.jsoo_create_file(name, content)].
 
 {t
  | Option | Description |
  | [--file <file>[:<target>]] | Register file to pseudo filesystem (default target: [/static/]) |
  | [--ofs <file>] | Write filesystem data to separate file (js_of_ocaml only) |
- | [--extern-fs] | Allow registering files from outside at runtime (default, js_of_ocaml only) |
- | [--no-extern-fs] | Only allow files embedded at compile time (js_of_ocaml only) |
+ | [--extern-fs] | Allow registering files from outside at runtime (default) |
+ | [--no-extern-fs] | Only allow files embedded at compile time |
 }
 
 {1:env_vars Environment variables}

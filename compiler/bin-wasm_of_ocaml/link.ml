@@ -29,6 +29,7 @@ type t =
   ; mklib : bool
   ; enable_source_maps : bool
   ; fs_files : string list
+  ; fs_external : bool
   }
 
 let options () =
@@ -73,6 +74,25 @@ let options () =
     let doc = "Register [$(docv)] to the pseudo filesystem." in
     Arg.(value & opt_all filepath [] & info [ "file" ] ~docv:"FILE" ~doc)
   in
+  let fs_external =
+    Arg.(
+      value
+      & vflag
+          true
+          [ ( true
+            , info
+                [ "extern-fs" ]
+                ~doc:
+                  "Configure pseudo-filesystem to allow registering files from outside. \
+                   (default)" )
+          ; ( false
+            , info
+                [ "no-extern-fs" ]
+                ~doc:
+                  "Configure pseudo-filesystem to NOT allow registering files from \
+                   outside." )
+          ])
+  in
   let build_t
       common
       no_sourcemap
@@ -82,7 +102,8 @@ let options () =
       linkall
       dynlink
       mklib
-      fs_files =
+      fs_files
+      fs_external =
     if mklib && not (List.is_empty fs_files)
     then `Error (false, "options -a and --file are incompatible")
     else
@@ -96,6 +117,7 @@ let options () =
         ; mklib
         ; enable_source_maps
         ; fs_files
+        ; fs_external
         }
   in
   let t =
@@ -109,7 +131,8 @@ let options () =
       $ linkall
       $ dynlink
       $ mklib
-      $ fs_files)
+      $ fs_files
+      $ fs_external)
   in
   Term.ret t
 
@@ -125,6 +148,7 @@ let f
     ; enable_source_maps
     ; mklib
     ; fs_files
+    ; fs_external
     } =
   Js_of_ocaml_compiler.Config.set_target `Wasm;
   Jsoo_cmdline.Arg.eval common;
@@ -134,7 +158,14 @@ let f
           (Js_of_ocaml_compiler.Pseudo_fs.list_files f [])
           ~f:(fun (name, filename) -> name, Js_of_ocaml_compiler.Fs.read_file filename))
   in
-  Link.link ~output_file ~linkall ~mklib ~enable_source_maps ~embedded_files ~files
+  Link.link
+    ~output_file
+    ~linkall
+    ~mklib
+    ~enable_source_maps
+    ~fs_external
+    ~embedded_files
+    ~files
 
 let info =
   Info.make

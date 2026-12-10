@@ -55,25 +55,21 @@ import "jslib" {
 }
 #[else]
 {
-    // The virtual-filesystem tables live in the runtime.js closure; the file
-    // operations that consult them (open, close, read, file_size) take the vfs
-    // object as an extra first parameter, passed via the $vfs global.
-    import "bindings" const vfs: &extern;
     import "js" {
         #[import = "wasm_open"]
-        fn open_fn(&extern, &?extern, i32, i32) -> i32;
+        fn open_fn(&?extern, i32, i32) -> i32;
         #[import = "wasm_close"]
-        fn close(&extern, i32);
+        fn close(i32);
         #[import = "wasm_write"]
         fn write(i32, &extern, i32, i32, i64) -> i32;
         #[import = "wasm_write"]
         fn write'(i32, &extern, i32, i32, &?noextern) -> i32;
         #[import = "wasm_read"]
-        fn read(&extern, i32, &extern, i32, i32, i64) -> i32;
+        fn read(i32, &extern, i32, i32, i64) -> i32;
         #[import = "wasm_read"]
-        fn read'(&extern, i32, &extern, i32, i32, &?noextern) -> i32;
+        fn read'(i32, &extern, i32, i32, &?noextern) -> i32;
         #[import = "wasm_file_size"]
-        fn file_size_js(&extern, i32) -> i64;
+        fn file_size(i32) -> i64;
         #[import = "wasm_register_channel"]
         fn register_channel(&eq);
         #[import = "wasm_unregister_channel"]
@@ -240,12 +236,6 @@ import "bigarray" fn caml_ba_get_data(&eq) -> &extern;
 
     fn ta_blit_to_buffer(ta: &extern, i: i32, buf: &extern, j: i32, len: i32) {
         ta_set(buf, ta_subarray(ta, i, i + len), j);
-    }
-
-    // file_size consults the vfs; wrap it so its callers, some of which are
-    // shared with the WASI backend, keep passing just the fd.
-    fn file_size(fd: i32) -> i64 {
-        file_size_js(vfs, fd);
     }
 }
 
@@ -418,7 +408,7 @@ fn convert_flag_list(tbl: &open_flags, vflags: &eq) -> i32 {
         let flags = convert_flag_list(sys_open_flags, vflags);
         let fd: i32;
         try_legacy {
-            fd = open_fn(vfs, js_of_value(caml_jsstring_of_string(path)), flags, perm as i32_u);
+            fd = open_fn(js_of_value(caml_jsstring_of_string(path)), flags, perm as i32_u);
         } catch {
             javascript_exception => {
                 caml_handle_sys_error(_);
@@ -451,7 +441,7 @@ fn convert_flag_list(tbl: &open_flags, vflags: &eq) -> i32 {
         let fd = vfd as i32_u;
         release_fd_offset(fd);
         try_legacy {
-            close(vfs, fd);
+            close(fd);
         } catch {
             javascript_exception => {
                 caml_handle_sys_error(_);
@@ -620,7 +610,7 @@ fn caml_ml_close_channel(vch: &eq) -> &eq {
         #[else]
         {
             try_legacy {
-                close(vfs, fd);
+                close(fd);
             } catch {
                 javascript_exception => {
                     // ignore exception
@@ -667,9 +657,9 @@ fn caml_do_read(ch: &channel, pos: i32, len: i32) -> i32 {
         try_legacy {
             n =
                 if fd_offset.seeked {
-                    read(vfs, fd, ch.buffer, pos, len, offset);
+                    read(fd, ch.buffer, pos, len, offset);
                 } else {
-                    read'(vfs, fd, ch.buffer, pos, len, null);
+                    read'(fd, ch.buffer, pos, len, null);
                 };
         } catch {
             javascript_exception => {

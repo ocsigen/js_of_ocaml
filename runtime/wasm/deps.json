@@ -90,6 +90,24 @@
     "reaches": ["callback"]
   },
   {
+    "name": "fs_load",
+    "export": "caml_fs_load"
+  },
+  {
+    "name": "register_lazy_file",
+    "import": ["js", "wasm_register_lazy_file"],
+    "reaches": ["fs_load"]
+  },
+  {
+    "name": "fs_autoload",
+    "export": "caml_fs_autoload"
+  },
+  {
+    "name": "mount_autoload",
+    "import": ["js", "wasm_mount_autoload"],
+    "reaches": ["fs_autoload"]
+  },
+  {
     "name": "effects",
     "export": "caml_start_fiber"
   },

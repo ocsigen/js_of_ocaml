@@ -456,6 +456,7 @@ let run
     ; no_cmis
     ; export_file
     ; fs_files
+    ; fs_external
     } =
   Config.set_target `Wasm;
   Jsoo_cmdline.Arg.eval common;
@@ -742,6 +743,18 @@ let run
                    ~f:(fun (name, filename) -> name, Fs.read_file filename))
            in
            user_files @ cmi_files
+         in
+         let code =
+           (* Set up the pseudo filesystem before running the program *)
+           match Link.fs_init ~fs_external ~embedded_files with
+           | None -> code
+           | Some prim ->
+               { code with
+                 code =
+                   Code.prepend
+                     code.code
+                     [ Let (Code.Var.fresh (), Prim (Extern (prim, None), [])) ]
+               }
          in
          Fs.with_intermediate_file (Filename.temp_file "code" ".wasm")
          @@ fun input_wasm_file ->

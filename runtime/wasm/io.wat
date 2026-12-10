@@ -60,15 +60,10 @@
       (func $caml_sys_resolve_path (param (ref eq)) (result i32 i32 i32)))
 )
 (@else
-   ;; The virtual-filesystem tables live in the runtime.js closure; the file
-   ;; operations that consult them (open, close, read, file_size) take the vfs
-   ;; object as an extra first parameter, passed via the $vfs global.
-   (import "bindings" "vfs" (global $vfs (ref extern)))
    (import "js" "wasm_open"
       (func $open_fn
-         (param (ref extern)) (param externref) (param i32) (param i32)
-         (result i32)))
-   (import "js" "wasm_close" (func $close (param (ref extern)) (param i32)))
+         (param externref) (param i32) (param i32) (result i32)))
+   (import "js" "wasm_close" (func $close (param i32)))
    (import "js" "wasm_write"
       (func $write
          (param i32) (param (ref extern)) (param i32) (param i32) (param i64)
@@ -79,14 +74,13 @@
          (param nullexternref) (result i32)))
    (import "js" "wasm_read"
       (func $read
-         (param (ref extern)) (param i32) (param (ref extern)) (param i32)
-         (param i32) (param i64) (result i32)))
+         (param i32) (param (ref extern)) (param i32) (param i32) (param i64)
+         (result i32)))
    (import "js" "wasm_read"
       (func $read'
-         (param (ref extern)) (param i32) (param (ref extern)) (param i32)
-         (param i32) (param nullexternref) (result i32)))
-   (import "js" "wasm_file_size"
-      (func $file_size_js (param (ref extern)) (param i32) (result i64)))
+         (param i32) (param (ref extern)) (param i32) (param i32)
+         (param nullexternref) (result i32)))
+   (import "js" "wasm_file_size" (func $file_size (param i32) (result i64)))
    (import "js" "wasm_register_channel"
       (func $register_channel (param (ref eq))))
    (import "js" "wasm_unregister_channel"
@@ -317,11 +311,6 @@
          (call $ta_subarray (local.get $ta) (local.get $i)
             (i32.add (local.get $i) (local.get $len)))
          (local.get $j)))
-
-   ;; file_size consults the vfs; wrap it so its callers, some of which are
-   ;; shared with the WASI backend, keep passing just the fd.
-   (func $file_size (param $fd i32) (result i64)
-      (call $file_size_js (global.get $vfs) (local.get $fd)))
 ))
 
    (type $block (array (mut (ref eq))))
@@ -527,7 +516,7 @@
       (try
          (do
             (local.set $fd
-               (call $open_fn (global.get $vfs)
+               (call $open_fn
                   (call $js_of_value
                      (call $caml_jsstring_of_string (local.get $path)))
                   (local.get $flags)
@@ -559,7 +548,7 @@
       (call $release_fd_offset (local.get $fd))
       (try
          (do
-            (call $close (global.get $vfs) (local.get $fd)))
+            (call $close (local.get $fd)))
          (catch $javascript_exception
             (call $caml_handle_sys_error)))
       (ref.i31 (i32.const 0)))
@@ -722,7 +711,7 @@
 (@else
             (try
                (do
-                  (call $close (global.get $vfs) (local.get $fd)))
+                  (call $close (local.get $fd)))
                (catch $javascript_exception
                   ;; ignore exception
                   (drop)))
@@ -784,14 +773,14 @@
                (if (result i32)
                    (struct.get $fd_offset $seeked (local.get $fd_offset))
                   (then
-                     (call $read (global.get $vfs)
+                     (call $read
                         (local.get $fd)
                         (struct.get $channel $buffer (local.get $ch))
                         (local.get $pos)
                         (local.get $len)
                         (local.get $offset)))
                   (else
-                     (call $read' (global.get $vfs)
+                     (call $read'
                         (local.get $fd)
                         (struct.get $channel $buffer (local.get $ch))
                         (local.get $pos)

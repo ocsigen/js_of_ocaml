@@ -74,6 +74,22 @@
   divisions (#2640)
 * Runtime/Wasm: move most primitives out of `runtime.js` into JavaScript
   runtime fragments, which are linked only when used (#NNNN)
+* Runtime/Wasm: pseudo filesystem, as in the JavaScript runtime: in-memory
+  devices (the root when not running under node, and `/static/`) supporting
+  the `Sys` and `Unix` file operations, and `Sys_js.mount`, `Sys_js.unmount`
+  and `Sys_js.mount_point`, to load files on demand (#2658)
+* Runtime/Wasm: `globalThis.jsoo_create_file`, to create files from
+  JavaScript while the program runs, as with the JavaScript runtime; the
+  content can also be a `Uint8Array` (#2658)
+* Runtime/Wasm: files registered before the runtime is loaded (in
+  `globalThis.jsoo_fs_tmp`, for instance by the output of
+  `js_of_ocaml build-fs`) are added to the pseudo filesystem, as with the
+  JavaScript runtime (#2658)
+* Lib/Runtime: lazy files in the pseudo filesystem, with
+  `Sys_js.create_lazy_file` and `globalThis.jsoo_create_file(name, {load, size})`:
+  the file exists and is listed in its directory, but its content is only
+  loaded when it is first needed; an optional size can be reported before that
+  (#2658)
 
 ### Runtime
 * Runtime: fast path for immediates in polymorphic comparisons (#2567)

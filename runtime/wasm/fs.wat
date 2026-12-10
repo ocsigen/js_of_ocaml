@@ -55,29 +55,26 @@
 )
 (@else
    (import "bindings" "on_windows" (global $on_windows i32))
-   (import "bindings" "getcwd" (func $getcwd (result externref)))
+   (import "js" "wasm_getcwd" (func $getcwd (result externref)))
+   (import "js" "wasm_tmpdir" (func $tmpdir (result externref)))
    (import "js" "wasm_chdir" (func $chdir (param externref)))
    (import "js" "wasm_mkdir" (func $mkdir (param externref) (param i32)))
    (import "js" "wasm_rmdir" (func $rmdir (param externref)))
    (import "js" "wasm_unlink" (func $unlink (param externref)))
-   (import "js" "wasm_tmpdir" (func $tmpdir (result externref)))
-   ;; VFS-touching operations take the vfs object (from $vfs) as an extra
-   ;; first parameter, supplied at each call site.
-   (import "bindings" "vfs" (global $vfs (ref extern)))
    (import "js" "wasm_read_dir"
-      (func $read_dir (param (ref extern) externref) (result (ref extern))))
+      (func $read_dir (param externref) (result (ref extern))))
    (import "js" "wasm_file_exists"
-      (func $file_exists (param (ref extern) externref) (result (ref eq))))
+      (func $file_exists (param externref) (result (ref eq))))
    (import "js" "wasm_filepath_exists"
-      (func $filepath_exists (param (ref extern) externref) (result (ref eq))))
+      (func $filepath_exists (param externref) (result (ref eq))))
    (import "js" "wasm_is_directory"
-      (func $is_directory (param (ref extern) externref) (result (ref eq))))
+      (func $is_directory (param externref) (result (ref eq))))
    (import "js" "wasm_is_file"
-      (func $is_file (param (ref extern) externref) (result (ref eq))))
+      (func $is_file (param externref) (result (ref eq))))
    (import "js" "wasm_register_file"
-      (func $register_file (param (ref extern) externref externref)))
+      (func $register_file (param externref externref)))
    (import "js" "wasm_read_file"
-      (func $read_file (param (ref extern) externref) (result externref)))
+      (func $read_file (param externref) (result externref)))
    (import "js" "wasm_rename" (func $rename (param externref) (param externref)))
    (import "jslib" "value_of_js"
       (func $value_of_js (param externref) (result (ref eq))))
@@ -97,6 +94,20 @@
       (func $caml_uint8_array_of_string (param (ref eq)) (result (ref eq))))
    (import "bigarray" "caml_string_of_uint8_array"
       (func $caml_string_of_uint8_array (param (ref eq)) (result (ref eq))))
+   ;; What the pseudo filesystem needs from the runtime.js closure: the
+   ;; embedded files, and a way to call into OCaml
+   (import "bindings" "fs_hooks" (global $fs_hooks (ref extern)))
+   (import "js" "wasm_fs_embedded_files"
+      (func $fs_embedded_files (param (ref extern))))
+   (import "js" "wasm_fs_init" (func $fs_init (param (ref extern))))
+   (import "js" "wasm_register_lazy_file"
+      (func $register_lazy_file (param (ref extern) externref i32 (ref eq))))
+   (import "js" "wasm_mount_autoload"
+      (func $mount_autoload (param (ref extern) externref (ref eq))))
+   (import "js" "wasm_unmount" (func $unmount (param externref)))
+   (import "js" "wasm_mount_points" (func $mount_points (result (ref extern))))
+   (import "jslib" "caml_js_fun_call"
+      (func $caml_js_fun_call (param (ref eq)) (param (ref eq)) (result (ref eq))))
 ))
    (import "string" "caml_string_concat"
       (func $caml_string_concat (param (ref eq) (ref eq)) (result (ref eq))))
@@ -637,7 +648,7 @@
       (try (result (ref eq))
          (do
             (call $caml_js_to_string_array
-               (call $read_dir (global.get $vfs)
+               (call $read_dir
                   (call $js_of_value
                      (call $caml_jsstring_of_string (local.get $name))))))
          (catch $javascript_exception
@@ -793,14 +804,14 @@
 (@else
    (func (export "caml_sys_file_exists")
       (param $name (ref eq)) (result (ref eq))
-      (return_call $file_exists (global.get $vfs)
+      (return_call $file_exists
          (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))))
 
    (func (export "caml_sys_filepath_exists")
       (param $name (ref eq)) (result (ref eq))
       (try (result (ref eq))
          (do
-            (call $filepath_exists (global.get $vfs)
+            (call $filepath_exists
                (call $js_of_value
                   (call $caml_jsstring_of_string (local.get $name)))))
          (catch $javascript_exception
@@ -827,7 +838,7 @@
       (param $name (ref eq)) (result (ref eq))
       (local $res externref)
       (local.set $res
-         (call $read_file (global.get $vfs)
+         (call $read_file
             (call $js_of_value
                (call $caml_jsstring_of_string (local.get $name)))))
       (if (ref.is_null (local.get $res))
@@ -847,15 +858,63 @@
 (@else
    (func (export "caml_create_file")
       (param $name (ref eq)) (param $content (ref eq)) (result (ref eq))
-      (call $register_file (global.get $vfs)
+      (call $register_file
          (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))
          (call $js_of_value
             (call $caml_uint8_array_of_string (local.get $content))))
       (ref.i31 (i32.const 0)))
 ))
 
+(@if $wasi
+(@then
+   (func (export "caml_create_lazy_file")
+      (param $name (ref eq)) (param $size (ref eq)) (param $f (ref eq))
+      (result (ref eq))
+      (ref.i31 (i32.const 0)))
+)
+(@else
+   (func (export "caml_create_lazy_file")
+      (param $name (ref eq)) (param $size (ref eq)) (param $f (ref eq))
+      (result (ref eq))
+      ;; [$size] is negative when the size is not known
+      (call $register_lazy_file (global.get $fs_hooks)
+         (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))
+         (i31.get_s (ref.cast (ref i31) (local.get $size)))
+         (local.get $f))
+      (ref.i31 (i32.const 0)))
+
+   ;; Called by the in-memory device to get the content of a lazy file.
+   ;; [$f] is the callback given to [caml_create_lazy_file]: a JavaScript
+   ;; function wrapping an OCaml function of type [unit -> string].
+   (func (export "caml_fs_load") (param $f (ref eq)) (result externref)
+      (call $js_of_value
+         (call $caml_uint8_array_of_string
+            (call $caml_js_fun_call (local.get $f)
+               (array.new_fixed $block 2 (ref.i31 (i32.const 0))
+                  (ref.i31 (i32.const 0)))))))
+))
+
+   ;; One of the two functions below is called when the program starts:
+   ;; [caml_fs_init] when files can be registered from outside (the default;
+   ;; it adds the embedded files as well), [caml_fs_embedded_files] when
+   ;; they cannot and there are embedded files.
+(@if $wasi
+(@then
    (func (export "caml_fs_init") (result (ref eq))
       (ref.i31 (i32.const 0)))
+
+   (func (export "caml_fs_embedded_files") (result (ref eq))
+      (ref.i31 (i32.const 0)))
+)
+(@else
+   (func (export "caml_fs_init") (result (ref eq))
+      (call $fs_init (global.get $fs_hooks))
+      (ref.i31 (i32.const 0)))
+
+   (func (export "caml_fs_embedded_files") (result (ref eq))
+      (call $fs_embedded_files (global.get $fs_hooks))
+      (ref.i31 (i32.const 0)))
+))
 
 (@if $wasi
 (@then
@@ -888,7 +947,7 @@
       (param $name (ref eq)) (result (ref eq))
       (try (result (ref eq))
          (do
-            (call $is_directory (global.get $vfs)
+            (call $is_directory
                (call $js_of_value
                   (call $caml_jsstring_of_string (local.get $name)))))
          (catch $javascript_exception
@@ -908,7 +967,7 @@
       (param $name (ref eq)) (result (ref eq))
       (try (result (ref eq))
          (do
-            (call $is_file (global.get $vfs)
+            (call $is_file
                (call $js_of_value
                   (call $caml_jsstring_of_string (local.get $name)))))
          (catch $javascript_exception
@@ -930,6 +989,8 @@
       (@string ""))
 ))
 
+(@if $wasi
+(@then
    (func (export "caml_mount_autoload")
       (param (ref eq) (ref eq)) (result (ref eq))
       (ref.i31 (i32.const 0)))
@@ -941,4 +1002,59 @@
    (func (export "caml_unmount")
       (param (ref eq)) (result (ref eq))
       (ref.i31 (i32.const 0)))
+)
+(@else
+   (func (export "caml_mount_autoload")
+      (param $name (ref eq)) (param $f (ref eq)) (result (ref eq))
+      (call $mount_autoload (global.get $fs_hooks)
+         (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))
+         (local.get $f))
+      (ref.i31 (i32.const 0)))
+
+   ;; Called by the in-memory device when a file is missing. [$f] is the
+   ;; callback given to [caml_mount_autoload]: a JavaScript function
+   ;; wrapping an OCaml function of type [string -> string -> string option].
+   (func (export "caml_fs_autoload")
+      (param $f (ref eq)) (param $prefix externref) (param $name externref)
+      (result externref)
+      (local $res (ref eq))
+      (local.set $res
+         (call $caml_js_fun_call (local.get $f)
+            (array.new_fixed $block 3 (ref.i31 (i32.const 0))
+               (call $caml_string_of_jsstring
+                  (call $value_of_js (local.get $prefix)))
+               (call $caml_string_of_jsstring
+                  (call $value_of_js (local.get $name))))))
+      (if (ref.test (ref i31) (local.get $res))
+         (then (return (ref.null extern))))
+      (call $js_of_value
+         (call $caml_uint8_array_of_string
+            (array.get $block (ref.cast (ref $block) (local.get $res))
+               (i32.const 1)))))
+
+   (func (export "caml_list_mount_point")
+      (param (ref eq)) (result (ref eq))
+      (local $a (ref $block)) (local $l (ref eq)) (local $i i32)
+      (local.set $a
+         (ref.cast (ref $block)
+            (call $caml_js_to_string_array (call $mount_points))))
+      (local.set $l (ref.i31 (i32.const 0)))
+      (local.set $i (array.len (local.get $a)))
+      (loop $loop
+         (if (i32.gt_u (local.get $i) (i32.const 1))
+            (then
+               (local.set $i (i32.sub (local.get $i) (i32.const 1)))
+               (local.set $l
+                  (array.new_fixed $block 3 (ref.i31 (i32.const 0))
+                     (array.get $block (local.get $a) (local.get $i))
+                     (local.get $l)))
+               (br $loop))))
+      (local.get $l))
+
+   (func (export "caml_unmount")
+      (param $name (ref eq)) (result (ref eq))
+      (call $unmount
+         (call $js_of_value (call $caml_jsstring_of_string (local.get $name))))
+      (ref.i31 (i32.const 0)))
+))
 )

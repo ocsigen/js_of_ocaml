@@ -49,11 +49,12 @@
 }
 #[else]
 {
-    import "bindings" {
-        const on_windows: i32;
-        fn getcwd() -> &?extern;
-    }
+    import "bindings" const on_windows: i32;
     import "js" {
+        #[import = "wasm_getcwd"]
+        fn getcwd() -> &?extern;
+        #[import = "wasm_tmpdir"]
+        fn tmpdir() -> &?extern;
         #[import = "wasm_chdir"]
         fn chdir(&?extern);
         #[import = "wasm_mkdir"]
@@ -62,27 +63,20 @@
         fn rmdir(&?extern);
         #[import = "wasm_unlink"]
         fn unlink(&?extern);
-        #[import = "wasm_tmpdir"]
-        fn tmpdir() -> &?extern;
-    }
-    // VFS-touching operations take the vfs object (from $vfs) as an extra
-    // first parameter, supplied at each call site.
-    import "bindings" const vfs: &extern;
-    import "js" {
         #[import = "wasm_read_dir"]
-        fn read_dir(&extern, &?extern) -> &extern;
+        fn read_dir(&?extern) -> &extern;
         #[import = "wasm_file_exists"]
-        fn file_exists(&extern, &?extern) -> &eq;
+        fn file_exists(&?extern) -> &eq;
         #[import = "wasm_filepath_exists"]
-        fn filepath_exists(&extern, &?extern) -> &eq;
+        fn filepath_exists(&?extern) -> &eq;
         #[import = "wasm_is_directory"]
-        fn is_directory(&extern, &?extern) -> &eq;
+        fn is_directory(&?extern) -> &eq;
         #[import = "wasm_is_file"]
-        fn is_file(&extern, &?extern) -> &eq;
+        fn is_file(&?extern) -> &eq;
         #[import = "wasm_register_file"]
-        fn register_file(&extern, &?extern, &?extern);
+        fn register_file(&?extern, &?extern);
         #[import = "wasm_read_file"]
-        fn read_file(&extern, &?extern) -> &?extern;
+        fn read_file(&?extern) -> &?extern;
         #[import = "wasm_rename"]
         fn rename(&?extern, &?extern);
     }
@@ -99,6 +93,24 @@
         fn caml_uint8_array_of_string(&eq) -> &eq;
         fn caml_string_of_uint8_array(&eq) -> &eq;
     }
+    // What the pseudo filesystem needs from the runtime.js closure: the
+    // embedded files, and a way to call into OCaml
+    import "bindings" const fs_hooks: &extern;
+    import "js" {
+        #[import = "wasm_fs_embedded_files"]
+        fn fs_embedded_files(&extern);
+        #[import = "wasm_fs_init"]
+        fn fs_init(&extern);
+        #[import = "wasm_register_lazy_file"]
+        fn register_lazy_file(&extern, &?extern, i32, &eq);
+        #[import = "wasm_mount_autoload"]
+        fn mount_autoload(&extern, &?extern, &eq);
+        #[import = "wasm_unmount"]
+        fn unmount(&?extern);
+        #[import = "wasm_mount_points"]
+        fn mount_points() -> &extern;
+    }
+    import "jslib" fn caml_js_fun_call(&eq, &eq) -> &eq;
 }
 import "string" fn caml_string_concat(&eq, &eq) -> &eq;
 import "fail" fn caml_raise_sys_error(&eq);
@@ -545,7 +557,7 @@ type block = [mut &eq];
     #[export]
     fn caml_sys_read_directory(name: &eq) -> &eq {
         try_legacy {
-            caml_js_to_string_array(read_dir(vfs, js_of_value(caml_jsstring_of_string(name))));
+            caml_js_to_string_array(read_dir(js_of_value(caml_jsstring_of_string(name))));
         } catch {
             javascript_exception => {
                 caml_handle_sys_error(_);
@@ -679,13 +691,13 @@ type block = [mut &eq];
 {
     #[export]
     fn caml_sys_file_exists(name: &eq) -> &eq {
-        become file_exists(vfs, js_of_value(caml_jsstring_of_string(name)));
+        become file_exists(js_of_value(caml_jsstring_of_string(name)));
     }
 
     #[export]
     fn caml_sys_filepath_exists(name: &eq) -> &eq {
         try_legacy {
-            filepath_exists(vfs, js_of_value(caml_jsstring_of_string(name)));
+            filepath_exists(js_of_value(caml_jsstring_of_string(name)));
         } catch {
             javascript_exception => {
                 caml_handle_sys_error(_);
@@ -713,7 +725,7 @@ fn caml_raise_no_such_file(name: &eq) {
 {
     #[export]
     fn caml_read_file_content(name: &eq) -> &eq {
-        let res = read_file(vfs, js_of_value(caml_jsstring_of_string(name)));
+        let res = read_file(js_of_value(caml_jsstring_of_string(name)));
         if !res {
             caml_raise_no_such_file(name);
             return 0 as &i31;
@@ -734,7 +746,6 @@ fn caml_raise_no_such_file(name: &eq) {
     #[export]
     fn caml_create_file(name: &eq, content: &eq) -> &eq {
         register_file(
-            vfs,
             js_of_value(caml_jsstring_of_string(name)),
             js_of_value(caml_uint8_array_of_string(content)),
         );
@@ -742,9 +753,60 @@ fn caml_raise_no_such_file(name: &eq) {
     }
 }
 
-#[export]
-fn caml_fs_init() -> &eq {
-    0 as &i31;
+#[if(wasi)]
+{
+    #[export]
+    fn caml_create_lazy_file(name: &eq, size: &eq, f: &eq) -> &eq {
+        0 as &i31;
+    }
+}
+#[else]
+{
+    #[export]
+    fn caml_create_lazy_file(name: &eq, size: &eq, f: &eq) -> &eq {
+        // [$size] is negative when the size is not known
+        register_lazy_file(fs_hooks, js_of_value(caml_jsstring_of_string(name)), size as i32_s, f);
+        0 as &i31;
+    }
+
+    // Called by the in-memory device to get the content of a lazy file.
+    // [$f] is the callback given to [caml_create_lazy_file]: a JavaScript
+    // function wrapping an OCaml function of type [unit -> string].
+    #[export]
+    fn caml_fs_load(f: &eq) -> &?extern {
+        js_of_value(caml_uint8_array_of_string(caml_js_fun_call(f, [block|0 as &i31, 0 as &i31])));
+    }
+}
+
+// One of the two functions below is called when the program starts:
+// [caml_fs_init] when files can be registered from outside (the default;
+// it adds the embedded files as well), [caml_fs_embedded_files] when
+// they cannot and there are embedded files.
+#[if(wasi)]
+{
+    #[export]
+    fn caml_fs_init() -> &eq {
+        0 as &i31;
+    }
+
+    #[export]
+    fn caml_fs_embedded_files() -> &eq {
+        0 as &i31;
+    }
+}
+#[else]
+{
+    #[export]
+    fn caml_fs_init() -> &eq {
+        fs_init(fs_hooks);
+        0 as &i31;
+    }
+
+    #[export]
+    fn caml_fs_embedded_files() -> &eq {
+        fs_embedded_files(fs_hooks);
+        0 as &i31;
+    }
 }
 
 #[if(wasi)]
@@ -768,7 +830,7 @@ fn caml_fs_init() -> &eq {
     #[export]
     fn caml_sys_is_directory(name: &eq) -> &eq {
         try_legacy {
-            is_directory(vfs, js_of_value(caml_jsstring_of_string(name)));
+            is_directory(js_of_value(caml_jsstring_of_string(name)));
         } catch {
             javascript_exception => {
                 caml_handle_sys_error(_);
@@ -790,7 +852,7 @@ fn caml_fs_init() -> &eq {
     #[export]
     fn caml_sys_is_regular_file(name: &eq) -> &eq {
         try_legacy {
-            is_file(vfs, js_of_value(caml_jsstring_of_string(name)));
+            is_file(js_of_value(caml_jsstring_of_string(name)));
         } catch {
             javascript_exception => {
                 caml_handle_sys_error(_);
@@ -818,17 +880,66 @@ fn caml_fs_init() -> &eq {
     }
 }
 
-#[export]
-fn caml_mount_autoload(&eq, &eq) -> &eq {
-    0 as &i31;
-}
+#[if(wasi)]
+{
+    #[export]
+    fn caml_mount_autoload(&eq, &eq) -> &eq {
+        0 as &i31;
+    }
 
-#[export]
-fn caml_list_mount_point(&eq) -> &eq {
-    0 as &i31;
-}
+    #[export]
+    fn caml_list_mount_point(&eq) -> &eq {
+        0 as &i31;
+    }
 
-#[export]
-fn caml_unmount(&eq) -> &eq {
-    0 as &i31;
+    #[export]
+    fn caml_unmount(&eq) -> &eq {
+        0 as &i31;
+    }
+}
+#[else]
+{
+    #[export]
+    fn caml_mount_autoload(name: &eq, f: &eq) -> &eq {
+        mount_autoload(fs_hooks, js_of_value(caml_jsstring_of_string(name)), f);
+        0 as &i31;
+    }
+
+    // Called by the in-memory device when a file is missing. [$f] is the
+    // callback given to [caml_mount_autoload]: a JavaScript function
+    // wrapping an OCaml function of type [string -> string -> string option].
+    #[export]
+    fn caml_fs_autoload(f: &eq, prefix: &?extern, name: &?extern) -> &?extern {
+        let res =
+            caml_js_fun_call(
+                f,
+                [block|
+                    0 as &i31,
+                    caml_string_of_jsstring(value_of_js(prefix)),
+                    caml_string_of_jsstring(value_of_js(name)),
+                ],
+            );
+        if res is &i31 {
+            return null;
+        }
+        js_of_value(caml_uint8_array_of_string((res as &block)[1]));
+    }
+
+    #[export]
+    fn caml_list_mount_point(&eq) -> &eq {
+        let a = caml_js_to_string_array(mount_points()) as &block;
+        let l: &eq = 0 as &i31;
+        let i = a.length();
+        while i >u 1 {
+            i -= 1;
+            l = [block|0 as &i31, a[i], l];
+        }
+        l;
+    }
+
+    #[export]
+    fn caml_unmount(name: &eq) -> &eq {
+        unmount(js_of_value(caml_jsstring_of_string(name)));
+        0 as &i31;
+    }
 }

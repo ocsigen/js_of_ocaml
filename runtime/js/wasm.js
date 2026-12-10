@@ -267,10 +267,13 @@ function wasm_float32_exact_compare(s, a) {
 }
 
 // ---- Filesystem ----
-// These operations used to live in the `bindings` object of
-// runtime/wasm/runtime.js. The ones that consult the virtual filesystem
-// receive the `vfs` object (kept in the closure, populated from the embedded
-// files) as an extra first parameter; the WAT side passes `$vfs`.
+// Pseudo filesystem, as in the JavaScript runtime: a table of mount
+// points, each bound to a device. A device is either the real file
+// system (node:fs, [dev] is null) or an in-memory file system. Under
+// node, the root is the real file system; otherwise, it is in memory.
+// There is always an in-memory device at /static/, which holds the
+// embedded files. Sys_js.mount adds in-memory devices that load missing
+// files through a callback.
 
 //Provides: wasm_fs
 //If: wasm
@@ -280,6 +283,451 @@ var wasm_fs = globalThis.process?.versions?.node && require("node:fs");
 //If: wasm
 var wasm_on_windows =
   globalThis.process?.versions?.node && globalThis.process.platform === "win32";
+
+//Provides: wasm_fs_error
+//If: wasm
+// Errors have the shape of the ones of node:fs, so that they are
+// converted to Sys_error / Unix.Unix_error in the same way. The message
+// of Sys_error is the one of the JavaScript runtime.
+function wasm_fs_error(code, syscall, path) {
+  const [errno, msg] = {
+    EPERM: [1, "operation not permitted"],
+    ENOENT: [2, "no such file or directory"],
+    EBADF: [9, "bad file descriptor"],
+    EBUSY: [16, "resource busy or locked"],
+    EEXIST: [17, "file already exists"],
+    EXDEV: [18, "cross-device link not permitted"],
+    ENOTDIR: [20, "not a directory"],
+    EISDIR: [21, "illegal operation on a directory"],
+    EINVAL: [22, "invalid argument"],
+    ENOTEMPTY: [39, "directory not empty"],
+  }[code];
+  const e = new Error(`${code}: ${msg}, ${syscall} '${path}'`);
+  e.toString = () =>
+    code === "ENOENT" ? `${path}: No such file or directory` : e.message;
+  return Object.assign(e, { errno: -errno, code, syscall, path });
+}
+
+//Provides: wasm_fs_state
+//Requires: wasm_fs
+//If: wasm
+// The state of the pseudo filesystem, besides the mount points
+var wasm_fs_state = {
+  // The current directory, when it is in an in-memory device
+  cwd: wasm_fs ? null : "/static",
+  // The descriptors of the in-memory files: fd -> { node, pos, flags }
+  fds: new Map(),
+  next_fd: 1000000,
+  next_ino: 1,
+};
+
+//Provides: wasm_mem_node
+//Requires: wasm_fs_state
+//If: wasm
+function wasm_mem_node(mode) {
+  const t = Date.now();
+  return { ino: wasm_fs_state.next_ino++, mode, atimeMs: t, mtimeMs: t, ctimeMs: t };
+}
+
+//Provides: wasm_mem_dir
+//Requires: wasm_mem_node
+//If: wasm
+function wasm_mem_dir() {
+  return Object.assign(wasm_mem_node(0o777), { entries: new Map() });
+}
+
+//Provides: wasm_mem_file
+//Requires: wasm_mem_node
+//If: wasm
+function wasm_mem_file(data, mode) {
+  return Object.assign(wasm_mem_node(mode), { data, size: data.length });
+}
+
+//Provides: wasm_MemLazyFile
+//Requires: wasm_mem_node
+//If: wasm
+// A lazy file: the file exists and is listed in its directory, but its
+// content is only loaded when it is needed: when the file is read or
+// written, or to get its size if [size] was not given. If [load] fails,
+// it is called again on the next use.
+class wasm_MemLazyFile {
+  constructor(load, size) {
+    Object.assign(this, wasm_mem_node(0o666));
+    this._load = load;
+    this._size = size;
+  }
+  force() {
+    if (this._load) {
+      this._data = this._load();
+      this._size = this._data.length;
+      this._load = null;
+    }
+  }
+  get data() {
+    this.force();
+    return this._data;
+  }
+  // Replace the content, without loading it
+  set data(data) {
+    this._load = null;
+    this._data = data;
+  }
+  get size() {
+    if (this._size == null) this.force();
+    return this._size;
+  }
+  set size(size) {
+    this._size = size;
+  }
+}
+
+//Provides: wasm_mem_resize
+//If: wasm
+function wasm_mem_resize(n, size) {
+  // No need to load the content of a lazy file to discard it
+  if (size === 0) n.data = new Uint8Array(0);
+  else if (size > n.data.length) {
+    const data = new Uint8Array(Math.max(size, 2 * n.data.length));
+    data.set(n.data.subarray(0, n.size));
+    n.data = data;
+  } else if (size < n.size) n.data.fill(0, size, n.size);
+  n.size = size;
+  n.mtimeMs = n.ctimeMs = Date.now();
+}
+
+//Provides: wasm_mem_stat
+//If: wasm
+function wasm_mem_stat(n) {
+  const d = !!n.entries;
+  return {
+    isFile: () => !d,
+    isDirectory: () => d,
+    dev: 0,
+    ino: n.ino,
+    mode: n.mode,
+    nlink: 1,
+    uid: 1,
+    gid: 1,
+    rdev: 0,
+    size: d ? 0 : n.size,
+    atimeMs: n.atimeMs,
+    mtimeMs: n.mtimeMs,
+    ctimeMs: n.ctimeMs,
+  };
+}
+
+//Provides: wasm_MemDevice
+//Requires: wasm_fs_error, wasm_mem_dir, wasm_mem_file, wasm_mem_resize
+//Requires: wasm_fs_state
+//If: wasm
+// In the methods below, [parts] is the path relative to the root of the
+// device, split into components, and [p] is the path given by the
+// program, for error reporting.
+class wasm_MemDevice {
+  constructor(autoload) {
+    this.root = wasm_mem_dir();
+    this.autoload = autoload;
+  }
+  find(parts, sc, p, len = parts.length) {
+    let n = this.root;
+    for (let i = 0; n && i < len; i++) {
+      if (!n.entries) throw wasm_fs_error("ENOTDIR", sc, p);
+      n = n.entries.get(parts[i]);
+    }
+    return n;
+  }
+  // Add a file, creating the missing parent directories
+  register(parts, n, sc, p) {
+    let d = this.root;
+    const name = parts.at(-1);
+    for (let i = 0; i < parts.length - 1; i++) {
+      let n = d.entries.get(parts[i]);
+      if (!n) d.entries.set(parts[i], (n = wasm_mem_dir()));
+      if (!n.entries) throw wasm_fs_error("ENOTDIR", sc, p);
+      d = n;
+    }
+    if (name === undefined || d.entries.has(name))
+      throw wasm_fs_error("EEXIST", sc, p);
+    d.entries.set(name, n);
+    return n;
+  }
+  lookup(parts, sc, p) {
+    const n = this.find(parts, sc, p);
+    if (n || !this.autoload || !parts.length) return n;
+    const data = this.autoload(parts.join("/"));
+    return data
+      ? this.register(parts, wasm_mem_file(data, 0o666), sc, p)
+      : undefined;
+  }
+  get(parts, sc, p) {
+    const n = this.lookup(parts, sc, p);
+    if (!n) throw wasm_fs_error("ENOENT", sc, p);
+    return n;
+  }
+  get_dir(parts, sc, p) {
+    const n = this.get(parts, sc, p);
+    if (!n.entries) throw wasm_fs_error("ENOTDIR", sc, p);
+    return n;
+  }
+  get_file(parts, sc, p) {
+    const n = this.get(parts, sc, p);
+    if (n.entries) throw wasm_fs_error("EISDIR", sc, p);
+    return n;
+  }
+  parent(parts, sc, p) {
+    // The root of a device can be neither created, removed nor renamed
+    if (!parts.length) throw wasm_fs_error("EBUSY", sc, p);
+    const d = this.find(parts, sc, p, parts.length - 1);
+    if (!d) throw wasm_fs_error("ENOENT", sc, p);
+    if (!d.entries) throw wasm_fs_error("ENOTDIR", sc, p);
+    return d;
+  }
+  exists(parts) {
+    try {
+      return this.lookup(parts) ? 1 : 0;
+    } catch (e) {
+      if (e.code === "ENOTDIR") return 0;
+      throw e;
+    }
+  }
+  open(parts, flags, perm, p) {
+    let n = this.lookup(parts, "open", p);
+    if (n) {
+      if (n.entries) throw wasm_fs_error("EISDIR", "open", p);
+      if ((flags & 80) === 80) throw wasm_fs_error("EEXIST", "open", p);
+      if (flags & 32) wasm_mem_resize(n, 0);
+    } else {
+      if (!(flags & 16)) throw wasm_fs_error("ENOENT", "open", p);
+      const d = this.parent(parts, "open", p);
+      n = wasm_mem_file(new Uint8Array(0), perm & 0o7777);
+      d.entries.set(parts.at(-1), n);
+    }
+    const fd = wasm_fs_state.next_fd++;
+    wasm_fs_state.fds.set(fd, { node: n, pos: 0, flags });
+    return fd;
+  }
+  mkdir(parts, mode, p) {
+    if (this.lookup(parts, "mkdir", p))
+      throw wasm_fs_error("EEXIST", "mkdir", p);
+    const n = wasm_mem_dir();
+    n.mode = mode & 0o7777;
+    this.parent(parts, "mkdir", p).entries.set(parts.at(-1), n);
+  }
+  rmdir(parts, p) {
+    const n = this.get_dir(parts, "rmdir", p);
+    if (n.entries.size) throw wasm_fs_error("ENOTEMPTY", "rmdir", p);
+    this.parent(parts, "rmdir", p).entries.delete(parts.at(-1));
+  }
+  unlink(parts, p) {
+    this.get_file(parts, "unlink", p);
+    this.parent(parts, "unlink", p).entries.delete(parts.at(-1));
+  }
+  link(parts, new_parts, p) {
+    const n = this.get(parts, "link", p);
+    if (n.entries) throw wasm_fs_error("EPERM", "link", p);
+    const d = this.parent(new_parts, "link", p);
+    if (d.entries.has(new_parts.at(-1)))
+      throw wasm_fs_error("EEXIST", "link", p);
+    d.entries.set(new_parts.at(-1), n);
+  }
+  rename(parts, new_parts, o, p) {
+    const n = this.get(parts, "rename", o);
+    const d = this.parent(parts, "rename", o);
+    if (
+      n.entries &&
+      new_parts.length > parts.length &&
+      parts.every((c, i) => c === new_parts[i])
+    )
+      throw wasm_fs_error("EINVAL", "rename", p);
+    const new_d = this.parent(new_parts, "rename", p);
+    const old = new_d.entries.get(new_parts.at(-1));
+    if (old === n) return;
+    if (old) {
+      if (n.entries) {
+        if (!old.entries) throw wasm_fs_error("ENOTDIR", "rename", p);
+        if (old.entries.size) throw wasm_fs_error("ENOTEMPTY", "rename", p);
+      } else if (old.entries) throw wasm_fs_error("EISDIR", "rename", p);
+    }
+    d.entries.delete(parts.at(-1));
+    new_d.entries.set(new_parts.at(-1), n);
+  }
+  opendir(parts, p) {
+    const names = [...this.get_dir(parts, "opendir", p).entries.keys()];
+    let i = 0;
+    const check = (sc) => {
+      if (i < 0) throw wasm_fs_error("EBADF", sc, p);
+    };
+    return {
+      readSync: () => {
+        check("readdir");
+        return i < names.length ? { name: names[i++] } : null;
+      },
+      closeSync: () => {
+        check("closedir");
+        i = -1;
+      },
+    };
+  }
+}
+
+//Provides: wasm_mem_fd
+//Requires: wasm_fs, wasm_fs_error, wasm_fs_state
+//If: wasm
+// The in-memory file a descriptor refers to, if any
+function wasm_mem_fd(fd, sc) {
+  const f = wasm_fs_state.fds.get(fd);
+  // Without node, all the files are in memory
+  if (!f && !wasm_fs) throw wasm_fs_error("EBADF", sc, fd);
+  return f;
+}
+
+//Provides: wasm_mem_read
+//Requires: wasm_fs_error
+//If: wasm
+function wasm_mem_read(f, b, o, l, p) {
+  if (f.flags & 2) throw wasm_fs_error("EBADF", "read", "");
+  const pos = p == null ? f.pos : Number(p);
+  // Get the content first: the declared size of a lazy file is replaced
+  // by the actual one when the content is loaded
+  const data = f.node.data;
+  const n = Math.max(0, Math.min(l, f.node.size - pos));
+  b.set(data.subarray(pos, pos + n), o);
+  f.pos = pos + n;
+  return n;
+}
+
+//Provides: wasm_mem_write
+//Requires: wasm_fs_error, wasm_mem_resize
+//If: wasm
+function wasm_mem_write(f, b, o, l, p) {
+  if (!(f.flags & 6)) throw wasm_fs_error("EBADF", "write", "");
+  if (typeof b === "string") {
+    b = new TextEncoder().encode(b);
+    o = 0;
+    l = b.length;
+  }
+  const n = f.node;
+  n.data; // load the content of a lazy file
+  const pos = f.flags & 8 ? n.size : p == null ? f.pos : Number(p);
+  if (pos + l > n.size) wasm_mem_resize(n, pos + l);
+  n.data.set(b.subarray(o, o + l), pos);
+  n.mtimeMs = n.ctimeMs = Date.now();
+  f.pos = pos + l;
+  return l;
+}
+
+//Provides: wasm_getcwd
+//Requires: wasm_fs_state
+//If: wasm
+function wasm_getcwd() {
+  return wasm_fs_state.cwd ?? globalThis.process.cwd();
+}
+
+//Provides: wasm_split_path
+//Requires: wasm_on_windows, wasm_getcwd
+//If: wasm
+// Absolute path, split into components. On Windows, the drive, if any,
+// is the first component, in upper case ("C:"). Returns null for the
+// Windows paths which always belong to the real file system: UNC paths
+// (//server/share/...), device paths (//./..., //?/...) and paths
+// relative to the current directory of a drive (C:file).
+function wasm_split_path(p) {
+  if (wasm_on_windows) {
+    p = p.replaceAll("\\", "/");
+    if (/^[a-zA-Z]:([^/]|$)/.test(p)) return null;
+  }
+  if (!(p.startsWith("/") || (wasm_on_windows && p[1] === ":"))) {
+    const cwd = wasm_getcwd();
+    p = `${wasm_on_windows ? cwd.replaceAll("\\", "/") : cwd}/${p}`;
+  }
+  const parts = [];
+  if (wasm_on_windows) {
+    if (p.startsWith("//")) return null;
+    if (p[1] === ":") {
+      parts.push(p.slice(0, 2).toUpperCase());
+      p = p.slice(2);
+    }
+  }
+  const root = parts.length;
+  for (const c of p.split("/")) {
+    if (c === "..") {
+      if (parts.length > root) parts.pop();
+    } else if (c !== "" && c !== ".") parts.push(c);
+  }
+  return parts;
+}
+
+//Provides: wasm_join_path
+//Requires: wasm_on_windows
+//If: wasm
+// The inverse of wasm_split_path, possibly with a trailing slash
+function wasm_join_path(parts, slash) {
+  const drive = wasm_on_windows && /^[A-Z]:$/.test(parts[0]);
+  const s = (drive ? "" : "/") + parts.join("/");
+  return s.endsWith("/") || !(slash || (drive && parts.length === 1))
+    ? s
+    : `${s}/`;
+}
+
+//Provides: wasm_mounts
+//Requires: wasm_fs, wasm_MemDevice
+//If: wasm
+// The mount points, most recent last. On Windows, a path either starts
+// with a drive ([C:/lib]) or has none: [/static/...] is not resolved
+// against the current drive, as in the JavaScript runtime.
+var wasm_mounts = [
+  { path: "/", parts: [], dev: wasm_fs ? null : new wasm_MemDevice() },
+  { path: "/static/", parts: ["static"], dev: new wasm_MemDevice() },
+];
+
+//Provides: wasm_mount
+//Requires: wasm_mounts, wasm_split_path, wasm_join_path
+//If: wasm
+function wasm_mount(path, dev) {
+  const parts = wasm_split_path(path);
+  if (!parts) throw new Error(`${path}: cannot mount`);
+  const m = { path: wasm_join_path(parts, 1), parts, dev };
+  wasm_mounts.push(m);
+  return m;
+}
+
+//Provides: wasm_resolve
+//Requires: wasm_fs, wasm_fs_error, wasm_split_path, wasm_join_path
+//Requires: wasm_mounts, wasm_fs_state, wasm_on_windows
+//If: wasm
+// Find the device a path belongs to (the longest mount point which is a
+// prefix of the path). Returns { dev, parts, path, abs }, where [abs] is
+// the absolute path, split into components (null if it could not be).
+// - For an in-memory device, [dev] is the device and [parts] the path
+//   relative to its root.
+// - For the real file system, [dev] is null and [path] is the path to
+//   give to node:fs: the path itself, unless it is relative to a current
+//   directory which is in memory, which node does not know about.
+function wasm_resolve(p, sc) {
+  if (p === "" && !wasm_fs) throw wasm_fs_error("ENOENT", sc, p);
+  const abs = p === "" ? null : wasm_split_path(p);
+  if (!abs) return { dev: null, path: p, abs };
+  let res;
+  for (const m of wasm_mounts) {
+    if (
+      (!res || m.parts.length > res.parts.length) &&
+      m.parts.length <= abs.length &&
+      m.parts.every((c, i) => c === abs[i])
+    )
+      res = m;
+  }
+  if (res?.dev) return { dev: res.dev, parts: abs.slice(res.parts.length), abs };
+  if (!wasm_fs) throw wasm_fs_error("ENOENT", sc, p);
+  const relative = !(
+    p.startsWith("/") ||
+    (wasm_on_windows && /^([a-zA-Z]:)?[\\/]/.test(p))
+  );
+  return {
+    dev: null,
+    path: wasm_fs_state.cwd !== null && relative ? wasm_join_path(abs) : p,
+    abs,
+  };
+}
 
 //Provides: wasm_access_flags
 //Requires: wasm_fs
@@ -326,41 +774,38 @@ function wasm_console_name(p) {
 }
 
 //Provides: wasm_access
-//Requires: wasm_fs, wasm_access_flags
+//Requires: wasm_fs, wasm_access_flags, wasm_resolve
 //If: wasm
 function wasm_access(p, flags) {
-  return wasm_fs.accessSync(
-    p,
+  const r = wasm_resolve(p, "access");
+  if (r.dev) return void r.dev.get(r.parts, "access", p);
+  wasm_fs.accessSync(
+    r.path,
     wasm_access_flags.reduce((f, v, i) => (flags & (1 << i) ? f | v : f), 0),
   );
 }
 
 //Provides: wasm_open
-//Requires: wasm_fs, wasm_open_flags, wasm_console_name
+//Requires: wasm_fs, wasm_open_flags, wasm_console_name, wasm_resolve
 //If: wasm
-function wasm_open(vfs, p, flags, perm) {
-  const vp = vfs.path(p);
-  if (vfs.files.has(vp) && !(flags & 2)) {
-    const fd = vfs.next_fd++;
-    vfs.fds.set(fd, { data: vfs.files.get(vp), offset: 0 });
-    return fd;
-  }
+function wasm_open(p, flags, perm) {
+  const r = wasm_resolve(p, "open");
+  if (r.dev) return r.dev.open(r.parts, flags, perm, p);
   return wasm_fs.openSync(
-    wasm_console_name(p),
+    wasm_console_name(r.path),
     wasm_open_flags.reduce((f, v, i) => (flags & (1 << i) ? f | v : f), 0),
     perm,
   );
 }
 
 //Provides: wasm_close
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_fs_error, wasm_fs_state
 //If: wasm
-function wasm_close(vfs, fd) {
-  if (vfs.fds.has(fd)) {
-    vfs.fds.delete(fd);
-    return;
-  }
-  wasm_fs.closeSync(fd);
+function wasm_close(fd) {
+  if (wasm_fs_state.fds.delete(fd)) return;
+  // Without node, there is nothing to do for the standard channels
+  if (wasm_fs) wasm_fs.closeSync(fd);
+  else if (fd > 2) throw wasm_fs_error("EBADF", "close", fd);
 }
 
 //Provides: wasm_write_decoder
@@ -371,9 +816,11 @@ var wasm_write_decoder = wasm_fs
   : new TextDecoder("utf-8", { ignoreBOM: 1 });
 
 //Provides: wasm_write
-//Requires: wasm_fs, wasm_write_decoder
+//Requires: wasm_fs, wasm_write_decoder, wasm_mem_write, wasm_fs_state
 //If: wasm
 function wasm_write(fd, b, o, l, p) {
+  const f = wasm_fs_state.fds.get(fd);
+  if (f) return wasm_mem_write(f, b, o, l, p);
   return wasm_fs
     ? wasm_fs.writeSync(fd, b, o, l, p === null ? p : Number(p))
     : (console[fd === 2 ? "error" : "log"](
@@ -385,109 +832,124 @@ function wasm_write(fd, b, o, l, p) {
 }
 
 //Provides: wasm_read
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_mem_fd, wasm_mem_read
 //If: wasm
-function wasm_read(vfs, fd, b, o, l, p) {
-  const vf = vfs.fds.get(fd);
-  if (vf) {
-    const pos = p === null ? vf.offset : Number(p);
-    const n = Math.min(l, vf.data.length - pos);
-    if (n <= 0) return 0;
-    b.set(vf.data.subarray(pos, pos + n), o);
-    vf.offset = pos + n;
-    return n;
-  }
-  return wasm_fs.readSync(fd, b, o, l, p);
+function wasm_read(fd, b, o, l, p) {
+  const f = wasm_mem_fd(fd, "read");
+  return f ? wasm_mem_read(f, b, o, l, p) : wasm_fs.readSync(fd, b, o, l, p);
 }
 
 //Provides: wasm_fsync
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_mem_fd
 //If: wasm
 function wasm_fsync(fd) {
-  return wasm_fs.fsyncSync(fd);
+  if (!wasm_mem_fd(fd, "fsync")) wasm_fs.fsyncSync(fd);
 }
 
 //Provides: wasm_file_size
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_mem_fd
 //If: wasm
-function wasm_file_size(vfs, fd) {
-  const vf = vfs.fds.get(fd);
-  if (vf) return BigInt(vf.data.length);
-  return wasm_fs.fstatSync(fd, { bigint: true }).size;
+function wasm_file_size(fd) {
+  const f = wasm_mem_fd(fd, "fstat");
+  return f ? BigInt(f.node.size) : wasm_fs.fstatSync(fd, { bigint: true }).size;
+}
+
+//Provides: wasm_chdir
+//Requires: wasm_resolve, wasm_split_path, wasm_join_path, wasm_fs_state
+//If: wasm
+function wasm_chdir(p) {
+  const r = wasm_resolve(p, "chdir");
+  if (r.dev) {
+    r.dev.get_dir(r.parts, "chdir", p);
+    wasm_fs_state.cwd = wasm_join_path(r.abs);
+  } else {
+    // Leaving a device for the directory the process is already in
+    // does not need process.chdir, which is not available in a
+    // worker thread.
+    if (
+      !r.abs ||
+      wasm_join_path(r.abs) !==
+        wasm_join_path(wasm_split_path(globalThis.process.cwd()))
+    )
+      globalThis.process.chdir(r.path);
+    wasm_fs_state.cwd = null;
+  }
 }
 
 //Provides: wasm_mkdir
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
 function wasm_mkdir(p, m) {
-  return wasm_fs.mkdirSync(p, m);
+  const r = wasm_resolve(p, "mkdir");
+  return r.dev ? r.dev.mkdir(r.parts, m, p) : wasm_fs.mkdirSync(r.path, m);
 }
 
 //Provides: wasm_rmdir
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
 function wasm_rmdir(p) {
-  return wasm_fs.rmdirSync(p);
+  const r = wasm_resolve(p, "rmdir");
+  return r.dev ? r.dev.rmdir(r.parts, p) : wasm_fs.rmdirSync(r.path);
 }
 
 //Provides: wasm_link
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_fs_error, wasm_resolve
 //If: wasm
 function wasm_link(d, s) {
-  return wasm_fs.linkSync(d, s);
+  const r = wasm_resolve(d, "link");
+  const r2 = wasm_resolve(s, "link");
+  if (r.dev !== r2.dev) throw wasm_fs_error("EXDEV", "link", s);
+  return r.dev ? r.dev.link(r.parts, r2.parts, s) : wasm_fs.linkSync(r.path, r2.path);
 }
 
 //Provides: wasm_symlink
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_fs_error, wasm_resolve
 //If: wasm
 function wasm_symlink(t, p, kind) {
-  return wasm_fs.symlinkSync(t, p, [null, "file", "dir"][kind]);
+  const r = wasm_resolve(p, "symlink");
+  // No symbolic link in the in-memory devices
+  if (r.dev) throw wasm_fs_error("EPERM", "symlink", p);
+  wasm_fs.symlinkSync(t, r.path, [null, "file", "dir"][kind]);
 }
 
 //Provides: wasm_readlink
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_fs_error, wasm_resolve
 //If: wasm
 function wasm_readlink(p) {
-  return wasm_fs.readlinkSync(p);
+  const r = wasm_resolve(p, "readlink");
+  if (!r.dev) return wasm_fs.readlinkSync(r.path);
+  r.dev.get(r.parts, "readlink", p);
+  throw wasm_fs_error("EINVAL", "readlink", p);
 }
 
 //Provides: wasm_unlink
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
 function wasm_unlink(p) {
-  return wasm_fs.unlinkSync(p);
+  const r = wasm_resolve(p, "unlink");
+  return r.dev ? r.dev.unlink(r.parts, p) : wasm_fs.unlinkSync(r.path);
 }
 
 //Provides: wasm_read_dir
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
-function wasm_read_dir(vfs, p) {
-  const vp = vfs.path(p);
-  const prefix = vp.endsWith("/") ? vp : vp + "/";
-  const entries = new Set();
-  for (const name of vfs.files.keys()) {
-    if (name.startsWith(prefix)) {
-      const rest = name.slice(prefix.length);
-      const slash = rest.indexOf("/");
-      entries.add(slash < 0 ? rest : rest.slice(0, slash));
-    }
-  }
-  if (wasm_fs) {
-    try {
-      for (const e of wasm_fs.readdirSync(p)) entries.add(e);
-    } catch (e) {
-      if (entries.size === 0) throw e;
-    }
-  }
-  return [...entries];
+function wasm_read_dir(p) {
+  const r = wasm_resolve(p, "scandir");
+  return r.dev
+    ? [...r.dev.get_dir(r.parts, "scandir", p).entries.keys()]
+    : wasm_fs.readdirSync(r.path);
 }
 
 //Provides: wasm_opendir
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
 // node's Dir.readSync does not report "." and ".."; native does
 function wasm_opendir(p) {
-  return { dir: wasm_fs.opendirSync(p), dots: [".", ".."] };
+  const r = wasm_resolve(p, "opendir");
+  return {
+    dir: r.dev ? r.dev.opendir(r.parts, p) : wasm_fs.opendirSync(r.path),
+    dots: [".", ".."],
+  };
 }
 
 //Provides: wasm_readdir
@@ -506,37 +968,41 @@ function wasm_closedir(d) {
 }
 
 //Provides: wasm_chmod
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
 function wasm_chmod(p, perms) {
-  return wasm_fs.chmodSync(p, perms);
+  const r = wasm_resolve(p, "chmod");
+  if (r.dev) r.dev.get(r.parts, "chmod", p).mode = perms & 0o7777;
+  else wasm_fs.chmodSync(r.path, perms);
 }
 
 //Provides: wasm_fchmod
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_mem_fd
 //If: wasm
-function wasm_fchmod(p, perms) {
-  return wasm_fs.fchmodSync(p, perms);
+function wasm_fchmod(fd, perms) {
+  const f = wasm_mem_fd(fd, "fchmod");
+  if (f) f.node.mode = perms & 0o7777;
+  else wasm_fs.fchmodSync(fd, perms);
 }
 
 //Provides: wasm_file_exists
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
-function wasm_file_exists(vfs, p) {
-  const vp = vfs.path(p);
-  if (vfs.files.has(vp) || vfs.dirs.has(vp)) return 1;
-  return wasm_fs ? +wasm_fs.existsSync(p) : 0;
+function wasm_file_exists(p) {
+  if (!wasm_fs && p === "") return 0;
+  const r = wasm_resolve(p);
+  return r.dev ? r.dev.exists(r.parts) : +wasm_fs.existsSync(r.path);
 }
 
 //Provides: wasm_filepath_exists
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
-function wasm_filepath_exists(vfs, p) {
-  const vp = vfs.path(p);
-  if (vfs.files.has(vp) || vfs.dirs.has(vp)) return 1;
-  if (!wasm_fs) return 0;
+function wasm_filepath_exists(p) {
+  if (!wasm_fs && p === "") return 0;
+  const r = wasm_resolve(p);
+  if (r.dev) return r.dev.exists(r.parts);
   try {
-    wasm_fs.statSync(p);
+    wasm_fs.statSync(r.path);
     return 1;
   } catch (e) {
     if (e.code === "ENOENT" || e.code === "ENOTDIR") return 0;
@@ -544,53 +1010,68 @@ function wasm_filepath_exists(vfs, p) {
   }
 }
 
+// Follow symlinks, like native and the JS runtime (statSync, not lstat).
 //Provides: wasm_is_directory
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
-function wasm_is_directory(vfs, p) {
-  const vp = vfs.path(p);
-  if (vfs.dirs.has(vp)) return 1;
-  if (vfs.files.has(vp)) return 0;
-  // Follow symlinks, like native and the JS runtime (statSync, not lstat).
-  return +wasm_fs.statSync(p).isDirectory();
+function wasm_is_directory(p) {
+  const r = wasm_resolve(p, "stat");
+  return r.dev
+    ? +!!r.dev.get(r.parts, "stat", p).entries
+    : +wasm_fs.statSync(r.path).isDirectory();
 }
 
 //Provides: wasm_is_file
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
-function wasm_is_file(vfs, p) {
-  const vp = vfs.path(p);
-  if (vfs.files.has(vp)) return 1;
-  if (vfs.dirs.has(vp)) return 0;
-  // Follow symlinks, like native and the JS runtime (statSync, not lstat).
-  return +wasm_fs.statSync(p).isFile();
+function wasm_is_file(p) {
+  const r = wasm_resolve(p, "stat");
+  return r.dev
+    ? +!r.dev.get(r.parts, "stat", p).entries
+    : +wasm_fs.statSync(r.path).isFile();
 }
 
 //Provides: wasm_utimes
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
 function wasm_utimes(p, a, m) {
-  return wasm_fs.utimesSync(p, a, m);
+  const r = wasm_resolve(p, "utime");
+  if (!r.dev) return wasm_fs.utimesSync(r.path, a, m);
+  const n = r.dev.get(r.parts, "utime", p);
+  n.atimeMs = a * 1000;
+  n.mtimeMs = m * 1000;
 }
 
 //Provides: wasm_truncate
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_fs_error, wasm_resolve, wasm_mem_resize
 //If: wasm
 function wasm_truncate(p, l) {
-  return wasm_fs.truncateSync(p, l);
+  const r = wasm_resolve(p, "open");
+  if (!r.dev) return wasm_fs.truncateSync(r.path, l);
+  if (l < 0) throw wasm_fs_error("EINVAL", "truncate", p);
+  wasm_mem_resize(r.dev.get_file(r.parts, "open", p), l);
 }
 
 //Provides: wasm_ftruncate
-//Requires: wasm_fs
+//Requires: wasm_fs, wasm_fs_error, wasm_mem_fd, wasm_mem_resize
 //If: wasm
 function wasm_ftruncate(fd, l) {
-  return wasm_fs.ftruncateSync(fd, l);
+  const f = wasm_mem_fd(fd, "ftruncate");
+  if (!f) return wasm_fs.ftruncateSync(fd, l);
+  if (l < 0 || !(f.flags & 6)) throw wasm_fs_error("EINVAL", "ftruncate", "");
+  wasm_mem_resize(f.node, l);
 }
 
 //Provides: wasm_rename
-//Requires: wasm_fs, wasm_on_windows
+//Requires: wasm_fs, wasm_on_windows, wasm_fs_error, wasm_resolve
 //If: wasm
 function wasm_rename(o, n) {
+  const r = wasm_resolve(o, "rename");
+  const r2 = wasm_resolve(n, "rename");
+  if (r.dev !== r2.dev) throw wasm_fs_error("EXDEV", "rename", n);
+  if (r.dev) return r.dev.rename(r.parts, r2.parts, o, n);
+  o = r.path;
+  n = r2.path;
   var n_stat;
   if (
     wasm_on_windows &&
@@ -616,21 +1097,140 @@ function wasm_rename(o, n) {
 }
 
 //Provides: wasm_tmpdir
+//Requires: wasm_fs
 //If: wasm
 function wasm_tmpdir() {
-  return require("node:os").tmpdir();
+  return wasm_fs ? require("node:os").tmpdir() : "/tmp";
+}
+
+//Provides: wasm_register_node
+//Requires: wasm_resolve
+//If: wasm
+function wasm_register_node(name, n) {
+  const r = wasm_resolve(name, "open");
+  if (!r.dev) throw new Error(`${name}: cannot register file`);
+  r.dev.register(r.parts, n, "open", name);
 }
 
 //Provides: wasm_register_file
+//Requires: wasm_register_node, wasm_mem_file
 //If: wasm
-function wasm_register_file(vfs, name, data) {
-  vfs.register(name, data);
+function wasm_register_file(name, content) {
+  wasm_register_node(name, wasm_mem_file(content, 0o666));
+}
+
+//Provides: wasm_register_lazy_file
+//Requires: wasm_register_node, wasm_MemLazyFile
+//If: wasm
+// [f] is the callback given to Sys_js.create_lazy_file; [hooks.load] calls
+// it. [size] is negative when the size is not known.
+function wasm_register_lazy_file(hooks, name, size, f) {
+  wasm_register_node(
+    name,
+    new wasm_MemLazyFile(() => hooks.load(f), size < 0 ? null : size),
+  );
+}
+
+//Provides: wasm_file_content
+//If: wasm
+// The content of a file given from JavaScript: a Uint8Array, or a string
+// with one character per byte, possibly encoded in base64.
+function wasm_file_content(content, base64) {
+  return typeof content === "string"
+    ? Uint8Array.from(base64 ? atob(content) : content, (c) => c.charCodeAt(0))
+    : new Uint8Array(content);
+}
+
+//Provides: wasm_create_file
+//Requires: wasm_register_file, wasm_file_content, wasm_register_node
+//Requires: wasm_MemLazyFile
+//If: wasm
+// Create a file from JavaScript. Fails if the file exists. The content
+// can be an object { load, size } for a lazy file: [load] is called to
+// get the actual content when the file is first used, and [size], if
+// given, is the size reported until then.
+function wasm_create_file(name, content, base64) {
+  if (typeof content?.load === "function")
+    wasm_register_node(
+      name,
+      new wasm_MemLazyFile(
+        () => wasm_file_content(content.load(), base64),
+        content.size,
+      ),
+    );
+  else wasm_register_file(name, wasm_file_content(content, base64));
+}
+
+//Provides: wasm_fs_embedded_files
+//Requires: wasm_create_file
+//If: wasm
+// Add the embedded files ([hooks.files]: name -> content in base64) to
+// the pseudo filesystem. Called when the program starts.
+function wasm_fs_embedded_files(hooks) {
+  for (const [name, data] of Object.entries(hooks.files ?? {})) {
+    wasm_create_file(name, data, 1);
+  }
+}
+
+//Provides: wasm_fs_init
+//Requires: wasm_fs_embedded_files, wasm_create_file
+//If: wasm
+// Called when the program starts, unless it is compiled with
+// --no-extern-fs: add the embedded files and the files registered before
+// the runtime was loaded (for instance by the output of [js_of_ocaml
+// build-fs]), then let the host create files while the program runs, as
+// with the JavaScript runtime.
+function wasm_fs_init(hooks) {
+  wasm_fs_embedded_files(hooks);
+  for (const { name, content, base64 } of globalThis.jsoo_fs_tmp ?? [])
+    wasm_create_file(name, content, base64);
+  globalThis.jsoo_create_file = wasm_create_file;
+  globalThis.jsoo_fs_tmp = [];
 }
 
 //Provides: wasm_read_file
+//Requires: wasm_fs, wasm_resolve
 //If: wasm
-function wasm_read_file(vfs, name) {
-  return vfs.files.get(vfs.path(name)) ?? null;
+function wasm_read_file(name) {
+  const r = wasm_resolve(name, "open");
+  if (r.dev) {
+    const n = r.dev.lookup(r.parts, "open", name);
+    return n?.data ? n.data.subarray(0, n.size) : null;
+  }
+  return wasm_fs.statSync(r.path, { throwIfNoEntry: false })?.isFile()
+    ? wasm_fs.readFileSync(r.path)
+    : null;
+}
+
+//Provides: wasm_mount_autoload
+//Requires: wasm_mount, wasm_MemDevice
+//If: wasm
+// [f] is the callback given to Sys_js.mount; [hooks.autoload] calls it
+function wasm_mount_autoload(hooks, path, f) {
+  const m = wasm_mount(
+    path,
+    new wasm_MemDevice((name) => hooks.autoload(f, m.path, name)),
+  );
+}
+
+//Provides: wasm_unmount
+//Requires: wasm_mounts, wasm_split_path
+//If: wasm
+function wasm_unmount(path) {
+  const parts = wasm_split_path(path);
+  const i = wasm_mounts.findLastIndex(
+    (m) =>
+      m.parts.length === parts?.length &&
+      m.parts.every((c, i) => c === parts[i]),
+  );
+  if (i >= 0) wasm_mounts.splice(i, 1);
+}
+
+//Provides: wasm_mount_points
+//Requires: wasm_mounts
+//If: wasm
+function wasm_mount_points() {
+  return wasm_mounts.map((m) => m.path).reverse();
 }
 
 // stat/lstat/fstat return the record fields as a plain JS array; the WAT side
@@ -664,24 +1264,31 @@ function wasm_stat_fields(s) {
 }
 
 //Provides: wasm_stat
-//Requires: wasm_fs, wasm_stat_fields
+//Requires: wasm_fs, wasm_stat_fields, wasm_resolve, wasm_mem_stat
 //If: wasm
 function wasm_stat(p) {
-  return wasm_stat_fields(wasm_fs.statSync(p));
+  const r = wasm_resolve(p, "stat");
+  return wasm_stat_fields(
+    r.dev ? wasm_mem_stat(r.dev.get(r.parts, "stat", p)) : wasm_fs.statSync(r.path),
+  );
 }
 
 //Provides: wasm_lstat
-//Requires: wasm_fs, wasm_stat_fields
+//Requires: wasm_fs, wasm_stat_fields, wasm_resolve, wasm_mem_stat
 //If: wasm
 function wasm_lstat(p) {
-  return wasm_stat_fields(wasm_fs.lstatSync(p));
+  const r = wasm_resolve(p, "lstat");
+  return wasm_stat_fields(
+    r.dev ? wasm_mem_stat(r.dev.get(r.parts, "lstat", p)) : wasm_fs.lstatSync(r.path),
+  );
 }
 
 //Provides: wasm_fstat
-//Requires: wasm_fs, wasm_stat_fields
+//Requires: wasm_fs, wasm_stat_fields, wasm_mem_fd, wasm_mem_stat
 //If: wasm
 function wasm_fstat(fd) {
-  return wasm_stat_fields(wasm_fs.fstatSync(fd));
+  const f = wasm_mem_fd(fd, "fstat");
+  return wasm_stat_fields(f ? wasm_mem_stat(f.node) : wasm_fs.fstatSync(fd));
 }
 
 // ---- Dynamic linking ----
@@ -950,12 +1557,6 @@ function wasm_map_get_or_set(m, x, v) {
 //If: wasm
 function wasm_map_delete(m, x) {
   return m.delete(x);
-}
-
-//Provides: wasm_chdir
-//If: wasm
-function wasm_chdir(x) {
-  return globalThis.process.chdir(x);
 }
 
 // ---- Typed arrays and DataViews (bigarray/bigstring/marshal) ----

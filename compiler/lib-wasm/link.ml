@@ -480,12 +480,21 @@ let add_info z ~build_info ~unit_data () =
 
 let read_info z = info_from_sexp (Sexp.from_string (Zip.read_entry z ~name:"info.sexp"))
 
-let generate_start_function ~to_link ~out_file =
+(* The primitive to call when the program starts to set up the pseudo
+   filesystem, if any *)
+let fs_init ~fs_external ~embedded_files =
+  if fs_external
+  then Some "caml_fs_init"
+  else if List.is_empty embedded_files
+  then None
+  else Some "caml_fs_embedded_files"
+
+let generate_start_function ~fs_init ~to_link ~out_file =
   let t1 = Timer.make () in
   Filename.gen_file out_file
   @@ fun ch ->
   let context = Generate.start () in
-  Generate.add_init_function ~context ~to_link:("prelude" :: to_link);
+  Generate.add_init_function ~context ~fs_init ~to_link:("prelude" :: to_link);
   Generate.wasm_output ch ~opt_source_map_file:None ~context;
   if times () then Format.eprintf "    generate start: %a@." Timer.print t1
 
@@ -884,7 +893,7 @@ let link_to_module ~to_link ~files_to_link ~files ~enable_source_maps:_ ~dir =
   in
   Fs.with_intermediate_file (Filename.temp_file "start" ".wasm")
   @@ fun start_module ->
-  generate_start_function ~to_link ~out_file:start_module;
+  generate_start_function ~fs_init:None ~to_link ~out_file:start_module;
   let start =
     { Wasm_link.module_name = "OCaml"
     ; file = start_module
@@ -908,7 +917,7 @@ let link_to_module ~to_link ~files_to_link ~files ~enable_source_maps:_ ~dir =
        ~filter_export:(fun nm -> String.equal nm "_start" || String.equal nm "memory")
        ~output_file:(Filename.concat dir "code.wasm"))
 
-let link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files =
+let link ~output_file ~linkall ~enable_source_maps ~fs_external ~embedded_files ~files =
   if times () then Format.eprintf "linking@.";
   let t = Timer.make () in
   let embedded_files = embedded_files @ List.concat_map ~f:read_embedded_files files in
@@ -1042,6 +1051,7 @@ let link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files =
       let start_to_link = link_info_module :: to_link in
       let missing_primitives = compute_missing_primitives interfaces in
       generate_start_function
+        ~fs_init:(fs_init ~fs_external ~embedded_files)
         ~to_link:start_to_link
         ~out_file:(Filename.concat tmp_dir (start_module ^ ".wasm"));
       ( List.map ~f:fst missing_primitives
@@ -1195,11 +1205,18 @@ let make_library ~linkall ~output_file ~enable_source_maps ~files =
   if enable_source_maps then add_source_map files z output_sourcemap.source_map;
   Zip.close_out z
 
-let link ~output_file ~linkall ~mklib ~enable_source_maps ~embedded_files ~files =
+let link
+    ~output_file
+    ~linkall
+    ~mklib
+    ~enable_source_maps
+    ~fs_external
+    ~embedded_files
+    ~files =
   try
     if mklib
     then make_library ~linkall ~output_file ~enable_source_maps ~files
-    else link ~output_file ~linkall ~enable_source_maps ~embedded_files ~files
+    else link ~output_file ~linkall ~enable_source_maps ~fs_external ~embedded_files ~files
   with Build_info.Incompatible_build_info { key; first = f1, v1; second = f2, v2 } ->
     let string_of_v = function
       | None -> "<empty>"

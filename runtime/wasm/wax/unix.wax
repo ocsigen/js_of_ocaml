@@ -105,9 +105,8 @@
         fn fchmod(&eq, &eq);
         #[import = "wasm_rename"]
         fn rename(&?extern, &?extern);
-    }
-    import "bindings" fn getcwd() -> &?extern;
-    import "js" {
+        #[import = "wasm_getcwd"]
+        fn getcwd() -> &?extern;
         #[import = "wasm_chdir"]
         fn chdir(&?extern);
         #[import = "wasm_mkdir"]
@@ -136,29 +135,24 @@
         fn ftruncate(&eq, &eq);
         #[import = "wasm_ftruncate"]
         fn ftruncate_64(&eq, f64);
-    }
-    // VFS-touching operations take the vfs object (from $vfs) as an extra
-    // first parameter, supplied at each call site.
-    import "bindings" const vfs: &extern;
-    import "js" {
         #[import = "wasm_file_size"]
-        fn file_size(&extern, i32) -> i64;
+        fn file_size(i32) -> i64;
         #[import = "wasm_access"]
         fn access(&?extern, i32);
         #[import = "wasm_open"]
-        fn open_fn(&extern, &?extern, i32, i32) -> i32;
+        fn open_fn(&?extern, i32, i32) -> i32;
         #[import = "wasm_write"]
         fn write(i32, &extern, i32, i32, i64) -> i32;
         #[import = "wasm_write"]
         fn write'(i32, &extern, i32, i32, &?noextern) -> i32;
         #[import = "wasm_read"]
-        fn read(&extern, i32, &extern, i32, i32, i64) -> i32;
+        fn read(i32, &extern, i32, i32, i64) -> i32;
         #[import = "wasm_read"]
-        fn read'(&extern, i32, &extern, i32, i32, &?noextern) -> i32;
+        fn read'(i32, &extern, i32, i32, &?noextern) -> i32;
         #[import = "wasm_fsync"]
         fn fsync(&eq);
         #[import = "wasm_close"]
-        fn close(&extern, &eq);
+        fn close(&eq);
         #[import = "wasm_isatty"]
         #[export = "unix_isatty"]
         #[export = "caml_unix_isatty"]
@@ -1876,7 +1870,7 @@ type flags = [i16];
         let flags = convert_flag_list(unix_open_flags, vflags);
         let fd: i32;
         try_legacy {
-            fd = open_fn(vfs, js_of_value(caml_jsstring_of_string(path)), flags, perm as i32_u);
+            fd = open_fn(js_of_value(caml_jsstring_of_string(path)), flags, perm as i32_u);
         } catch {
             javascript_exception => {
                 caml_unix_error(_, null);
@@ -2062,7 +2056,7 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
         // [O_APPEND]: every write goes to the end of the file, regardless of the
         // current offset.
         if fd_offset.append {
-            offset = file_size(vfs, fd);
+            offset = file_size(fd);
         }
         let written: i32;
         while len >u 0 : (len -= n) {
@@ -2103,7 +2097,7 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
         // [O_APPEND]: every write goes to the end of the file, regardless of the
         // current offset.
         if fd_offset.append {
-            offset = file_size(vfs, fd);
+            offset = file_size(fd);
         }
         let n: i32;
         if len >u 0 {
@@ -2144,9 +2138,9 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
         try_legacy {
             n =
                 if fd_offset.seeked {
-                    read(vfs, fd, buf, 0, len, offset);
+                    read(fd, buf, 0, len, offset);
                 } else {
-                    read'(vfs, fd, buf, 0, len, null);
+                    read'(fd, buf, 0, len, null);
                 };
         } catch {
             javascript_exception => {
@@ -2171,7 +2165,7 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
         // [O_APPEND]: every write goes to the end of the file, regardless of the
         // current offset.
         if fd_offset.append {
-            offset = file_size(vfs, fd);
+            offset = file_size(fd);
         }
         let written: i32;
         'loop: loop {
@@ -2213,9 +2207,9 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
         try_legacy {
             n =
                 if fd_offset.seeked {
-                    read(vfs, fd, buf, pos, len, offset);
+                    read(fd, buf, pos, len, offset);
                 } else {
-                    read'(vfs, fd, buf, pos, len, null);
+                    read'(fd, buf, pos, len, null);
                 };
         } catch {
             javascript_exception => {
@@ -2254,7 +2248,7 @@ fn get_fd_offset(fd: i32) -> &fd_offset {
             offset = fd_offset.offset + offset;
         } else {
             if cmd == 2 as &i31 {
-                offset = file_size(vfs, fd) + offset;
+                offset = file_size(fd) + offset;
             }
         }
         if offset <s 0 {
@@ -2391,7 +2385,7 @@ fn unix_outchannel_of_filedescr(fd: &eq) -> &eq {
     fn unix_close(fd: &eq) -> &eq {
         release_fd_offset(fd as i32_u);
         try_legacy {
-            close(vfs, fd);
+            close(fd);
         } catch {
             javascript_exception => {
                 caml_unix_error(_, null);

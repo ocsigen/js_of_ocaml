@@ -3069,7 +3069,7 @@ module Generate (Target : Target_sig.S) = struct
     in
     instructions body
 
-  let init_function ~context ~to_link =
+  let init_function ~context ~fs_init ~to_link =
     let name = Code.Var.fresh_n "initialize" in
     let signature = { W.params = []; result = [ Type.value ] } in
     let locals, body =
@@ -3078,7 +3078,15 @@ module Generate (Target : Target_sig.S) = struct
         ~return_exn:false
         ~param_names:[]
         ~body:
-          (List.fold_right
+          (let* () =
+             (* Set up the pseudo filesystem before running the program *)
+             match fs_init with
+             | None -> return ()
+             | Some name ->
+                 let* f = register_import ~import_module:"env" ~name (Fun signature) in
+                 instr (Drop (Call (f, [])))
+           in
+           List.fold_right
              ~f:(fun name cont ->
                let* f =
                  register_import
@@ -3156,8 +3164,8 @@ module Generate (Target : Target_sig.S) = struct
     context.other_fields <-
       entry_point context toplevel_name "_initialize" :: context.other_fields
 
-  let add_init_function ~context ~to_link =
-    add_start_function ~context (init_function ~context ~to_link)
+  let add_init_function ~context ~fs_init ~to_link =
+    add_start_function ~context (init_function ~context ~fs_init ~to_link)
 
   let f
       ~profile
