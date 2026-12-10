@@ -105,6 +105,9 @@
 ## Bug fixes
 
 ### Compiler
+* Compiler: fix the free variables of JavaScript code using a computed key
+  in a binding pattern (`var { [key]: x } = obj`). When minifying, another
+  variable could be given the name of the variable used as key (#2691)
 * Compiler: fix the negation of a comparison of an integer with zero,
   which gave a wrong result when used as a value (`not (compare x 0 <> 0)`
   could evaluate to a negative integer, hence to `true`) (#2665)
