@@ -1459,7 +1459,7 @@ export const y = 2;
   print_bundle_result ~tree_shake:true entry;
   [%expect {| const y = 2; export { y }; |}]
 
-let%expect_test "BUG: tree shaking ignores uses inside destructuring patterns" =
+let%expect_test "tree shaking keeps bindings used inside destructuring patterns" =
   with_test_dir
   @@ fun ~write ->
   let entry =
@@ -1472,12 +1472,15 @@ export const { a = fallback() } = globalThis.opts;
 export const { [KEY]: b } = globalThis.opts;
 |}
   in
-  (* Expected: [fallback] and [KEY] are kept *)
   print_bundle_result ~tree_shake:true entry;
   [%expect
     {|
-    Some variables escaped (#2) or were not named (#0). Use [--debug js_assign] for more info.
-    Assertion failed in js_assign.ml
+    function fallback(){return 1;}
+    const KEY = "k";
+    const {a: a = fallback()} = globalThis.opts;
+    const {[KEY]: b} = globalThis.opts;
+    export { b };
+    export { a };
     |}]
 
 let%expect_test "BUG: reading a missing property of a namespace import" =

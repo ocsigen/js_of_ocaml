@@ -19,11 +19,6 @@
 open! Stdlib
 open Javascript
 
-let collect_free_vars_expr expr =
-  let free = new Js_traverse.free in
-  let _ = free#expression expr in
-  free#get_free
-
 let collect_free_vars_fun_decl decl =
   let free = new Js_traverse.free in
   let _ = free#fun_decl decl in
@@ -244,13 +239,13 @@ let analyze_stmt idx (stmt, loc) : stmt_info =
               let ids = bound_idents_of_variable_declaration decl in
               List.fold_left ids ~init:acc ~f:(fun acc id -> IdentSet.add id acc))
         in
+        (* Traverse the whole statement rather than just the initializers: a
+           destructuring pattern can use bindings too, in default values and
+           computed keys. *)
         let uses =
-          List.fold_left decls ~init:IdentSet.empty ~f:(fun acc decl ->
-              match decl with
-              | DeclIdent (_, None) -> acc
-              | DeclIdent (_, Some (e, _)) ->
-                  IdentSet.union acc (collect_free_vars_expr e)
-              | DeclPattern (_, (e, _)) -> IdentSet.union acc (collect_free_vars_expr e))
+          let free = new Js_traverse.free in
+          free#statement stmt;
+          IdentSet.diff free#get_free defines
         in
         let side_effects =
           List.exists decls ~f:(function
