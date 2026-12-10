@@ -1043,7 +1043,9 @@ class iter : iterator =
 
     method private binding_property x =
       match x with
-      | Prop_binding ((_ : property_name), e) -> m#binding_element e
+      | Prop_binding (pn, e) ->
+          m#property_name pn;
+          m#binding_element e
       | Prop_ident (Prop_and_ident i, e) ->
           m#ident i;
           m#initialiser_o e

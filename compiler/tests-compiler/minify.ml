@@ -744,6 +744,6 @@ console.log(f("p", { p: 1 })(2));
         {|
         $ cat "test.min.js"
           1: function
-          2: f(a,b){return function(a){var{[a]:c}=b;return c+a}}console.log(f("p",{p:1})(2));
-        NaN
+          2: f(g,b){return function(a){var{[g]:c}=b;return c+a}}console.log(f("p",{p:1})(2));
+        3
         |}])
