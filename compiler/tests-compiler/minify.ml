@@ -719,3 +719,31 @@ var a = "it's a \"test\"";
         $ cat "test.min.js"
           1: var a = 'it\'s a "test"';
         |}])
+
+(* A computed key in a binding pattern uses the variables it mentions *)
+let%expect_test _ =
+  with_temp_dir ~f:(fun () ->
+      let js_prog =
+        {|
+function f(key, obj) {
+  return function (a) {
+    var { [key]: x } = obj;
+    return x + a;
+  };
+}
+console.log(f("p", { p: 1 })(2));
+|}
+      in
+      let js_file =
+        js_prog |> Filetype.js_text_of_string |> Filetype.write_js ~name:"test.js"
+      in
+      let js_min_file = js_file |> jsoo_minify ~flags:[] ~pretty:false in
+      print_file (Filetype.path_of_js_file js_min_file);
+      print_endline (run_javascript js_min_file);
+      [%expect
+        {|
+        $ cat "test.min.js"
+          1: function
+          2: f(a,b){return function(a){var{[a]:c}=b;return c+a}}console.log(f("p",{p:1})(2));
+        NaN
+        |}])
