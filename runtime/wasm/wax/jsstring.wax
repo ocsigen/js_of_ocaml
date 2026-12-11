@@ -39,8 +39,10 @@
         fn read_string(i32) -> &?extern;
         fn read_string_stream(i32, i32) -> &?extern;
         fn write_string(&?extern) -> i32;
-        fn append_string(&?extern, &?extern) -> &?extern;
     }
+    import "js"
+    #[import = "wasm_append_string"]
+    fn append_string(&?extern, &?extern) -> &?extern;
 
     // Scratch buffer for string conversion.  We share the single linear memory
     // owned by c-impl.wasm (see runtime/wasm/dune): that module keeps all of its

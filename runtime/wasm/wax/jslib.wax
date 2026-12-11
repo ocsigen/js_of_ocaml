@@ -19,38 +19,61 @@ type bytes = [mut i8];
 
 #[if(not(wasi))]
 {
-    import "bindings" {
-        #[import = "identity"]
+    import "js" {
+        #[import = "wasm_identity"]
         fn to_float(&?extern) -> f64;
-        #[import = "identity"]
+        #[import = "wasm_identity"]
         fn from_float(f64) -> &?extern;
-        #[import = "identity"]
+        #[import = "wasm_identity"]
         fn to_bool(&?extern) -> i32;
-        #[import = "identity"]
+        #[import = "wasm_identity"]
         fn to_int32(&?extern) -> i32;
-        #[import = "identity"]
+        #[import = "wasm_identity"]
         fn from_int32(i32) -> &?extern;
+        #[import = "wasm_true"]
         const true: &?extern;
+        #[import = "wasm_false"]
         const false: &?extern;
+        #[import = "wasm_get"]
         fn get(&extern, &?extern) -> &?extern;
+        #[import = "wasm_set"]
         fn set(&?extern, &?extern, &?extern);
+        #[import = "wasm_delete"]
         fn delete(&?extern, &?extern);
+        #[import = "wasm_instanceof"]
         fn instanceof(&?extern, &?extern) -> i32;
+        #[import = "wasm_is_js_error"]
         fn is_js_error(&?extern) -> i32;
+        #[import = "wasm_to_js_string"]
         fn to_js_string(&?extern) -> &?extern;
+        #[import = "wasm_typeof"]
         fn typeof(&?extern) -> &?extern;
+        #[import = "wasm_equals"]
         fn equals(&?extern, &?extern) -> i32;
+        #[import = "wasm_strict_equals"]
         fn strict_equals(&?extern, &?extern) -> i32;
+        #[import = "wasm_fun_call"]
         fn fun_call(&?extern, &?extern, &?extern) -> &?extern;
+        #[import = "wasm_meth_call"]
         fn meth_call(&?extern, &?extern, &?extern) -> &?extern;
+        #[import = "wasm_new"]
         fn new(&?extern, &?extern) -> &?extern;
+        #[import = "wasm_new_obj"]
         fn new_obj() -> &?extern;
+        #[import = "wasm_new_array"]
         fn new_array(i32) -> &extern;
+        #[import = "wasm_global_this"]
         const global_this: &?extern;
+        #[import = "wasm_iter_props"]
         fn iter_props(&?extern, &?extern);
+        #[import = "wasm_array_length"]
         fn array_length(&extern) -> i32;
+        #[import = "wasm_array_get"]
         fn array_get(&extern, i32) -> &?extern;
+        #[import = "wasm_array_set"]
         fn array_set(&extern, i32, &?extern);
+    }
+    import "bindings" {
         fn wrap_callback(&eq) -> &?extern;
         fn wrap_callback_args(&eq) -> &?extern;
         fn wrap_callback_strict(i32, &eq) -> &?extern;
