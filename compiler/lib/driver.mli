@@ -41,11 +41,17 @@ val f :
   -> ?wrap_with_fun:[ `Iife | `Anonymous | `Named of string ]
   -> ?profile:Profile.t
   -> ?shapes:bool
+  -> ?named_value_lookups_known:bool
   -> link:[ `All | `All_from of string list | `Needed | `No ]
   -> source_map:bool
   -> formatter:Pretty_print.t
   -> Code.program
   -> Source_map.info * Shape.t StringMap.t
+(** [named_value_lookups_known] (default [false]) states that all the
+    names looked up with [caml_named_value] are known, so that the
+    registrations of other names can be removed (see {!Specialize_js.f}).
+    This only holds for a whole-program executable that cannot load code
+    later (no toplevel, no dynlink). *)
 
 val f' :
      ?standalone:bool
