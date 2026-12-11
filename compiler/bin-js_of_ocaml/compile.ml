@@ -268,6 +268,7 @@ let run
       ~shapes
       ~(source_map : Source_map.Encoding_spec.t option)
       ~link
+      ?named_value_lookups_known
       output_file =
     if check_sourcemap then check_debug one;
     let init_pseudo_fs = fs_external && standalone in
@@ -287,6 +288,7 @@ let run
             ~shapes
             ?profile
             ~link
+            ?named_value_lookups_known
             ~wrap_with_fun
             ~source_map:(source_map_enabled source_map)
             ~formatter
@@ -311,6 +313,7 @@ let run
               ~shapes
               ?profile
               ~link
+              ?named_value_lookups_known
               ~wrap_with_fun
               ~source_map:(source_map_enabled source_map)
               ~formatter
@@ -446,6 +449,11 @@ let run
               ic
           in
           if times () then Format.eprintf "  parsing: %a@." Timer.print t1;
+          let named_value_lookups_known =
+            (* Code loaded later by a toplevel or by dynlink may look up
+               any name. *)
+            not (toplevel || dynlink)
+          in
           output_gen
             ~write_shape:false
             ~standalone:true
@@ -461,6 +469,7 @@ let run
                 ~shapes
                 ~source_map
                 ~link:(if linkall then `All else `Needed)
+                ~named_value_lookups_known
                 output_file
               |> sourcemap_of_info ~base:source_map_base)
       | `Cmo cmo ->

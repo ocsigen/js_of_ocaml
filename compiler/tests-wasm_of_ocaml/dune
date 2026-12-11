@@ -206,3 +206,15 @@
  (wasm_of_ocaml
   (compilation_mode separate)
   (wasm_files extra_runtime.wat)))
+
+; Registered names looked up only by a stub (see named_value.ml)
+
+(tests
+ (names named_value)
+ (modes js wasm)
+ (js_of_ocaml
+  (compilation_mode separate)
+  (javascript_files named_value.js))
+ (wasm_of_ocaml
+  (compilation_mode whole_program)
+  (wasm_files named_value.wat)))

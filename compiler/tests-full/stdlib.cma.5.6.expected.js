@@ -573,6 +573,7 @@
     caml_ml_set_channel_name = runtime.caml_ml_set_channel_name,
     caml_ml_string_length = runtime.caml_ml_string_length,
     caml_raise_exn = runtime.caml_raise_exn,
+    caml_register_named_value = runtime.caml_register_named_value,
     caml_reraise_exn = runtime.caml_reraise_exn,
     caml_string_concat = runtime.caml_string_concat,
     caml_string_of_bytes = runtime.caml_string_of_bytes,
@@ -599,6 +600,9 @@
     Sys_blocked_io = caml_get_global_predef("Sys_blocked_io"),
     Undefined_recursive_module =
       caml_get_global_predef("Undefined_recursive_module");
+    /*<<stdlib.ml:23:2>>*/ caml_register_named_value
+    ("Pervasives.array_bound_error",
+     [0, Invalid_argument, "index out of bounds"]);
    function failwith(s){
      /*<<stdlib.ml:29:17>>*/ throw caml_maybe_attach_backtrace
            ([0, Failure, s], 1);
@@ -1031,7 +1035,7 @@
      /*<<stdlib.ml:579:2>>*/ do_at_exit(0);
      /*<<stdlib.ml:580:2>>*/ return runtime.caml_sys_exit(retcode) /*<<stdlib.ml:580:18>>*/ ;
    }
-    /*<<stdlib.ml:582:8>>*/ runtime.caml_register_named_value
+    /*<<stdlib.ml:582:8>>*/ caml_register_named_value
     ("Pervasives.do_at_exit", do_at_exit);
    var
     Stdlib =
