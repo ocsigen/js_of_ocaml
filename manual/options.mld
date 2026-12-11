@@ -38,6 +38,11 @@ Possible values:
 - {b [browser]} - Browser-specific, smaller output
 - {b [nodejs]} - Node.js-specific, smaller output
 
+With {b wasm_of_ocaml}, [browser] and [nodejs] also fix the environment the
+loader runs in, instead of detecting Node.js. A [browser] program uses no
+Node.js API, even when [process] is defined: this is what hosts such as
+Cloudflare Workers need.
+
 The target environment is part of the build configuration
 ([--build-config]). With separate compilation, only the runtime depends on
 it: the linker takes it from the runtime, and the other units can be
