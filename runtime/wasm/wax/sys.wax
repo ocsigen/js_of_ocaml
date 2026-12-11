@@ -64,25 +64,27 @@ import "fail" {
         fn caml_js_to_string_array(a: &extern) -> &eq;
         fn caml_js_meth_call(&eq, &eq, &eq) -> &eq;
     }
-    import "bindings" {
-        #[import = "argv"]
-        fn argv_fn() -> &extern;
-        const on_windows: i32;
-        const on_arm64: i32;
-    }
     import "js" {
+        #[import = "wasm_argv"]
+        fn argv_fn() -> &extern;
+        #[import = "wasm_on_windows"]
+        const on_windows: i32;
+        #[import = "wasm_on_arm64"]
+        const on_arm64: i32;
         #[import = "wasm_isatty"]
         fn isatty(&eq) -> &eq;
         #[import = "wasm_system"]
         fn system(&?extern) -> &eq;
+        #[import = "wasm_getenv"]
+        fn getenv(&?extern) -> &?extern;
+        #[import = "wasm_time"]
+        fn time() -> f64;
     }
-    import "bindings" fn getenv(&?extern) -> &?extern;
-    import "js"
-    #[import = "wasm_time"]
-    fn time() -> f64;
     import "fail" tag javascript_exception(&?extern);
     import "jsstring" fn jsstring_test(&?extern) -> i32;
-    import "bindings" fn exit(i32);
+    import "js"
+    #[import = "wasm_exit"]
+    fn exit(i32);
 }
 import "io" fn caml_channel_descriptor(&eq) -> &eq;
 import "string" fn caml_string_equal(&eq, &eq) -> &eq;

@@ -68,19 +68,19 @@
    (import "jslib" "caml_js_meth_call"
       (func $caml_js_meth_call
          (param (ref eq)) (param (ref eq)) (param (ref eq)) (result (ref eq))))
-   (import "bindings" "argv" (func $argv_fn (result (ref extern))))
-   (import "bindings" "on_windows" (global $on_windows i32))
-   (import "bindings" "on_arm64" (global $on_arm64 i32))
+   (import "js" "wasm_argv" (func $argv_fn (result (ref extern))))
+   (import "js" "wasm_on_windows" (global $on_windows i32))
+   (import "js" "wasm_on_arm64" (global $on_arm64 i32))
    (import "js" "wasm_isatty"
       (func $isatty (param (ref eq)) (result (ref eq))))
    (import "js" "wasm_system" (func $system (param externref) (result (ref eq))))
-   (import "bindings" "getenv" (func $getenv (param externref) (result externref)))
+   (import "js" "wasm_getenv" (func $getenv (param externref) (result externref)))
    (import "js" "wasm_time" (func $time (result f64)))
    (import "fail" "javascript_exception"
       (tag $javascript_exception (param externref)))
    (import "jsstring" "jsstring_test"
       (func $jsstring_test (param externref) (result i32)))
-   (import "bindings" "exit" (func $exit (param i32)))
+   (import "js" "wasm_exit" (func $exit (param i32)))
 ))
    (import "io" "caml_channel_descriptor"
       (func $caml_channel_descriptor (param (ref eq)) (result (ref eq))))

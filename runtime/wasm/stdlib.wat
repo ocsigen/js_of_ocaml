@@ -50,7 +50,7 @@
    (import "fail" "javascript_exception"
       (tag $javascript_exception (param externref)))
    (import "js" "wasm_write" (func $write (param i32) (param externref)))
-   (import "bindings" "exit" (func $exit (param i32)))
+   (import "js" "wasm_exit" (func $exit (param i32)))
 ))
 
    (type $block (array (mut (ref eq))))

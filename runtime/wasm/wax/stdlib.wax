@@ -40,10 +40,12 @@ import "fail" tag ocaml_exception(&eq);
 #[else]
 {
     import "fail" tag javascript_exception(&?extern);
-    import "js"
-    #[import = "wasm_write"]
-    fn write(i32, &?extern);
-    import "bindings" fn exit(i32);
+    import "js" {
+        #[import = "wasm_write"]
+        fn write(i32, &?extern);
+        #[import = "wasm_exit"]
+        fn exit(i32);
+    }
 }
 
 type block = [mut &eq];

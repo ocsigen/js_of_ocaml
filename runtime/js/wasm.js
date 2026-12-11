@@ -278,8 +278,11 @@ var wasm_fs = globalThis.process?.versions?.node && require("node:fs");
 
 //Provides: wasm_on_windows
 //If: wasm
+// A number rather than a boolean: it is also imported as an i32 global.
 var wasm_on_windows =
-  globalThis.process?.versions?.node && globalThis.process.platform === "win32";
+  globalThis.process?.versions?.node && globalThis.process.platform === "win32"
+    ? 1
+    : 0;
 
 //Provides: wasm_access_flags
 //Requires: wasm_fs
@@ -1301,4 +1304,75 @@ function wasm_array_set(a, i, v) {
 //If: wasm
 function wasm_append_string(s1, s2) {
   return s1 + s2;
+}
+
+// ---- System ----
+
+//Provides: wasm_on_arm64
+//If: wasm
+var wasm_on_arm64 = globalThis.process?.arch === "arm64" ? 1 : 0;
+
+//Provides: wasm_getenv
+//If: wasm
+function wasm_getenv(n) {
+  if (
+    globalThis.process?.versions?.node &&
+    globalThis.process.env[n] !== undefined
+  )
+    return globalThis.process.env[n];
+  return globalThis.jsoo_env?.[n];
+}
+
+//Provides: wasm_backtrace_flag
+//Requires: wasm_getenv
+//If: wasm
+// Whether to record backtraces, initially set from OCAMLRUNPARAM ("b" or
+// "b=<n>").
+var wasm_backtrace_flag = {
+  value: (wasm_getenv("OCAMLRUNPARAM")?.split(",") || []).reduce(
+    (b, l) => (l === "b" ? 1 : l.startsWith("b=") ? (+l.slice(2) ? 1 : 0) : b),
+    0,
+  ),
+};
+
+//Provides: wasm_backtrace_status
+//Requires: wasm_backtrace_flag
+//If: wasm
+function wasm_backtrace_status() {
+  return wasm_backtrace_flag.value;
+}
+
+//Provides: wasm_record_backtrace
+//Requires: wasm_backtrace_flag
+//If: wasm
+function wasm_record_backtrace(b) {
+  wasm_backtrace_flag.value = b;
+}
+
+//Provides: wasm_exit
+//If: wasm
+function wasm_exit(n) {
+  // like caml_sys_exit in the JavaScript runtime
+  if (globalThis.quit) globalThis.quit(n);
+  if (globalThis.process?.versions?.node) globalThis.process.exit(n);
+}
+
+//Provides: wasm_argv
+//If: wasm
+// like caml_argv in the JavaScript runtime: globalThis.scriptArgs is
+// [program, ...arguments] (QuickJS), and can be set by a page
+function wasm_argv() {
+  return globalThis.process?.versions?.node
+    ? globalThis.process.argv.slice(1)
+    : Array.isArray(globalThis.scriptArgs) && globalThis.scriptArgs.length > 0
+      ? globalThis.scriptArgs
+      : ["a.out"];
+}
+
+//Provides: wasm_getcwd
+//If: wasm
+function wasm_getcwd() {
+  return globalThis.process?.versions?.node
+    ? globalThis.process.cwd()
+    : "/static";
 }

@@ -28,9 +28,10 @@ import "fail" fn caml_invalid_argument(&eq);
 }
 #[else]
 {
-    import "bindings" {
-        #[import = "backtrace_status"]
+    import "js" {
+        #[import = "wasm_backtrace_status"]
         fn get_backtrace_status() -> &eq;
+        #[import = "wasm_record_backtrace"]
         fn record_backtrace(&eq);
     }
 }

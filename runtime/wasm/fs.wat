@@ -54,8 +54,8 @@
       (func $caml_handle_sys_error_if (param (ref eq) i32)))
 )
 (@else
-   (import "bindings" "on_windows" (global $on_windows i32))
-   (import "bindings" "getcwd" (func $getcwd (result externref)))
+   (import "js" "wasm_on_windows" (global $on_windows i32))
+   (import "js" "wasm_getcwd" (func $getcwd (result externref)))
    (import "js" "wasm_chdir" (func $chdir (param externref)))
    (import "js" "wasm_mkdir" (func $mkdir (param externref) (param i32)))
    (import "js" "wasm_rmdir" (func $rmdir (param externref)))
