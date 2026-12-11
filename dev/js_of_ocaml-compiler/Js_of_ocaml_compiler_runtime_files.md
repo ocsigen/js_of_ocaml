@@ -130,6 +130,9 @@ val toplevel : Js_of_ocaml_compiler.Builtins.File.t
 val unix : Js_of_ocaml_compiler.Builtins.File.t
 ```
 ```ocaml
+val wasm : Js_of_ocaml_compiler.Builtins.File.t
+```
+```ocaml
 val weak : Js_of_ocaml_compiler.Builtins.File.t
 ```
 ```ocaml
