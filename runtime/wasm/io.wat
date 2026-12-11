@@ -379,6 +379,20 @@
             (field $output (mut (ref null eq)))
             (field $refill (mut (ref null eq))))))
 
+(@if (not $wasi)
+(@then
+   ;; The custom output of a channel (see caml_ml_set_channel_output): the
+   ;; JavaScript function, with the function that passes it the buffered
+   ;; data. Calling the latter through a reference keeps it, and what it
+   ;; uses, out of the programs that never set a custom output.
+   (type $custom_output_fn
+      (func (param (ref $channel)) (param (ref eq)) (param i32)))
+   (type $custom_output
+      (struct
+         (field $write (ref $custom_output_fn))
+         (field $output (ref eq))))
+))
+
    (type $fd_offset
       (struct
          (field $offset (mut i64)) (field $seeked (mut i32))
@@ -595,8 +609,25 @@
       (param $ch (ref eq)) (param $output (ref eq)) (result (ref eq))
       (struct.set $channel $output
          (ref.cast (ref $channel) (local.get $ch))
-         (local.get $output))
+         (struct.new $custom_output
+            (ref.func $write_custom_output) (local.get $output)))
       (ref.i31 (i32.const 0)))
+
+   ;; Pass the first $len bytes of the channel buffer to the custom output
+   ;; function $output, as a JavaScript byte string
+   (func $write_custom_output
+      (param $ch (ref $channel)) (param $output (ref eq)) (param $len i32)
+      (local $tmp (ref $bytes))
+      (local.set $tmp (array.new $bytes (i32.const 0) (local.get $len)))
+      (call $caml_blit_dataview_to_bytes
+         (struct.get $channel $buffer_view (local.get $ch))
+         (i32.const 0)
+         (local.get $tmp) (i32.const 0) (local.get $len))
+      (drop (call $caml_js_fun_call
+         (local.get $output)
+         (array.new_fixed $block 2
+            (ref.i31 (i32.const 0))
+            (call $caml_jsbytes_of_string (local.get $tmp))))))
 
    (func (export "caml_ml_set_channel_refill")
       (param $ch (ref eq)) (param $refill (ref eq)) (result (ref eq))
@@ -1382,7 +1413,7 @@
       (local $curr i32) (local $written i32) (local $fd i32)
       (local $fd_offset (ref $fd_offset))
       (local $offset i64) (local $buf (ref extern))
-      (local $tmp (ref $bytes))
+      (local $output (ref $custom_output))
       (local.set $curr (struct.get $channel $curr (local.get $ch)))
       (if (i32.gt_u (local.get $curr) (i32.const 0))
          (then
@@ -1438,18 +1469,14 @@
                   (struct.set $channel $curr (local.get $ch)
                      (local.get $curr)))
                (else
-                  (local.set $tmp
-                     (array.new $bytes (i32.const 0) (local.get $curr)))
-                  (call $caml_blit_dataview_to_bytes
-                     (struct.get $channel $buffer_view (local.get $ch))
-                     (i32.const 0)
-                     (local.get $tmp) (i32.const 0) (local.get $curr))
-                  (drop (call $caml_js_fun_call
-                     (ref.as_non_null
-                        (struct.get $channel $output (local.get $ch)))
-                     (array.new_fixed $block 2
-                        (ref.i31 (i32.const 0))
-                        (call $caml_jsbytes_of_string (local.get $tmp)))))
+                  (local.set $output
+                     (ref.cast (ref $custom_output)
+                        (struct.get $channel $output (local.get $ch))))
+                  (call_ref $custom_output_fn
+                     (local.get $ch)
+                     (struct.get $custom_output $output (local.get $output))
+                     (local.get $curr)
+                     (struct.get $custom_output $write (local.get $output)))
                   (struct.set $channel $curr (local.get $ch) (i32.const 0))
                   (local.set $curr (i32.const 0))))))
       (i32.eqz (local.get $curr)))
