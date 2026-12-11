@@ -117,21 +117,6 @@
     return scratch;
   }
 
-  function getenv(n) {
-    if (isNode && globalThis.process.env[n] !== undefined)
-      return globalThis.process.env[n];
-    return globalThis.jsoo_env?.[n];
-  }
-
-  let record_backtrace_flag = 0;
-
-  for (const l of getenv("OCAMLRUNPARAM")?.split(",") || []) {
-    if (l === "b") record_backtrace_flag = 1;
-    if (l.startsWith("b=")) record_backtrace_flag = +l.slice(2) ? 1 : 0;
-  }
-
-  const on_arm64 = globalThis.process?.arch === "arm64";
-
   // Calls into OCaml from JavaScript. With native effects (stack
   // switching), effects cannot be performed across JavaScript frames, so
   // the effect_allowed flag is cleared for the duration of the call:
@@ -212,26 +197,6 @@
         return callback(f, args.length, args, 2);
       },
     vfs,
-    exit: (n) => {
-      // like caml_sys_exit in the JavaScript runtime
-      if (globalThis.quit) globalThis.quit(n);
-      if (isNode) globalThis.process.exit(n);
-    },
-    // like caml_argv in the JavaScript runtime: globalThis.scriptArgs is
-    // [program, ...arguments] (QuickJS), and can be set by a page
-    argv: () =>
-      isNode
-        ? globalThis.process.argv.slice(1)
-        : Array.isArray(globalThis.scriptArgs) &&
-            globalThis.scriptArgs.length > 0
-          ? globalThis.scriptArgs
-          : ["a.out"],
-    on_windows: +on_windows,
-    on_arm64: +on_arm64,
-    getenv,
-    backtrace_status: () => record_backtrace_flag,
-    record_backtrace: (b) => (record_backtrace_flag = b),
-    getcwd: () => (isNode ? globalThis.process.cwd() : "/static"),
     start_fiber: (x) => start_fiber(x),
     suspend_fiber: make_suspending((f, env) => new Promise((k) => f(k, env))),
     resume_fiber: (k, v) => k(v),

@@ -49,11 +49,11 @@
 }
 #[else]
 {
-    import "bindings" {
-        const on_windows: i32;
-        fn getcwd() -> &?extern;
-    }
     import "js" {
+        #[import = "wasm_on_windows"]
+        const on_windows: i32;
+        #[import = "wasm_getcwd"]
+        fn getcwd() -> &?extern;
         #[import = "wasm_chdir"]
         fn chdir(&?extern);
         #[import = "wasm_mkdir"]

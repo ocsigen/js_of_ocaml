@@ -27,9 +27,9 @@
       (global.set $backtrace_status (local.get $b)))
 )
 (@else
-   (import "bindings" "backtrace_status"
+   (import "js" "wasm_backtrace_status"
       (func $get_backtrace_status (result (ref eq))))
-   (import "bindings" "record_backtrace"
+   (import "js" "wasm_record_backtrace"
       (func $record_backtrace (param (ref eq))))
 ))
 

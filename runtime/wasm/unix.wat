@@ -108,7 +108,7 @@
    (import "js" "wasm_chmod" (func $chmod (param externref (ref eq))))
    (import "js" "wasm_fchmod" (func $fchmod (param (ref eq) (ref eq))))
    (import "js" "wasm_rename" (func $rename (param externref) (param externref)))
-   (import "bindings" "getcwd" (func $getcwd (result externref)))
+   (import "js" "wasm_getcwd" (func $getcwd (result externref)))
    (import "js" "wasm_chdir" (func $chdir (param externref)))
    (import "js" "wasm_mkdir" (func $mkdir (param externref) (param i32)))
    (import "js" "wasm_opendir" (func $opendir (param externref) (result externref)))
