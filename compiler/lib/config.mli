@@ -166,6 +166,10 @@ val effects : unit -> effects_backend
 
 val set_effects_backend : effects_backend -> unit
 
+val target_env : unit -> Target_env.t
+
+val set_target_env : Target_env.t -> unit
+
 (** {2 Build-time properties of the compiler} *)
 
 val oxcaml : bool

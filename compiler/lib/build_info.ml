@@ -79,6 +79,7 @@ type config_key =
       ; get : unit -> string
       ; set : string -> unit
       ; valid : string list
+      ; default : string option
       }
 
 let config_key_name = function
@@ -97,6 +98,7 @@ let config_keys target =
       ; get = effects_get
       ; set = (fun s -> Config.set_effects_backend (effects_backend_of_string s))
       ; valid = effects_valid
+      ; default = None
       }
   ; Bool_key
       { name = "use-js-string"
@@ -109,6 +111,17 @@ let config_keys target =
       ; get = Config.Flag.toplevel
       ; set = Config.Flag.set "toplevel"
       ; default = false
+      }
+  ; Enum_key
+      { name = "target-env"
+      ; get = (fun () -> Target_env.to_string (Config.target_env ()))
+      ; set =
+          (fun s ->
+            match Target_env.of_string s with
+            | Some env -> Config.set_target_env env
+            | None -> invalid_arg "target_env_of_string")
+      ; valid = List.map ~f:Target_env.to_string Target_env.all
+      ; default = Some (Target_env.to_string Isomorphic)
       }
   ]
   @
@@ -157,10 +170,11 @@ let set_values keys entries =
           | Some "false" -> set false
           | Some v ->
               failwith (Printf.sprintf "key %S expects true or false, got %S" name v))
-      | Enum_key { set; valid; _ } -> (
-          match v with
-          | None -> failwith (Printf.sprintf "missing required config key %S" name)
-          | Some v ->
+      | Enum_key { set; valid; default; _ } -> (
+          match v, default with
+          | None, Some v -> set v
+          | None, None -> failwith (Printf.sprintf "missing required config key %S" name)
+          | Some v, _ ->
               if List.mem ~eq:String.equal v valid
               then set v
               else
@@ -187,9 +201,9 @@ let entries_to_string ~sep entries =
   let entries = List.sort ~cmp:(fun (k1, _) (k2, _) -> String.compare k1 k2) entries in
   String.concat ~sep (List.map ~f:(fun (k, v) -> Printf.sprintf "%s=%s" k v) entries)
 
-(* Like [get_values] but omits any bool key whose current value equals its
+(* Like [get_values] but omits any key whose current value equals its
    default. Used to produce a compact [--build-config] output:
-   [set_values] resets an omitted bool back to its default, so the
+   [set_values] resets an omitted key back to its default, so the
    omitted-at-default convention round-trips. Keeps the build-config
    directory name dune derives from this output short on Windows. *)
 let get_non_default_values keys =
@@ -198,7 +212,9 @@ let get_non_default_values keys =
       | Bool_key { name; get; default; _ } ->
           let v = get () in
           if Bool.equal v default then None else Some (name, string_of_bool v)
-      | Enum_key { name; get; _ } -> Some (name, get ()))
+      | Enum_key { name; get; default; _ } ->
+          let v = get () in
+          if Option.equal String.equal (Some v) default then None else Some (name, v))
 
 let to_config_string entries = entries_to_string ~sep:"+" entries
 
@@ -276,8 +292,16 @@ let merge target fname1 info1 fname2 info2 =
       info1
       info2
   else
-    (* Also check that version match *)
-    let matching_keys = "version" :: List.map ~f:config_key_name (config_keys target) in
+    (* Also check that version match. The target environment is not checked:
+       compiled units do not depend on it, only the runtime does, and the
+       linker takes it from the runtime. *)
+    let matching_keys =
+      "version"
+      :: List.filter_map (config_keys target) ~f:(fun key ->
+          match config_key_name key with
+          | "target-env" -> None
+          | name -> Some name)
+    in
     StringMap.merge
       (fun k v1 v2 ->
         match k, List.mem ~eq:String.equal k matching_keys, v1, v2 with

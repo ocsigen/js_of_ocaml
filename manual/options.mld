@@ -38,6 +38,13 @@ Possible values:
 - {b [browser]} - Browser-specific, smaller output
 - {b [nodejs]} - Node.js-specific, smaller output
 
+The target environment is part of the build configuration
+([--build-config]). With separate compilation, only the runtime depends on
+it: the linker takes it from the runtime, and the other units can be
+compiled with any target environment. With dune 3.23 or later, give it in
+[flags], and dune passes it on when building the runtime; with older
+versions, also give it in [build_runtime_flags].
+
 {1:effects Effect handlers}
 
 {t

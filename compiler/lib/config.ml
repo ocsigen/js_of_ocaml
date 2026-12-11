@@ -324,3 +324,9 @@ let effects () =
 
 let set_effects_backend (backend : effects_backend) =
   effects_ := (backend :> [ `None | effects_backend ])
+
+let target_env_ = ref Target_env.Isomorphic
+
+let target_env () = !target_env_
+
+let set_target_env env = target_env_ := env
