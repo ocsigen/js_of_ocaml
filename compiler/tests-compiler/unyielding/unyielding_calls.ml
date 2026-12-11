@@ -398,3 +398,50 @@ let%expect_test "effects performed through the inner call still work" =
     1
     42
     |}]
+
+(* The functions of a group of mutually recursive functions are either all
+   double-translated, or none of them: the trampoline used for their
+   direct-style versions handles them together. Here, the calls between
+   [ping] and [pong] are unyielding, as OxCaml does not track the legacy
+   [Effect.perform], so the call points are not in CPS. [ping] is
+   double-translated since it performs an effect, and so is [pong], because
+   it belongs to the same group. *)
+let%expect_test "recursive groups are double-translated as a whole" =
+  let program =
+    compile_and_parse
+      ~effects:`Double_translation
+      {|
+        [@@@alert "-unsafe_effects"]
+        type _ Effect.t += E : unit Effect.t
+        let rec ping n acc =
+          if n = 0 then (Effect.perform E; acc) else pong (n - 1) (acc + 1)
+        and pong n acc = if n = 0 then acc else ping (n - 1) (acc + 1)
+      |}
+  in
+  print_double_fun_decl program "ping";
+  print_double_fun_decl program "pong";
+  [%expect
+    {|
+    function ping$0(n, acc, cont){
+     return 0 === n
+             ? runtime.caml_perform_effect(E, function(_b_){return cont(acc);})
+             : cont(pong(n - 1 | 0, acc + 1 | 0));
+    }
+    //end
+    var
+     ping =
+       caml_cps_closure
+        (function(n, acc){return caml_direct_trampoline(ping$1, [n, acc]);},
+         ping$0);
+    //end
+    function pong$0(n, acc, cont){
+     return 0 === n ? cont(acc) : cont(ping(n - 1 | 0, acc + 1 | 0));
+    }
+    //end
+    var
+     pong =
+       caml_cps_closure
+        (function(n, acc){return caml_direct_trampoline(pong$1, [n, acc]);},
+         pong$0);
+    //end
+    |}]
