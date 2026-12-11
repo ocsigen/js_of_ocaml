@@ -63,23 +63,31 @@
       (func $array_get (param (ref extern)) (param i32) (result externref)))
    (import "js" "wasm_array_set"
       (func $array_set (param (ref extern)) (param i32) (param externref)))
-   (import "bindings" "wrap_callback"
-      (func $wrap_callback (param (ref eq)) (result externref)))
-   (import "bindings" "wrap_callback_args"
-      (func $wrap_callback_args (param (ref eq)) (result externref)))
-   (import "bindings" "wrap_callback_strict"
-      (func $wrap_callback_strict (param i32) (param (ref eq)) (result externref)))
-   (import "bindings" "wrap_callback_unsafe"
-      (func $wrap_callback_unsafe (param (ref eq)) (result externref)))
-   (import "bindings" "wrap_meth_callback"
-      (func $wrap_meth_callback (param (ref eq)) (result externref)))
-   (import "bindings" "wrap_meth_callback_args"
-      (func $wrap_meth_callback_args (param (ref eq)) (result externref)))
-   (import "bindings" "wrap_meth_callback_strict"
+   (import "bindings" "callback" (global $callback (ref extern)))
+   (import "js" "wasm_wrap_callback"
+      (func $wrap_callback
+         (param (ref extern)) (param (ref eq)) (result externref)))
+   (import "js" "wasm_wrap_callback_args"
+      (func $wrap_callback_args
+         (param (ref extern)) (param (ref eq)) (result externref)))
+   (import "js" "wasm_wrap_callback_strict"
+      (func $wrap_callback_strict
+         (param (ref extern)) (param i32) (param (ref eq)) (result externref)))
+   (import "js" "wasm_wrap_callback_unsafe"
+      (func $wrap_callback_unsafe
+         (param (ref extern)) (param (ref eq)) (result externref)))
+   (import "js" "wasm_wrap_meth_callback"
+      (func $wrap_meth_callback
+         (param (ref extern)) (param (ref eq)) (result externref)))
+   (import "js" "wasm_wrap_meth_callback_args"
+      (func $wrap_meth_callback_args
+         (param (ref extern)) (param (ref eq)) (result externref)))
+   (import "js" "wasm_wrap_meth_callback_strict"
       (func $wrap_meth_callback_strict
-         (param i32) (param (ref eq)) (result externref)))
-   (import "bindings" "wrap_meth_callback_unsafe"
-      (func $wrap_meth_callback_unsafe (param (ref eq)) (result externref)))
+         (param (ref extern)) (param i32) (param (ref eq)) (result externref)))
+   (import "js" "wasm_wrap_meth_callback_unsafe"
+      (func $wrap_meth_callback_unsafe
+         (param (ref extern)) (param (ref eq)) (result externref)))
    (import "js" "wasm_wrap_fun_arguments"
       (func $wrap_fun_arguments (param externref) (result externref)))
    (import "array" "caml_check_array_length"
@@ -428,45 +436,52 @@
 
    (func $caml_js_wrap_callback (export "caml_js_wrap_callback")
       (param $f (ref eq)) (result (ref eq))
-      (return_call $value_of_js (call $wrap_callback (local.get $f))))
+      (return_call $value_of_js
+         (call $wrap_callback (global.get $callback) (local.get $f))))
 
    (func (export "caml_js_wrap_callback_arguments")
       (param $f (ref eq)) (result (ref eq))
-      (return_call $value_of_js (call $wrap_callback_args (local.get $f))))
+      (return_call $value_of_js
+         (call $wrap_callback_args (global.get $callback) (local.get $f))))
 
    (func (export "caml_js_wrap_callback_strict")
       (param $n (ref eq)) (param $f (ref eq)) (result (ref eq))
       (return_call $value_of_js
-         (call $wrap_callback_strict
+         (call $wrap_callback_strict (global.get $callback)
             (i31.get_u (ref.cast (ref i31) (local.get $n))) (local.get $f))))
 
    (func (export "caml_js_wrap_callback_unsafe")
       (param $f (ref eq)) (result (ref eq))
-      (return_call $value_of_js (call $wrap_callback_unsafe (local.get $f))))
+      (return_call $value_of_js
+         (call $wrap_callback_unsafe (global.get $callback) (local.get $f))))
 
    (func (export "caml_js_wrap_meth_callback")
       (param $f (ref eq)) (result (ref eq))
-      (return_call $value_of_js (call $wrap_meth_callback (local.get $f))))
+      (return_call $value_of_js
+         (call $wrap_meth_callback (global.get $callback) (local.get $f))))
 
    (func (export "caml_js_wrap_meth_callback_arguments")
       (param $f (ref eq)) (result (ref eq))
-      (return_call $value_of_js (call $wrap_meth_callback_args (local.get $f))))
+      (return_call $value_of_js
+         (call $wrap_meth_callback_args (global.get $callback) (local.get $f))))
 
    (func (export "caml_js_wrap_meth_callback_strict")
       (param $n (ref eq)) (param $f (ref eq)) (result (ref eq))
       (return_call $value_of_js
-         (call $wrap_meth_callback_strict
+         (call $wrap_meth_callback_strict (global.get $callback)
             (i31.get_u (ref.cast (ref i31) (local.get $n))) (local.get $f))))
 
    (func (export "caml_js_wrap_meth_callback_unsafe")
       (param $f (ref eq)) (result (ref eq))
-      (return_call $value_of_js (call $wrap_meth_callback_unsafe (local.get $f))))
+      (return_call $value_of_js
+         (call $wrap_meth_callback_unsafe (global.get $callback) (local.get $f))))
 
    (func (export "caml_ojs_wrap_fun_arguments")
       (param $f (ref eq)) (result (ref eq))
       (return_call $value_of_js
          (call $wrap_fun_arguments
-            (call $wrap_callback_strict (i32.const 1) (local.get $f)))))
+            (call $wrap_callback_strict (global.get $callback)
+               (i32.const 1) (local.get $f)))))
 
    (func (export "caml_callback")
       (param $f (ref eq)) (param $count i32) (param $args (ref extern))

@@ -1376,3 +1376,80 @@ function wasm_getcwd() {
     ? globalThis.process.cwd()
     : "/static";
 }
+
+// ---- Callbacks ----
+// Wrap an OCaml closure into a JavaScript function. Calls into OCaml go
+// through the [callback] function of runtime.js, which needs the Wasm
+// exports; the WAT side passes it as the first argument.
+
+//Provides: wasm_wrap_callback
+//If: wasm
+function wasm_wrap_callback(callback, f) {
+  return function (...args) {
+    if (args.length === 0) {
+      args = [undefined];
+    }
+    return callback(f, args.length, args, 1);
+  };
+}
+
+//Provides: wasm_wrap_callback_args
+//If: wasm
+function wasm_wrap_callback_args(callback, f) {
+  return function (...args) {
+    return callback(f, 1, [args], 0);
+  };
+}
+
+//Provides: wasm_wrap_callback_strict
+//If: wasm
+function wasm_wrap_callback_strict(callback, arity, f) {
+  return function (...args) {
+    args.length = arity;
+    return callback(f, arity, args, 0);
+  };
+}
+
+//Provides: wasm_wrap_callback_unsafe
+//If: wasm
+function wasm_wrap_callback_unsafe(callback, f) {
+  return function (...args) {
+    return callback(f, args.length, args, 2);
+  };
+}
+
+//Provides: wasm_wrap_meth_callback
+//If: wasm
+function wasm_wrap_meth_callback(callback, f) {
+  return function (...args) {
+    args.unshift(this);
+    return callback(f, args.length, args, 1);
+  };
+}
+
+//Provides: wasm_wrap_meth_callback_args
+//If: wasm
+function wasm_wrap_meth_callback_args(callback, f) {
+  return function (...args) {
+    return callback(f, 2, [this, args], 0);
+  };
+}
+
+//Provides: wasm_wrap_meth_callback_strict
+//If: wasm
+function wasm_wrap_meth_callback_strict(callback, arity, f) {
+  return function (...args) {
+    args.length = arity;
+    args.unshift(this);
+    return callback(f, args.length, args, 0);
+  };
+}
+
+//Provides: wasm_wrap_meth_callback_unsafe
+//If: wasm
+function wasm_wrap_meth_callback_unsafe(callback, f) {
+  return function (...args) {
+    args.unshift(this);
+    return callback(f, args.length, args, 2);
+  };
+}

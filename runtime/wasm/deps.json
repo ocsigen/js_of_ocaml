@@ -50,43 +50,8 @@
     "export": "effect_allowed"
   },
   {
-    "name": "wrap_callback",
-    "import": ["bindings", "wrap_callback"],
-    "reaches": ["callback"]
-  },
-  {
-    "name": "wrap_callback_args",
-    "import": ["bindings", "wrap_callback_args"],
-    "reaches": ["callback"]
-  },
-  {
-    "name": "wrap_callback_strict",
-    "import": ["bindings", "wrap_callback_strict"],
-    "reaches": ["callback"]
-  },
-  {
-    "name": "wrap_callback_unsafe",
-    "import": ["bindings", "wrap_callback_unsafe"],
-    "reaches": ["callback"]
-  },
-  {
-    "name": "wrap_meth_callback",
-    "import": ["bindings", "wrap_meth_callback"],
-    "reaches": ["callback"]
-  },
-  {
-    "name": "wrap_meth_callback_args",
-    "import": ["bindings", "wrap_meth_callback_args"],
-    "reaches": ["callback"]
-  },
-  {
-    "name": "wrap_meth_callback_strict",
-    "import": ["bindings", "wrap_meth_callback_strict"],
-    "reaches": ["callback"]
-  },
-  {
-    "name": "wrap_meth_callback_unsafe",
-    "import": ["bindings", "wrap_meth_callback_unsafe"],
+    "name": "callback_binding",
+    "import": ["bindings", "callback"],
     "reaches": ["callback"]
   },
   {
