@@ -296,6 +296,16 @@ type channel: custom_with_id = {
     refill: mut &?eq
 };
 
+#[if(not(wasi))]
+{
+    // The custom output of a channel (see caml_ml_set_channel_output): the
+    // JavaScript function, with the function that passes it the buffered
+    // data. Calling the latter through a reference keeps it, and what it
+    // uses, out of the programs that never set a custom output.
+    type custom_output_fn = fn(&channel, &eq, i32);
+    type custom_output = { write: &custom_output_fn, output: &eq };
+}
+
 type fd_offset = { offset: mut i64, seeked: mut i32, append: mut i32 };
 
 let fd_offsets: &?extern = null;
@@ -493,8 +503,16 @@ fn caml_ml_set_channel_name(&eq, &eq) -> &eq {
 {
     #[export]
     fn caml_ml_set_channel_output(ch: &eq, output: &eq) -> &eq {
-        (ch as &channel).output = output;
+        (ch as &channel).output = { write: write_custom_output, output };
         0 as &i31;
+    }
+
+    // Pass the first $len bytes of the channel buffer to the custom output
+    // function $output, as a JavaScript byte string
+    fn write_custom_output(ch: &channel, output: &eq, len: i32) {
+        let tmp: &bytes = [0; len];
+        caml_blit_dataview_to_bytes(ch.buffer_view, 0, tmp, 0, len);
+        _ = caml_js_fun_call(output, [block|0 as &i31, caml_jsbytes_of_string(tmp)]);
     }
 
     #[export]
@@ -1124,9 +1142,8 @@ fn caml_ml_flush(vch: &eq) -> &eq {
                 curr -= written;
                 ch.curr = curr;
             } else {
-                let tmp: &bytes = [0; curr];
-                caml_blit_dataview_to_bytes(ch.buffer_view, 0, tmp, 0, curr);
-                _ = caml_js_fun_call(ch.output!, [block|0 as &i31, caml_jsbytes_of_string(tmp)]);
+                let output = ch.output as &custom_output;
+                output.write(ch, output.output, curr);
                 ch.curr = 0;
                 curr = 0;
             }

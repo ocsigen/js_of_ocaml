@@ -76,6 +76,7 @@
    test_sys
    test_nodejs_filesystem_errors
    channel_refill
+   channel_output
    test_promise
    test_lwt_promise
    test_weak_gc
@@ -204,6 +205,7 @@
 ;   test_custom_name              - custom value names
 ;   test_list_of_js_array         - Js array <-> list conversion
 ;   channel_refill                - Sys_js.set_channel_filler
+;   channel_output                - Sys_js.set_channel_flusher
 ;   test_nodejs_filesystem_errors - node fs error mapping (caml_sys_read_directory)
 
 (library
@@ -218,6 +220,7 @@
   test_custom_name
   test_list_of_js_array
   channel_refill
+  channel_output
   test_nodejs_filesystem_errors)
  (libraries js_of_ocaml)
  (inline_tests
