@@ -22,33 +22,15 @@
 
   const isNode = globalThis.process?.versions?.node;
 
-  const math = {
-    cos: Math.cos,
-    sin: Math.sin,
-    tan: Math.tan,
-    acos: Math.acos,
-    asin: Math.asin,
-    atan: Math.atan,
-    cosh: Math.cosh,
-    sinh: Math.sinh,
-    tanh: Math.tanh,
-    acosh: Math.acosh,
-    asinh: Math.asinh,
-    atanh: Math.atanh,
-    cbrt: Math.cbrt,
-    exp: Math.exp,
-    expm1: Math.expm1,
-    log: Math.log,
-    log1p: Math.log1p,
-    log2: Math.log2,
-    log10: Math.log10,
-    atan2: Math.atan2,
-    hypot: Math.hypot,
-    pow: Math.pow,
+  // The Math functions are imported from the "Math" module (by float.wat and
+  // by the code generated for float operations). Inheriting from Math gives
+  // access to all of them; WebAssembly import resolution performs a regular
+  // property lookup, which follows the prototype chain.
+  const math = Object.assign(Object.create(Math), {
     // No longer used by the compiler or the runtime (see caml_fmod_f64),
     // but still imported by some libraries (Base)
     fmod: (x, y) => x % y,
-  };
+  });
 
   const on_windows = isNode && globalThis.process.platform === "win32";
 
