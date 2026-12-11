@@ -75,17 +75,15 @@
         fn gmtime(f64) -> &extern;
         #[import = "wasm_localtime"]
         fn localtime(f64) -> &extern;
-    }
-    // Read the fields of the JS arrays returned by $times / $gmtime /
-    // $localtime / $stat / $lstat / $fstat.
-    import "bindings" {
+        #[import =
+            // Read the fields of the JS arrays returned by $times / $gmtime /
+            // $localtime / $stat / $lstat / $fstat.
+            "wasm_array_get"]
         fn array_get(&extern, i32) -> &?extern;
-        #[import = "identity"]
+        #[import = "wasm_identity"]
         fn to_int(&?extern) -> i32;
-        #[import = "identity"]
+        #[import = "wasm_identity"]
         fn to_float(&?extern) -> f64;
-    }
-    import "js" {
         #[import = "wasm_mktime"]
         fn mktime(i32, i32, i32, i32, i32, i32) -> f64;
         #[import = "wasm_utimes"]

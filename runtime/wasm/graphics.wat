@@ -32,11 +32,11 @@
       (func $js_of_value (param (ref eq)) (result externref)))
    (import "jslib" "caml_jsstring_of_string"
       (func $caml_jsstring_of_string (param (ref eq)) (result (ref eq))))
-   (import "bindings" "identity"
+   (import "js" "wasm_identity"
       (func $from_int32 (param i32) (result externref)))
-   (import "bindings" "new_array"
+   (import "js" "wasm_new_array"
       (func $new_array (param i32) (result (ref extern))))
-   (import "bindings" "array_set"
+   (import "js" "wasm_array_set"
       (func $array_set (param (ref extern)) (param i32) (param externref)))
 
    ;; JS helper imports

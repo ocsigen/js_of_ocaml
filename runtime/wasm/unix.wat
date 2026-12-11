@@ -91,10 +91,10 @@
       (func $localtime (param f64) (result (ref extern))))
    ;; Read the fields of the JS arrays returned by $times / $gmtime /
    ;; $localtime / $stat / $lstat / $fstat.
-   (import "bindings" "array_get"
+   (import "js" "wasm_array_get"
       (func $array_get (param (ref extern)) (param i32) (result externref)))
-   (import "bindings" "identity" (func $to_int (param externref) (result i32)))
-   (import "bindings" "identity" (func $to_float (param externref) (result f64)))
+   (import "js" "wasm_identity" (func $to_int (param externref) (result i32)))
+   (import "js" "wasm_identity" (func $to_float (param externref) (result f64)))
    (import "js" "wasm_mktime"
       (func $mktime
          (param i32) (param i32) (param i32) (param i32) (param i32) (param i32)

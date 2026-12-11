@@ -81,7 +81,7 @@
 * Runtime/Wasm: format integers in base 8 and 16 with shifts rather than
   divisions (#2640)
 * Runtime/Wasm: move most primitives out of `runtime.js` into JavaScript
-  runtime fragments, which are linked only when used (#2685)
+  runtime fragments, which are linked only when used (#2685, #2692)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:

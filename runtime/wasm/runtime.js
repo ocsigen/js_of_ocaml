@@ -154,35 +154,9 @@
       WebAssembly.JSTag ||
       // ZZZ not supported in Safari yet
       new WebAssembly.Tag({ parameters: ["externref"], results: [] }),
-    identity: (x) => x,
-    true: true,
-    false: false,
-    get: (x, y) => x[y],
-    set: (x, y, z) => (x[y] = z),
-    delete: (x, y) => delete x[y],
-    instanceof: (x, y) => x instanceof y,
-    is_js_error: (x) => x instanceof Error,
-    to_js_string: (x) => String(x),
-    typeof: (x) => typeof x,
-    // biome-ignore lint/suspicious/noDoubleEquals: ..
-    equals: (x, y) => x == y,
-    strict_equals: (x, y) => x === y,
-    fun_call: (f, o, args) => f.apply(o, args),
-    meth_call: (o, f, args) => o[f].apply(o, args),
-    new_array: (n) => new Array(n),
-    new_obj: () => ({}),
-    new: (c, args) => new c(...args),
-    global_this: globalThis,
-    iter_props: (o, f) => {
-      for (var nm in o) if (Object.hasOwn(o, nm)) f(nm);
-    },
-    array_length: (a) => a.length,
-    array_get: (a, i) => a[i],
-    array_set: (a, i, v) => (a[i] = v),
     read_string: (l) => decoder.decode(scratch_buffer().subarray(0, l)),
     read_string_stream: (l, stream) =>
       decoder.decode(scratch_buffer().subarray(0, l), { stream }),
-    append_string: (s1, s2) => s1 + s2,
     write_string: (s) => {
       var start = 0,
         len = s.length;

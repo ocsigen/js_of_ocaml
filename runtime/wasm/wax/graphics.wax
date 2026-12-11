@@ -29,16 +29,17 @@
         fn js_of_value(&eq) -> &?extern;
         fn caml_jsstring_of_string(&eq) -> &eq;
     }
-    import "bindings" {
-        #[import = "identity"]
-        fn from_int32(i32) -> &?extern;
-        fn new_array(i32) -> &extern;
-        fn array_set(&extern, i32, &?extern);
-    }
-
-    // JS helper imports
     import "js" {
-        #[import = "gr_state_for_wasm"]
+        #[import = "wasm_identity"]
+        fn from_int32(i32) -> &?extern;
+        #[import = "wasm_new_array"]
+        fn new_array(i32) -> &extern;
+        #[import = "wasm_array_set"]
+        fn array_set(&extern, i32, &?extern);
+        #[import =
+
+            // JS helper imports
+            "gr_state_for_wasm"]
         fn gr_state() -> &?extern;
         #[import = "gr_open_for_wasm"]
         fn gr_open(&?extern) -> i32;

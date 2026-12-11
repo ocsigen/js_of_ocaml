@@ -1163,3 +1163,142 @@ var wasm_dv_set_i8 = wasm_dv_call.bind(wasm_DV.setInt8);
 //Provides: wasm_littleEndian
 //If: wasm
 var wasm_littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0];
+
+// ---- JavaScript interoperability ----
+// Basic operations on JavaScript values used by jslib.wat and a few other
+// runtime modules, and by the code generated for the Js_of_ocaml library.
+
+//Provides: wasm_identity
+//If: wasm
+// Imported with various signatures: the conversion between JavaScript
+// values and numbers is performed at the Wasm boundary.
+function wasm_identity(x) {
+  return x;
+}
+
+//Provides: wasm_true
+//If: wasm
+var wasm_true = true;
+
+//Provides: wasm_false
+//If: wasm
+var wasm_false = false;
+
+//Provides: wasm_global_this
+//If: wasm
+var wasm_global_this = globalThis;
+
+//Provides: wasm_get
+//If: wasm
+function wasm_get(x, y) {
+  return x[y];
+}
+
+//Provides: wasm_set
+//If: wasm
+function wasm_set(x, y, z) {
+  x[y] = z;
+}
+
+//Provides: wasm_delete
+//If: wasm
+function wasm_delete(x, y) {
+  delete x[y];
+}
+
+//Provides: wasm_instanceof
+//If: wasm
+function wasm_instanceof(x, y) {
+  return x instanceof y;
+}
+
+//Provides: wasm_is_js_error
+//If: wasm
+function wasm_is_js_error(x) {
+  return x instanceof Error;
+}
+
+//Provides: wasm_to_js_string
+//If: wasm
+function wasm_to_js_string(x) {
+  return String(x);
+}
+
+//Provides: wasm_typeof
+//If: wasm
+function wasm_typeof(x) {
+  return typeof x;
+}
+
+//Provides: wasm_equals
+//If: wasm
+function wasm_equals(x, y) {
+  // biome-ignore lint/suspicious/noDoubleEquals: ..
+  return x == y;
+}
+
+//Provides: wasm_strict_equals
+//If: wasm
+function wasm_strict_equals(x, y) {
+  return x === y;
+}
+
+//Provides: wasm_fun_call
+//If: wasm
+function wasm_fun_call(f, o, args) {
+  return f.apply(o, args);
+}
+
+//Provides: wasm_meth_call
+//If: wasm
+function wasm_meth_call(o, f, args) {
+  return o[f].apply(o, args);
+}
+
+//Provides: wasm_new
+//If: wasm
+function wasm_new(c, args) {
+  return new c(...args);
+}
+
+//Provides: wasm_new_obj
+//If: wasm
+function wasm_new_obj() {
+  return {};
+}
+
+//Provides: wasm_new_array
+//If: wasm
+function wasm_new_array(n) {
+  return new Array(n);
+}
+
+//Provides: wasm_iter_props
+//If: wasm
+function wasm_iter_props(o, f) {
+  for (var nm in o) if (Object.hasOwn(o, nm)) f(nm);
+}
+
+//Provides: wasm_array_length
+//If: wasm
+function wasm_array_length(a) {
+  return a.length;
+}
+
+//Provides: wasm_array_get
+//If: wasm
+function wasm_array_get(a, i) {
+  return a[i];
+}
+
+//Provides: wasm_array_set
+//If: wasm
+function wasm_array_set(a, i, v) {
+  a[i] = v;
+}
+
+//Provides: wasm_append_string
+//If: wasm
+function wasm_append_string(s1, s2) {
+  return s1 + s2;
+}

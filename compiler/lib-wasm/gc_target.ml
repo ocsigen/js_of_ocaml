@@ -1904,7 +1904,7 @@ module JavaScript = struct
       name
       args
 
-  let identity ?result arg = call ?result ~import_module:"bindings" "identity" [ arg ]
+  let identity ?result arg = call ?result ~import_module:"js" "wasm_identity" [ arg ]
 
   let from_float e = identity (`F64 e)
 
