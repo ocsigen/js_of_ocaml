@@ -408,3 +408,5 @@ let removes =
     ; "bonsai_web_components/partial_render_table/computation_report/col_dependency_comparison"
     ; "virtual_dom/test/test_unmerged_warning_mode"
     ]
+
+let opam_sources = []

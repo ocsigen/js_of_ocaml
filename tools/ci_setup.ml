@@ -38,6 +38,9 @@ module type CONFIG = sig
   (* Files removed from the cloned sources, relative to the [lib]
      directory: tests which cannot be run there *)
   val removes : string list
+
+  (* Packages fetched with [opam source] into the workspace *)
+  val opam_sources : string list
 end
 
 module Config =
@@ -242,6 +245,12 @@ let () =
   install_others others;
   sync_exec (fun () -> clone "ocaml-uri" "https://github.com/mirage/ocaml-uri") [ () ];
   sync_exec (fun () -> exec_async "opam install uri --deps-only") [ () ];
+  (* Installed packages depending on libraries of the workspace would
+     conflict with them: build them in the workspace as well *)
+  sync_exec
+    (fun nm ->
+      exec_async (Printf.sprintf "opam source %s --dir %s/lib/%s" nm jane_root nm))
+    Config.opam_sources;
   (* The directory where each package is cloned, and how; several packages
      can share a repository *)
   let source nm =

@@ -1024,7 +1024,7 @@ let inline_in_block ~context pc block p =
     List.fold_right
       ~f:(fun i (rem, state) ->
         match i with
-        | Let (x, Apply { f; args; exact }) when Var.Map.mem f context.env ->
+        | Let (x, Apply { f; args; exact; _ }) when Var.Map.mem f context.env ->
             (* [f] is bound to a known closure, so the call is exact if the
                number of arguments matches, even when the flow analysis did
                not mark it as such (for instance, when [f] was substituted

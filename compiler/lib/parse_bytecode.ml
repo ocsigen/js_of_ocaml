@@ -62,6 +62,7 @@ module Debug : sig
     | Info_function
     | Info_return
     | Info_other
+    | Info_unyielding_call
 
   type rec_env
 
@@ -87,6 +88,20 @@ module Debug : sig
   val find_loc : t -> position:position -> Code.Addr.t -> Parse_info.t option
 
   val find_locs : t -> int -> event list
+
+  val call_yielding_kind :
+    t -> call:[ `Tail | `Non_tail ] -> pc:Code.Addr.t -> nargs:int -> yielding_kind
+  (** Whether the debug events contain an [Event_unyielding_call nargs] event
+      for the call at [pc], i.e. the OCaml compiler has proven that the call
+      cannot perform an effect. For a non-tail call ([call = `Non_tail]), the
+      event is located at the return address (the pc following the apply
+      instruction); for a tail call ([call = `Tail]), at the pc of the appterm
+      instruction itself. Since a return address is the pc of the following
+      instruction -- which can itself be a call -- the event must correspond to
+      the right kind of call, and its number of arguments must match, for the
+      information to apply. Returns [May_yield] unless the current
+      configuration makes use of this information (see
+      [Config.Flag.oxcaml_use_unyielding_debuginfo_for_effect_cps]). *)
 
   val event_location : position:position -> event -> Parse_info.t
 
@@ -151,6 +166,7 @@ end = struct
     | Info_function
     | Info_return
     | Info_other
+    | Info_unyielding_call
 
   (* The part of the compilation environment where the functions of a
      recursive definition are bound. We keep the value read from the
@@ -216,6 +232,11 @@ end = struct
     ; enabled : bool
     ; closure_locations : bool
     ; include_cmis : bool
+    ; unyielding_info : bool
+          (* Whether unyielding-call events should be collected and used (see
+             [call_yielding_kind]) *)
+    ; unyielding_calls : ([ `Tail | `Non_tail ] * int) Int.Hashtbl.t
+          (* pc -> (kind of call, number of arguments) *)
     }
 
   type position =
@@ -226,18 +247,29 @@ end = struct
 
   let enabled t = t.enabled
 
-  let dbg_section_needed t = t.names || t.enabled || t.include_cmis
+  let dbg_section_needed t = t.names || t.enabled || t.include_cmis || t.unyielding_info
 
   let relocate_event orig ev = ev.ev_pos <- (orig + ev.ev_pos) / 4
 
   let create ~include_cmis enabled =
     let names = enabled || Config.Flag.pretty () in
+    let unyielding_info =
+      (* This information allows emitting direct-style calls in CPS context, so
+         it is only of use when double translation is enabled. *)
+      Config.Flag.oxcaml_use_unyielding_debuginfo_for_effect_cps ()
+      &&
+      match Config.effects () with
+      | `Double_translation -> true
+      | `Disabled | `Cps | `Jspi | `Native -> false
+    in
     { events_by_pc = Int.Hashtbl.create 17
     ; units = UnitTable.create 17
     ; names
     ; enabled
     ; closure_locations = enabled || count_conversion_sites ()
     ; include_cmis
+    ; unyielding_info
+    ; unyielding_calls = Int.Hashtbl.create 17
     }
 
   let find_ml_in_paths paths name =
@@ -246,114 +278,157 @@ end = struct
     | Some _ as x -> x
     | None -> Fs.find_in_path paths (name ^ ".ml")
 
+  let event_unyielding_call ev =
+    match ev.ev_info with
+    | Event_unyielding_call nargs ->
+        (* Distinguish the pseudo markers placed at the instruction of a tail
+           call from the events at the return address of a non-tail call: tail
+           markers are pseudo events created with [Event_none], whereas a
+           non-tail call's [Event_after] either keeps its kind or is weakened
+           to a pseudo event with an [Event_parent] representation (see
+           [Bytegen.weaken_event]). The return address of a call is the pc of
+           the next instruction, which can itself be a call; requiring the
+           kinds to match (in [call_yielding_kind]) prevents attributing an
+           event to the wrong call. *)
+        let call =
+          match ev.ev_kind, ev.ev_repr with
+          | Event_pseudo, Event_none -> `Tail
+          | Event_pseudo, (Event_parent _ | Event_child _)
+          | (Event_before | Event_after _), _
+          | ((Event_after_untyped, _) [@if oxcaml]) -> `Non_tail
+        in
+        Some (call, nargs)
+    | Event_function | Event_return _ | Event_other -> None
+  [@@if oxcaml]
+
+  let event_unyielding_call (_ : debug_event) = None [@@if not oxcaml]
+
   let read_event
       ~paths
       ~crcs
       ~orig
       ~modules
       ~last_names
-      { events_by_pc; units; names; enabled; closure_locations; include_cmis = _ }
+      { events_by_pc
+      ; units
+      ; names
+      ; enabled
+      ; closure_locations
+      ; include_cmis
+      ; unyielding_info
+      ; unyielding_calls
+      }
       ev =
-    let pos_fname =
-      match ev.ev_loc.Location.loc_start.Lexing.pos_fname with
-      | "_none_" -> None
-      | x -> Some x
-    in
-    let ev_module = ev.ev_module in
-    let unit =
-      try UnitTable.find units (ev_module, pos_fname)
-      with Not_found ->
-        let crc = String.Hashtbl.find_opt crcs ev_module |> Option.join in
-        let source : path option =
-          (* First search the source based on [pos_fname] because the
-             filename of the source might be unreleased to the
-             module name. (e.g. pos_fname = list.ml, module = Stdlib__list) *)
-          let from_pos_fname =
-            match pos_fname with
-            | None -> None
-            | Some pos_fname -> (
-                match Fs.find_in_path paths pos_fname with
-                | Some _ as x -> x
-                | None -> Fs.find_in_path paths (Filename.basename pos_fname))
-          in
-          match from_pos_fname with
-          | None -> find_ml_in_paths paths ev_module
-          | Some _ as x -> x
-        in
-        let source =
-          match source with
-          | None -> None
-          | Some source -> Some (Fs.absolute_path source)
-        in
-        if debug_sourcemap ()
-        then
-          Format.eprintf
-            "module:%s - source:%s - name:%s\n%!"
-            ev_module
-            (match source with
-            | None -> "NONE"
-            | Some x -> x)
-            (match pos_fname with
-            | None -> "NONE"
-            | Some x -> x);
-        let u = { module_name = ev_module; crc; source; paths } in
-        UnitTable.add units (ev_module, pos_fname) u;
-        u
-    in
     relocate_event orig ev;
-    if enabled || names
-    then (
-      (* The typing environment is only used to tell which variables
-         are bound to modules. It is by far the largest part of the
-         debug information, so we resolve this now and drop it. *)
-      Ident.iter
-        (fun ident _ ->
-          match (Ident.name ident).[0] with
-          | 'A' .. 'Z' when not (Ident.Tbl.mem modules ident) -> (
-              match Ocaml_compiler.is_module_in_summary ident ev.ev_typenv with
-              | Module -> Ident.Tbl.add modules ident true
-              | Not_module -> Ident.Tbl.add modules ident false
-              | Unknown -> ())
-          | _ -> ())
-        ev.ev_compenv.ce_stack;
-      (* The array of names ends at the last named slot: the stack may
-         be shorter than [ev_stacksize]. *)
-      let stack = ev.ev_compenv.ce_stack in
-      let slots =
-        if
-          phys_equal stack last_names.last_stack
-          && ev.ev_stacksize = last_names.last_stacksize
-        then last_names.last_slots
-        else
-          let size = ref 0 in
-          Ident.iter (fun _ i -> size := max !size (ev.ev_stacksize - i + 1)) stack;
-          let slots = Array.make !size no_ident in
-          Ident.iter (fun ident i -> slots.(ev.ev_stacksize - i) <- ident) stack;
-          last_names.last_stack <- stack;
-          last_names.last_stacksize <- ev.ev_stacksize;
-          last_names.last_slots <- slots;
-          slots
+    (if unyielding_info
+     then
+       match event_unyielding_call ev with
+       | Some info -> Int.Hashtbl.replace unyielding_calls ev.ev_pos info
+       | None -> ());
+    (* The unit table is also used to locate the [.cmi] files to embed when
+       compiling a toplevel, so it must be filled even when no event is
+       recorded. *)
+    if enabled || names || include_cmis
+    then
+      let pos_fname =
+        match ev.ev_loc.Location.loc_start.Lexing.pos_fname with
+        | "_none_" -> None
+        | x -> Some x
       in
-      Int.Hashtbl.add
-        events_by_pc
-        ev.ev_pos
-        { names = slots
-        ; rec_env = Rec_env.get ev.ev_compenv
-        ; modules
-        ; source = unit.source
-        ; loc = (if closure_locations then ev.ev_loc else Location.none)
-        ; kind =
-            (match ev.ev_kind with
-            | Event_before -> Kind_before
-            | Event_after _ -> Kind_after
-            | Event_pseudo -> Kind_pseudo)
-        ; info =
-            (match ev.ev_info with
-            | Event_function -> Info_function
-            | Event_return _ -> Info_return
-            | Event_other -> Info_other)
-        });
-    ()
+      let ev_module = ev.ev_module in
+      let unit =
+        try UnitTable.find units (ev_module, pos_fname)
+        with Not_found ->
+          let crc = String.Hashtbl.find_opt crcs ev_module |> Option.join in
+          let source : path option =
+            (* First search the source based on [pos_fname] because the
+               filename of the source might be unreleased to the
+               module name. (e.g. pos_fname = list.ml, module = Stdlib__list) *)
+            let from_pos_fname =
+              match pos_fname with
+              | None -> None
+              | Some pos_fname -> (
+                  match Fs.find_in_path paths pos_fname with
+                  | Some _ as x -> x
+                  | None -> Fs.find_in_path paths (Filename.basename pos_fname))
+            in
+            match from_pos_fname with
+            | None -> find_ml_in_paths paths ev_module
+            | Some _ as x -> x
+          in
+          let source =
+            match source with
+            | None -> None
+            | Some source -> Some (Fs.absolute_path source)
+          in
+          if debug_sourcemap ()
+          then
+            Format.eprintf
+              "module:%s - source:%s - name:%s\n%!"
+              ev_module
+              (match source with
+              | None -> "NONE"
+              | Some x -> x)
+              (match pos_fname with
+              | None -> "NONE"
+              | Some x -> x);
+          let u = { module_name = ev_module; crc; source; paths } in
+          UnitTable.add units (ev_module, pos_fname) u;
+          u
+      in
+      if enabled || names
+      then (
+        (* The typing environment is only used to tell which variables
+           are bound to modules. It is by far the largest part of the
+           debug information, so we resolve this now and drop it. *)
+        Ident.iter
+          (fun ident _ ->
+            match (Ident.name ident).[0] with
+            | 'A' .. 'Z' when not (Ident.Tbl.mem modules ident) -> (
+                match Ocaml_compiler.is_module_in_summary ident ev.ev_typenv with
+                | Module -> Ident.Tbl.add modules ident true
+                | Not_module -> Ident.Tbl.add modules ident false
+                | Unknown -> ())
+            | _ -> ())
+          ev.ev_compenv.ce_stack;
+        (* The array of names ends at the last named slot: the stack may
+           be shorter than [ev_stacksize]. *)
+        let stack = ev.ev_compenv.ce_stack in
+        let slots =
+          if
+            phys_equal stack last_names.last_stack
+            && ev.ev_stacksize = last_names.last_stacksize
+          then last_names.last_slots
+          else
+            let size = ref 0 in
+            Ident.iter (fun _ i -> size := max !size (ev.ev_stacksize - i + 1)) stack;
+            let slots = Array.make !size no_ident in
+            Ident.iter (fun ident i -> slots.(ev.ev_stacksize - i) <- ident) stack;
+            last_names.last_stack <- stack;
+            last_names.last_stacksize <- ev.ev_stacksize;
+            last_names.last_slots <- slots;
+            slots
+        in
+        Int.Hashtbl.add
+          events_by_pc
+          ev.ev_pos
+          { names = slots
+          ; rec_env = Rec_env.get ev.ev_compenv
+          ; modules
+          ; source = unit.source
+          ; loc = (if closure_locations then ev.ev_loc else Location.none)
+          ; kind =
+              (match ev.ev_kind with
+              | Event_before -> Kind_before
+              | Event_after _ | (Event_after_untyped [@if oxcaml]) -> Kind_after
+              | Event_pseudo -> Kind_pseudo)
+          ; info =
+              (match ev.ev_info with
+              | Event_function -> Info_function
+              | Event_return _ -> Info_return
+              | Event_other -> Info_other
+              | ((Event_unyielding_call _) [@if oxcaml]) -> Info_unyielding_call)
+          })
 
   let read_unit_events ~paths ~crcs ~orig debug evl =
     let modules = Ident.Tbl.create 17 in
@@ -478,6 +553,23 @@ end = struct
       match find_events events_by_pc pc with
       | [] -> None
       | event :: _ -> Some (event_location ~position event)
+
+  (* [unyielding_calls] is only populated when [t.unyielding_info] is set, so
+     this always returns [May_yield] when the information is unwanted.
+     Requiring the kind of call and the number of arguments to match protects
+     against associating an event with the wrong instruction (the return
+     address of a non-tail call may be the pc of a tail call, and vice
+     versa). *)
+  let call_yielding_kind { unyielding_calls; _ } ~call ~pc ~nargs =
+    match Int.Hashtbl.find_opt unyielding_calls pc with
+    | Some (call', n) ->
+        let same_call_kind =
+          match call, call' with
+          | `Tail, `Tail | `Non_tail, `Non_tail -> true
+          | `Tail, `Non_tail | `Non_tail, `Tail -> false
+        in
+        if same_call_kind && n = nargs then Unyielding else May_yield
+    | None -> May_yield
 
   type summary =
     { is_empty : bool
@@ -1331,6 +1423,15 @@ let is_immutable _instr infos pc =
   | Some Optimization_hint.Hint_immutable_block -> Immutable
   | _ -> Maybe_mutable
 
+(* Decode the operands of the CONTINUE / DISCONTINUE /
+   DISCONTINUE_WITH_BACKTRACE bytecode instructions (and their tail-call
+   variants). [accu] holds the continuation, and the payload (the value to
+   return, or the exception to raise, possibly followed by a backtrace) is
+   on the stack. The bytecode interpreter is responsible for unpacking the
+   continuation into a stack pointer and a [last_fiber]. We mimic that
+   unpacking at the IR level so that the rest of the pipeline can work with
+   the [%continue stack value tail] / [%discontinue stack exn tail] /
+   [%discontinue_with_backtrace stack exn bt tail] primitives. *)
 (* Decode the operands of the RESUME / RESUMETERM bytecode instructions.
    In OxCaml, %resume takes a continuation directly: [accu] holds the
    continuation, and the bytecode interpreter is responsible for unpacking it
@@ -1367,6 +1468,19 @@ let read_resume_args state =
   in
   state, [], stack, func, arg, tail
 [@@if not oxcaml]
+
+let read_cont state ~nargs =
+  let cont = State.accu state in
+  let args = Array.init nargs ~f:(fun i -> State.peek i state) in
+  let state = State.pop nargs state in
+  let last = Var.fresh_n "last" in
+  let stack = Var.fresh_n "stack" in
+  let prelude =
+    [ Let (last, Field (cont, 1, Non_float))
+    ; Let (stack, Prim (Extern ("caml_continuation_use_noexc", None), [ Pv cont ]))
+    ]
+  in
+  state, prelude, stack, args, Pv last
 
 let rec compile_block blocks joins hints debug_data code pc state : unit =
   match Addr.Map.find_opt pc !tagged_blocks with
@@ -1472,17 +1586,30 @@ and compile infos pc state (instrs : instr list) =
             if debug_parser () then Format.eprintf "Ignored allocation event@.";
             instrs
         | ( { kind = Kind_pseudo | Kind_after; info = Info_return; _ }
-          , (Let (_, (Apply _ | Prim _)) as i) :: rem ) ->
+          , (Let (_, (Apply _ | Prim _)) as i) :: rem )
+        | ( { kind = Kind_pseudo | Kind_after; info = Info_unyielding_call; _ }
+          , (Let (_, Apply _) as i) :: rem ) ->
             (* Event after a call. If it is followed by another event,
-               it may have been weaken to a pseudo-event but was kept
-               for stack traces *)
+               it may have been weakened to a pseudo-event but kept
+               for stack traces. For calls that have been proven not to
+               perform an effect, the event at the return address
+               carries [Event_unyielding_call] instead of
+               [Event_return]. *)
             if debug_parser () then Format.eprintf "Added event across call@.";
             push_event After event (i :: push_event Before event rem)
         | { kind = Kind_pseudo; info = Info_function; _ }, [] ->
             (* At beginning of function *)
             if debug_parser () then Format.eprintf "Added event at function start@.";
             push_event Before event instrs
-        | { kind = Kind_after | Kind_pseudo; info = Info_return; _ }, _ ->
+        | ( { kind = Kind_after | Kind_pseudo
+            ; info = Info_return | Info_unyielding_call
+            ; _
+            }
+          , _ ) ->
+            (* This also ignores pseudo events marking unyielding tail
+               calls, which are located at the pc of the appterm
+               instruction itself; they are consulted separately, when
+               translating the appterm instruction. *)
             if debug_parser ()
             then
               Format.eprintf "Ignored useless event (beginning of a block after a call)@.";
@@ -1498,7 +1625,7 @@ and compile infos pc state (instrs : instr list) =
             if debug_parser () then Format.eprintf "added event@.";
             push_event Before event instrs
         | { kind = Kind_after; info = Info_function; _ }, _
-        | { kind = Kind_before; info = Info_return; _ }, _ ->
+        | { kind = Kind_before; info = Info_return | Info_unyielding_call; _ }, _ ->
             (* Nonsensical events *)
             assert false)
   in
@@ -1615,7 +1742,11 @@ and compile infos pc state (instrs : instr list) =
         let f = State.accu state in
         let x, state = State.fresh_var state in
         let args, state = State.grab n state in
-
+        (* For non-tail calls, unyielding-call events are located at the return
+           address, that is, the pc following the apply instruction. *)
+        let yielding =
+          Debug.call_yielding_kind infos.debug ~call:`Non_tail ~pc:(pc + 2) ~nargs:n
+        in
         if debug_parser ()
         then (
           Format.printf "%a = %a(" Var.print x Var.print f;
@@ -1628,25 +1759,29 @@ and compile infos pc state (instrs : instr list) =
           infos
           (pc + 2)
           (State.pop 3 state)
-          (Let (x, Apply { f; args; exact = false }) :: instrs)
+          (Let (x, Apply { f; args; exact = false; yielding }) :: instrs)
     | APPLY1 ->
         let f = State.accu state in
         let x, state = State.fresh_var state in
         let y = State.peek 0 state in
-
+        let yielding =
+          Debug.call_yielding_kind infos.debug ~call:`Non_tail ~pc:(pc + 1) ~nargs:1
+        in
         if debug_parser ()
         then Format.printf "%a = %a(%a)@." Var.print x Var.print f Var.print y;
         compile
           infos
           (pc + 1)
           (State.pop 1 state)
-          (Let (x, Apply { f; args = [ y ]; exact = false }) :: instrs)
+          (Let (x, Apply { f; args = [ y ]; exact = false; yielding }) :: instrs)
     | APPLY2 ->
         let f = State.accu state in
         let x, state = State.fresh_var state in
         let y = State.peek 0 state in
         let z = State.peek 1 state in
-
+        let yielding =
+          Debug.call_yielding_kind infos.debug ~call:`Non_tail ~pc:(pc + 1) ~nargs:2
+        in
         if debug_parser ()
         then
           Format.printf
@@ -1663,14 +1798,16 @@ and compile infos pc state (instrs : instr list) =
           infos
           (pc + 1)
           (State.pop 2 state)
-          (Let (x, Apply { f; args = [ y; z ]; exact = false }) :: instrs)
+          (Let (x, Apply { f; args = [ y; z ]; exact = false; yielding }) :: instrs)
     | APPLY3 ->
         let f = State.accu state in
         let x, state = State.fresh_var state in
         let y = State.peek 0 state in
         let z = State.peek 1 state in
         let t = State.peek 2 state in
-
+        let yielding =
+          Debug.call_yielding_kind infos.debug ~call:`Non_tail ~pc:(pc + 1) ~nargs:3
+        in
         if debug_parser ()
         then
           Format.printf
@@ -1689,12 +1826,14 @@ and compile infos pc state (instrs : instr list) =
           infos
           (pc + 1)
           (State.pop 3 state)
-          (Let (x, Apply { f; args = [ y; z; t ]; exact = false }) :: instrs)
+          (Let (x, Apply { f; args = [ y; z; t ]; exact = false; yielding }) :: instrs)
     | APPTERM ->
         let n = getu code (pc + 1) in
         let f = State.accu state in
         let l, state = State.grab n state in
-
+        (* For tail calls, unyielding-call events are located at the pc of the
+           appterm instruction itself. *)
+        let yielding = Debug.call_yielding_kind infos.debug ~call:`Tail ~pc ~nargs:n in
         if debug_parser ()
         then (
           Format.printf "return %a(" Var.print f;
@@ -1704,26 +1843,33 @@ and compile infos pc state (instrs : instr list) =
           done;
           Format.printf ")@.");
         let x, state = State.fresh_var state in
-        Let (x, Apply { f; args = l; exact = false }) :: instrs, Return x, state
+        Let (x, Apply { f; args = l; exact = false; yielding }) :: instrs, Return x, state
     | APPTERM1 ->
         let f = State.accu state in
         let x = State.peek 0 state in
+        let yielding = Debug.call_yielding_kind infos.debug ~call:`Tail ~pc ~nargs:1 in
         if debug_parser () then Format.printf "return %a(%a)@." Var.print f Var.print x;
         let y, state = State.fresh_var state in
-        Let (y, Apply { f; args = [ x ]; exact = false }) :: instrs, Return y, state
+        ( Let (y, Apply { f; args = [ x ]; exact = false; yielding }) :: instrs
+        , Return y
+        , state )
     | APPTERM2 ->
         let f = State.accu state in
         let x = State.peek 0 state in
         let y = State.peek 1 state in
+        let yielding = Debug.call_yielding_kind infos.debug ~call:`Tail ~pc ~nargs:2 in
         if debug_parser ()
         then Format.printf "return %a(%a, %a)@." Var.print f Var.print x Var.print y;
         let z, state = State.fresh_var state in
-        Let (z, Apply { f; args = [ x; y ]; exact = false }) :: instrs, Return z, state
+        ( Let (z, Apply { f; args = [ x; y ]; exact = false; yielding }) :: instrs
+        , Return z
+        , state )
     | APPTERM3 ->
         let f = State.accu state in
         let x = State.peek 0 state in
         let y = State.peek 1 state in
         let z = State.peek 2 state in
+        let yielding = Debug.call_yielding_kind infos.debug ~call:`Tail ~pc ~nargs:3 in
         if debug_parser ()
         then
           Format.printf
@@ -1737,7 +1883,9 @@ and compile infos pc state (instrs : instr list) =
             Var.print
             z;
         let t, state = State.fresh_var state in
-        Let (t, Apply { f; args = [ x; y; z ]; exact = false }) :: instrs, Return t, state
+        ( Let (t, Apply { f; args = [ x; y; z ]; exact = false; yielding }) :: instrs
+        , Return t
+        , state )
     | RETURN ->
         let x = State.accu state in
 
@@ -3098,6 +3246,116 @@ and compile infos pc state (instrs : instr list) =
           :: List.rev_append prelude instrs
         , Return x
         , state )
+    | CONTINUE ->
+        let state, prelude, stack, args, tail = read_cont state ~nargs:1 in
+        let value = args.(0) in
+        let x, state = State.fresh_var state in
+        if debug_parser ()
+        then
+          Format.printf
+            "%a = continue(%a, %a)@."
+            Var.print
+            x
+            Var.print
+            stack
+            Var.print
+            value;
+        compile
+          infos
+          (pc + 1)
+          state
+          (Let (x, Prim (Extern ("%continue", None), [ Pv stack; Pv value; tail ]))
+          :: List.rev_append prelude instrs)
+    | CONTINUETERM ->
+        let state, prelude, stack, args, tail = read_cont state ~nargs:1 in
+        let value = args.(0) in
+        let x, state = State.fresh_var state in
+        if debug_parser ()
+        then Format.printf "return continue(%a, %a)@." Var.print stack Var.print value;
+        ( Let (x, Prim (Extern ("%continue", None), [ Pv stack; Pv value; tail ]))
+          :: List.rev_append prelude instrs
+        , Return x
+        , state )
+    | DISCONTINUE ->
+        let state, prelude, stack, args, tail = read_cont state ~nargs:1 in
+        let exn = args.(0) in
+        let x, state = State.fresh_var state in
+        if debug_parser ()
+        then
+          Format.printf
+            "%a = discontinue(%a, %a)@."
+            Var.print
+            x
+            Var.print
+            stack
+            Var.print
+            exn;
+        compile
+          infos
+          (pc + 1)
+          state
+          (Let (x, Prim (Extern ("%discontinue", None), [ Pv stack; Pv exn; tail ]))
+          :: List.rev_append prelude instrs)
+    | DISCONTINUETERM ->
+        let state, prelude, stack, args, tail = read_cont state ~nargs:1 in
+        let exn = args.(0) in
+        let x, state = State.fresh_var state in
+        if debug_parser ()
+        then Format.printf "return discontinue(%a, %a)@." Var.print stack Var.print exn;
+        ( Let (x, Prim (Extern ("%discontinue", None), [ Pv stack; Pv exn; tail ]))
+          :: List.rev_append prelude instrs
+        , Return x
+        , state )
+    | DISCONTINUE_WITH_BACKTRACE ->
+        let state, prelude, stack, args, tail = read_cont state ~nargs:2 in
+        let exn = args.(0) in
+        let bt = args.(1) in
+        let x, state = State.fresh_var state in
+        if debug_parser ()
+        then
+          Format.printf
+            "%a = discontinue_with_backtrace(%a, %a, %a)@."
+            Var.print
+            x
+            Var.print
+            stack
+            Var.print
+            exn
+            Var.print
+            bt;
+        compile
+          infos
+          (pc + 1)
+          state
+          (Let
+             ( x
+             , Prim
+                 ( Extern ("%discontinue_with_backtrace", None)
+                 , [ Pv stack; Pv exn; Pv bt; tail ] ) )
+          :: List.rev_append prelude instrs)
+    | DISCONTINUE_WITH_BACKTRACETERM ->
+        let state, prelude, stack, args, tail = read_cont state ~nargs:2 in
+        let exn = args.(0) in
+        let bt = args.(1) in
+        let x, state = State.fresh_var state in
+        if debug_parser ()
+        then
+          Format.printf
+            "return discontinue_with_backtrace(%a, %a, %a)@."
+            Var.print
+            stack
+            Var.print
+            exn
+            Var.print
+            bt;
+        ( Let
+            ( x
+            , Prim
+                ( Extern ("%discontinue_with_backtrace", None)
+                , [ Pv stack; Pv exn; Pv bt; tail ] ) )
+          :: List.rev_append prelude instrs
+        , Return x
+        , state )
     | PERFORM ->
         let eff = State.accu state in
         let x, state = State.fresh_var state in
@@ -3161,21 +3419,24 @@ and compile infos pc state (instrs : instr list) =
                  ( Extern ("%with_stack", None)
                  , [ Pv valuec; Pv exnc; Pv effc; Pv f; Pv arg ] ) )
           :: instrs)
-    | WITH_STACK_BIND ->
+    | NEXT_RESERVED_BITS ->
+        let bits = getu code (pc + 1) in
+        if debug_parser () then Format.printf "NEXT_RESERVED_BITS(%x)@." bits;
+        compile infos (pc + 2) (State.set_reserved state (Block_desc.of_int bits)) instrs
+    | WITH_STACK_PREEMPTIBLE ->
         let valuec = State.accu state in
         let exnc = State.peek 0 state in
         let effc = State.peek 1 state in
-        let dyn = State.peek 2 state in
-        let bind = State.peek 3 state in
-        let f = State.peek 4 state in
-        let arg = State.peek 5 state in
-        let state = State.pop 6 state in
+        let tickc = State.peek 2 state in
+        let f = State.peek 3 state in
+        let arg = State.peek 4 state in
+        let state = State.pop 5 state in
         let x, state = State.fresh_var state in
 
         if debug_parser ()
         then
           Format.printf
-            "%a = with_stack_bind(%a, %a, %a, %a, %a, %a, %a)@."
+            "%a = with_stack_preemptible(%a, %a, %a, %a, %a, %a)@."
             Var.print
             x
             Var.print
@@ -3185,9 +3446,7 @@ and compile infos pc state (instrs : instr list) =
             Var.print
             effc
             Var.print
-            dyn
-            Var.print
-            bind
+            tickc
             Var.print
             f
             Var.print
@@ -3199,13 +3458,9 @@ and compile infos pc state (instrs : instr list) =
           (Let
              ( x
              , Prim
-                 ( Extern ("%with_stack_bind", None)
-                 , [ Pv valuec; Pv exnc; Pv effc; Pv dyn; Pv bind; Pv f; Pv arg ] ) )
+                 ( Extern ("%with_stack_preemptible", None)
+                 , [ Pv valuec; Pv exnc; Pv effc; Pv tickc; Pv f; Pv arg ] ) )
           :: instrs)
-    | NEXT_RESERVED_BITS ->
-        let bits = getu code (pc + 1) in
-        if debug_parser () then Format.printf "NEXT_RESERVED_BITS(%x)@." bits;
-        compile infos (pc + 2) (State.set_reserved state (Block_desc.of_int bits)) instrs
     | EVENT | BREAK | FIRST_UNIMPLEMENTED_OP -> assert false)
 
 (****)

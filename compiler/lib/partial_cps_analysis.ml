@@ -38,6 +38,18 @@ let cps_for_tail_calls () =
   | `JavaScript -> not (double_translate ())
   | `Wasm -> false
 
+(* Whether we compute the groups of mutually recursive functions. When
+   targeting JavaScript, the functions of such a group must all be in
+   CPS, or none of them: either they are all turned into CPS (see
+   [cps_for_tail_calls]), or, with double translation, the trampoline
+   used for their direct-style versions (see [Generate_closure])
+   expects a group to be transformed consistently (see
+   [link_recursive_groups]). *)
+let track_recursive_groups () =
+  match Config.target () with
+  | `JavaScript -> true
+  | `Wasm -> false
+
 open Code
 
 let add_var = Var.ISet.add
@@ -81,7 +93,7 @@ let block_deps ~info ~vars ~tail_deps ~deps ~blocks ~fun_name pc =
           | Top -> ()
           | Values { known; others } ->
               let known_tail_call =
-                cps_for_tail_calls ()
+                track_recursive_groups ()
                 && (not others)
                 && is_last
                 &&
@@ -111,8 +123,11 @@ let block_deps ~info ~vars ~tail_deps ~deps ~blocks ~fun_name pc =
                   ( ( "%perform"
                     | "%reperform"
                     | "%resume"
+                    | "%continue"
+                    | "%discontinue"
+                    | "%discontinue_with_backtrace"
                     | "%with_stack"
-                    | "%with_stack_bind" )
+                    | "%with_stack_preemptible" )
                   , _ )
               , _ ) ) -> (
           add_var vars x;
@@ -156,6 +171,26 @@ let fold_children g f x acc =
   g.G.iter_children (fun y -> acc := f y !acc) x;
   !acc
 
+(* Whether [x] is a call point that the OCaml compiler proved unable to perform
+   an effect. Such a call never needs to be in CPS: even in CPS context, we can
+   call the direct-style version of the callee, no matter which function ends
+   up being called. This holds for calls between mutually recursive functions
+   as well: the consistency of recursive groups is ensured separately (see
+   [link_recursive_groups]). *)
+let is_unyielding_call ~info x =
+  double_translate ()
+  &&
+  match info.Global_flow.info_defs.(Var.idx x) with
+  | Expr (Apply { yielding = Unyielding; _ }) -> true
+  | Expr (Apply { yielding = Unknown; _ }) ->
+      (* This analysis should never see [Unknown]; only passes afterwards should ever emit
+         it *)
+      assert false
+  | Expr
+      ( Apply { yielding = May_yield; _ }
+      | Closure _ | Prim _ | Block _ | Constant _ | Field _ | Special _ )
+  | Phi _ -> false
+
 (* Whether [x] may run below an effect handler, that is, whether its
    stack frame may be captured by a continuation. A function may run
    below an effect handler if it escapes (fiber bodies and effect
@@ -190,56 +225,87 @@ let cps_needed ~info ~in_mutual_recursion ~rev_deps ~below st x =
   (* Mutually recursive functions are turned into CPS for tail
      optimization (see [cps_for_tail_calls]) *)
   (Var.Set.mem x in_mutual_recursion
-  ||
-  let idx = Var.idx x in
-  fold_children rev_deps (fun y acc -> acc || Var.Tbl.get st y) x false
-  ||
-  match info.Global_flow.info_defs.(idx) with
-  | Expr (Apply { f; args; exact; _ }) -> (
-      (* If we don't know all possible functions at a call point, it
+  || (not (is_unyielding_call ~info x))
+     &&
+     let idx = Var.idx x in
+     fold_children rev_deps (fun y acc -> acc || Var.Tbl.get st y) x false
+     ||
+     match info.Global_flow.info_defs.(idx) with
+     | Expr (Apply { f; args; exact; _ }) -> (
+         (* If we don't know all possible functions at a call point, it
          must be in CPS *)
-      match Var.Tbl.get info.Global_flow.info_approximation f with
-      | Top -> true
-      | Values { known; others } ->
-          others
-          || (not exact)
-             &&
-             (* Likewise if a function may be applied to too many
+         match Var.Tbl.get info.Global_flow.info_approximation f with
+         | Top -> true
+         | Values { known; others } ->
+             others
+             || (not exact)
+                &&
+                (* Likewise if a function may be applied to too many
                    arguments: the closure it returns is then applied
                    to the remaining arguments *)
-             let nargs = List.length args in
-             Var.Set.exists
-               (fun g ->
-                 match info.Global_flow.info_defs.(Var.idx g) with
-                 | Expr (Closure (params, _, _)) -> List.length params < nargs
-                 | _ -> true)
-               known)
-  | Expr (Closure _) ->
-      (not (double_translate ()))
-      &&
-      (* If a function escapes, it must be in CPS *)
-      Var.ISet.mem info.Global_flow.info_may_escape x
-  | Expr
-      (Prim
-         ( Extern
-             ( ("%perform" | "%reperform" | "%resume" | "%with_stack" | "%with_stack_bind")
-             , _ )
-         , _ )) ->
-      (* Effects primitives are in CPS *)
-      true
-  | Expr (Prim _ | Block _ | Constant _ | Field _ | Special _) | Phi _ -> false)
+                let nargs = List.length args in
+                Var.Set.exists
+                  (fun g ->
+                    match info.Global_flow.info_defs.(Var.idx g) with
+                    | Expr (Closure (params, _, _)) -> List.length params < nargs
+                    | _ -> true)
+                  known)
+     | Expr (Closure _) ->
+         (not (double_translate ()))
+         &&
+         (* If a function escapes, it must be in CPS *)
+         Var.ISet.mem info.Global_flow.info_may_escape x
+     | Expr
+         (Prim
+            ( Extern
+                ( ( "%perform"
+                  | "%reperform"
+                  | "%resume"
+                  | "%continue"
+                  | "%discontinue"
+                  | "%discontinue_with_backtrace"
+                  | "%with_stack"
+                  | "%with_stack_preemptible" )
+                , _ )
+            , _ )) ->
+         (* Effects primitives are in CPS *)
+         true
+     | Expr (Prim _ | Block _ | Constant _ | Field _ | Special _) | Phi _ -> false)
 
 module SCC = Strongly_connected_components.Make (Var)
 
+(* The groups of mutually recursive functions *)
 let find_mutually_recursive_calls tail_deps =
   let scc = SCC.component_graph !tail_deps in
   Array.fold_left
-    ~f:(fun s (c, _) ->
+    ~f:(fun groups (c, _) ->
       match c with
-      | SCC.No_loop _ -> s
-      | Has_loop l -> List.fold_left ~f:(fun s x -> Var.Set.add x s) l ~init:s)
-    ~init:Var.Set.empty
+      | SCC.No_loop _ -> groups
+      | Has_loop l -> l :: groups)
+    ~init:[]
     scc
+
+(* With double translation, the trampoline used for the direct-style
+   versions of a group of mutually recursive functions (see
+   [Generate_closure]) expects either all of them or none of them to have
+   a CPS version. We link the functions of each group in a cycle of
+   dependencies: a function is then in CPS whenever another function of
+   its group is, and may run below an effect handler whenever another
+   function of its group may. *)
+let link_recursive_groups ~deps groups =
+  List.iter groups ~f:(fun l ->
+      match l with
+      | [] -> ()
+      | first :: _ ->
+          let rec link l =
+            match l with
+            | [] -> ()
+            | [ x ] -> add_dep deps x first
+            | x :: (y :: _ as rem) ->
+                add_dep deps x y;
+                link rem
+          in
+          link l)
 
 let annot st xi =
   match (xi : Print.xinstr) with
@@ -256,11 +322,19 @@ let f p info =
   program_deps ~info ~vars ~tail_deps ~deps p;
   if times () then Format.eprintf "      fun analysis (initialize): %a@." Timer.print t1;
   let t2 = Timer.make () in
+  let groups =
+    if track_recursive_groups () then find_mutually_recursive_calls tail_deps else []
+  in
   let in_mutual_recursion =
     if cps_for_tail_calls ()
-    then find_mutually_recursive_calls tail_deps
+    then
+      List.fold_left
+        groups
+        ~f:(fun s l -> List.fold_left l ~f:(fun s x -> Var.Set.add x s) ~init:s)
+        ~init:Var.Set.empty
     else Var.Set.empty
   in
+  if double_translate () then link_recursive_groups ~deps groups;
   if times () then Format.eprintf "      fun analysis (tail calls): %a@." Timer.print t2;
   let t3 = Timer.make () in
   let g =

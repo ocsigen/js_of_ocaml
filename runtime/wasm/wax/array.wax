@@ -61,7 +61,6 @@ const empty_array: &eq = [block|0 as &i31];
 
 #[export]
 #[export = "caml_array_make"]
-#[export = "caml_uniform_array_make"]
 fn caml_make_vect(n: &eq, v: &eq) -> &eq {
     let sz = n as i32_s;
     if sz >u max_array_length {
@@ -89,7 +88,27 @@ fn caml_make_vect(n: &eq, v: &eq) -> &eq {
     }
 }
 
+// Unlike [caml_make_vect], a uniform array is always an ordinary block
+// with boxed float elements, mirroring [caml_uniform_array_make] in the
+// OCaml runtime's array.c, which never uses the flat float representation.
 #[export]
+#[export = "caml_uniform_array_make_local"]
+fn caml_uniform_array_make(n: &eq, v: &eq) -> &eq {
+    let sz = n as i32_s;
+    if sz >=u 0xfffffff {
+        caml_invalid_argument(Array_make);
+    }
+    if !sz {
+        return empty_array;
+    }
+    let b: &block = [v; sz + 1];
+    b[0] = 0 as &i31;
+    b;
+}
+
+#[export]
+#[export = "caml_floatarray_make_local"]
+#[export = "caml_floatarray_make_unboxed_local"]
 fn caml_floatarray_make(n: &eq, v: &eq) -> &eq {
     let sz = n as i32_s;
     if sz >u max_float_array_length {
@@ -151,6 +170,8 @@ fn caml_floatarray_unsafe_set(a: &eq, i: &eq, v: &eq) -> &eq {
 
 #[export]
 #[export = "caml_array_sub_local"]
+#[export = "caml_uniform_array_sub"]
+#[export = "caml_uniform_array_sub_local"]
 fn caml_array_sub(a: &eq, i: &eq, vlen: &eq) -> &eq {
     let len = vlen as i32_u;
     if !len {
@@ -173,6 +194,7 @@ fn caml_array_sub(a: &eq, i: &eq, vlen: &eq) -> &eq {
 }
 
 #[export]
+#[export = "caml_floatarray_sub_local"]
 fn caml_floatarray_sub(a: &eq, i: &eq, vlen: &eq) -> &eq {
     let len = vlen as i32_u;
     if !len {
@@ -193,6 +215,8 @@ fn caml_floatarray_dup(a: &float_array) -> &eq {
 
 #[export]
 #[export = "caml_array_append_local"]
+#[export = "caml_uniform_array_append"]
+#[export = "caml_uniform_array_append_local"]
 fn caml_array_append(va1: &eq, va2: &eq) -> &eq {
     let l1: i32;
     let l2: i32;
@@ -234,6 +258,7 @@ fn caml_array_append(va1: &eq, va2: &eq) -> &eq {
 }
 
 #[export]
+#[export = "caml_floatarray_append_local"]
 fn caml_floatarray_append(va1: &eq, va2: &eq) -> &eq {
     let fa1 = va1 as &float_array;
     match va2 {
@@ -324,6 +349,7 @@ fn caml_array_concat(vl: &eq) -> &eq {
 }
 
 #[export]
+#[export = "caml_floatarray_concat_local"]
 fn caml_floatarray_concat(vl: &eq) -> &eq {
     let l = vl;
     let len = 0;
@@ -369,6 +395,7 @@ fn caml_floatarray_concat(vl: &eq) -> &eq {
 }
 
 #[export]
+#[export = "caml_uniform_array_concat_local"]
 fn caml_uniform_array_concat(vl: &eq) -> &eq {
     let l = vl;
     let len = 0;
