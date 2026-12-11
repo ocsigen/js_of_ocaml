@@ -73,19 +73,27 @@ type bytes = [mut i8];
         #[import = "wasm_array_set"]
         fn array_set(&extern, i32, &?extern);
     }
-    import "bindings" {
-        fn wrap_callback(&eq) -> &?extern;
-        fn wrap_callback_args(&eq) -> &?extern;
-        fn wrap_callback_strict(i32, &eq) -> &?extern;
-        fn wrap_callback_unsafe(&eq) -> &?extern;
-        fn wrap_meth_callback(&eq) -> &?extern;
-        fn wrap_meth_callback_args(&eq) -> &?extern;
-        fn wrap_meth_callback_strict(i32, &eq) -> &?extern;
-        fn wrap_meth_callback_unsafe(&eq) -> &?extern;
+    import "bindings" const callback: &extern;
+    import "js" {
+        #[import = "wasm_wrap_callback"]
+        fn wrap_callback(&extern, &eq) -> &?extern;
+        #[import = "wasm_wrap_callback_args"]
+        fn wrap_callback_args(&extern, &eq) -> &?extern;
+        #[import = "wasm_wrap_callback_strict"]
+        fn wrap_callback_strict(&extern, i32, &eq) -> &?extern;
+        #[import = "wasm_wrap_callback_unsafe"]
+        fn wrap_callback_unsafe(&extern, &eq) -> &?extern;
+        #[import = "wasm_wrap_meth_callback"]
+        fn wrap_meth_callback(&extern, &eq) -> &?extern;
+        #[import = "wasm_wrap_meth_callback_args"]
+        fn wrap_meth_callback_args(&extern, &eq) -> &?extern;
+        #[import = "wasm_wrap_meth_callback_strict"]
+        fn wrap_meth_callback_strict(&extern, i32, &eq) -> &?extern;
+        #[import = "wasm_wrap_meth_callback_unsafe"]
+        fn wrap_meth_callback_unsafe(&extern, &eq) -> &?extern;
+        #[import = "wasm_wrap_fun_arguments"]
+        fn wrap_fun_arguments(&?extern) -> &?extern;
     }
-    import "js"
-    #[import = "wasm_wrap_fun_arguments"]
-    fn wrap_fun_arguments(&?extern) -> &?extern;
     import "array" {
         fn caml_check_array_length(i32);
         fn caml_check_float_array_length(i32);
@@ -377,47 +385,47 @@ type bytes = [mut i8];
 
     #[export]
     fn caml_js_wrap_callback(f: &eq) -> &eq {
-        become value_of_js(wrap_callback(f));
+        become value_of_js(wrap_callback(callback, f));
     }
 
     #[export]
     fn caml_js_wrap_callback_arguments(f: &eq) -> &eq {
-        become value_of_js(wrap_callback_args(f));
+        become value_of_js(wrap_callback_args(callback, f));
     }
 
     #[export]
     fn caml_js_wrap_callback_strict(n: &eq, f: &eq) -> &eq {
-        become value_of_js(wrap_callback_strict(n as i32_u, f));
+        become value_of_js(wrap_callback_strict(callback, n as i32_u, f));
     }
 
     #[export]
     fn caml_js_wrap_callback_unsafe(f: &eq) -> &eq {
-        become value_of_js(wrap_callback_unsafe(f));
+        become value_of_js(wrap_callback_unsafe(callback, f));
     }
 
     #[export]
     fn caml_js_wrap_meth_callback(f: &eq) -> &eq {
-        become value_of_js(wrap_meth_callback(f));
+        become value_of_js(wrap_meth_callback(callback, f));
     }
 
     #[export]
     fn caml_js_wrap_meth_callback_arguments(f: &eq) -> &eq {
-        become value_of_js(wrap_meth_callback_args(f));
+        become value_of_js(wrap_meth_callback_args(callback, f));
     }
 
     #[export]
     fn caml_js_wrap_meth_callback_strict(n: &eq, f: &eq) -> &eq {
-        become value_of_js(wrap_meth_callback_strict(n as i32_u, f));
+        become value_of_js(wrap_meth_callback_strict(callback, n as i32_u, f));
     }
 
     #[export]
     fn caml_js_wrap_meth_callback_unsafe(f: &eq) -> &eq {
-        become value_of_js(wrap_meth_callback_unsafe(f));
+        become value_of_js(wrap_meth_callback_unsafe(callback, f));
     }
 
     #[export]
     fn caml_ojs_wrap_fun_arguments(f: &eq) -> &eq {
-        become value_of_js(wrap_fun_arguments(wrap_callback_strict(1, f)));
+        become value_of_js(wrap_fun_arguments(wrap_callback_strict(callback, 1, f)));
     }
 
     #[export]

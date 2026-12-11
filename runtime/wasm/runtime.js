@@ -156,46 +156,9 @@
         start += read;
       }
     },
-    wrap_callback: (f) =>
-      function (...args) {
-        if (args.length === 0) {
-          args = [undefined];
-        }
-        return callback(f, args.length, args, 1);
-      },
-    wrap_callback_args: (f) =>
-      function (...args) {
-        return callback(f, 1, [args], 0);
-      },
-    wrap_callback_strict: (arity, f) =>
-      function (...args) {
-        args.length = arity;
-        return callback(f, arity, args, 0);
-      },
-    wrap_callback_unsafe: (f) =>
-      function (...args) {
-        return callback(f, args.length, args, 2);
-      },
-    wrap_meth_callback: (f) =>
-      function (...args) {
-        args.unshift(this);
-        return callback(f, args.length, args, 1);
-      },
-    wrap_meth_callback_args: (f) =>
-      function (...args) {
-        return callback(f, 2, [this, args], 0);
-      },
-    wrap_meth_callback_strict: (arity, f) =>
-      function (...args) {
-        args.length = arity;
-        args.unshift(this);
-        return callback(f, args.length, args, 0);
-      },
-    wrap_meth_callback_unsafe: (f) =>
-      function (...args) {
-        args.unshift(this);
-        return callback(f, args.length, args, 2);
-      },
+    // The callback wrappers (in runtime/js/wasm.js) call into OCaml
+    // through this function.
+    callback,
     vfs,
     start_fiber: (x) => start_fiber(x),
     suspend_fiber: make_suspending((f, env) => new Promise((k) => f(k, env))),
