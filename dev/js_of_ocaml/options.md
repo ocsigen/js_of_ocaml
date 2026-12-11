@@ -32,6 +32,9 @@ Possible values:
 - **`isomorphic`** \- Runs in both browser and Node.js (default)
 - **`browser`** \- Browser-specific, smaller output
 - **`nodejs`** \- Node.js-specific, smaller output
+With **wasm\_of\_ocaml**, `browser` and `nodejs` also fix the environment the loader runs in, instead of detecting Node.js. A `browser` program uses no Node.js API, even when `process` is defined: this is what hosts such as Cloudflare Workers need.
+
+The target environment is part of the build configuration (`--build-config`). With separate compilation, only the runtime depends on it: the linker takes it from the runtime, and the other units can be compiled with any target environment. With dune 3\.23 or later, give it in `flags`, and dune passes it on when building the runtime; with older versions, also give it in `build_runtime_flags`.
 
 ## Effect handlers
 

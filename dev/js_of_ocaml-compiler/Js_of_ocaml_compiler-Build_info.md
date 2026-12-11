@@ -32,6 +32,7 @@ type config_key =
     get : unit -> string;
     set : string -> unit;
     valid : string list;
+    default : string option;
   }
 ```
 ```ocaml

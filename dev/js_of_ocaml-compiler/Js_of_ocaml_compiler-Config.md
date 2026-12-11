@@ -33,6 +33,12 @@ val effects : unit -> effects_backend
 ```ocaml
 val set_effects_backend : effects_backend -> unit
 ```
+```ocaml
+val target_env : unit -> Target_env.t
+```
+```ocaml
+val set_target_env : Target_env.t -> unit
+```
 
 ### Build-time properties of the compiler
 
