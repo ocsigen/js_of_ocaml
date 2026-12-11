@@ -24,12 +24,15 @@ val f :
   ?wrap_with_fun:[ `Iife | `Anonymous | `Named of string ] ->
   ?profile:Profile.t ->
   ?shapes:bool ->
+  ?named_value_lookups_known:bool ->
   link:[ `All | `All_from of string list | `Needed | `No ] ->
   source_map:bool ->
   formatter:Pretty_print.t ->
   Code.program ->
   Source_map.info * Shape.t Stdlib.StringMap.t
 ```
+`named_value_lookups_known` (default `false`) states that all the names looked up with `caml_named_value` are known, so that the registrations of other names can be removed (see [`Specialize_js.f`](./Js_of_ocaml_compiler-Specialize_js.md#val-f)). This only holds for a whole-program executable that cannot load code later (no toplevel, no dynlink).
+
 ```ocaml
 val f' : 
   ?standalone:bool ->
