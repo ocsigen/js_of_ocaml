@@ -649,6 +649,16 @@ let build_runtime_arguments
     | `Disabled | `Cps | `Double_translation -> props
   in
   let props =
+    let target_env = Config.target_env () in
+    match target_env with
+    | Isomorphic -> props
+    | Browser | Nodejs ->
+        (* The environment is fixed: the loader does not detect it *)
+        ( "target_env"
+        , Javascript.EStr (Utf8_string.of_string_exn (Target_env.to_string target_env)) )
+        :: props
+  in
+  let props =
     if List.is_empty embedded_files
     then props
     else

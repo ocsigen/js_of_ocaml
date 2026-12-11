@@ -18,9 +18,17 @@
 (js) => async (args) => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: needed for non-module execution
   "use strict";
-  const { link, src, generated, enable_jspi, native_effects } = args;
+  const { link, src, generated, enable_jspi, native_effects, target_env } =
+    args;
 
-  const isNode = globalThis.process?.versions?.node;
+  // [target_env] ("browser" or "nodejs", from [--target-env]) fixes the
+  // environment at link time. Otherwise (isomorphic), Node.js is detected.
+  const isNode = target_env
+    ? target_env === "nodejs"
+    : globalThis.process?.versions?.node;
+  // The [process] object, unless we know we are not running on Node.js
+  const node_process =
+    target_env === "browser" ? undefined : globalThis.process;
 
   // The Math functions are imported from the "Math" module (by float.wat and
   // by the code generated for float operations). Inheriting from Math gives
@@ -291,8 +299,8 @@
 
   start_fiber = make_promising(caml_start_fiber);
   var _initialize = make_promising(_initialize);
-  if (globalThis.process?.on) {
-    globalThis.process.on("uncaughtException", (err, _origin) =>
+  if (node_process?.on) {
+    node_process.on("uncaughtException", (err, _origin) =>
       caml_handle_uncaught_exception(err),
     );
   } else if (globalThis.addEventListener) {

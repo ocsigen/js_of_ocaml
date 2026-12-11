@@ -82,6 +82,8 @@
   divisions (#2640)
 * Runtime/Wasm: move most primitives out of `runtime.js` into JavaScript
   runtime fragments, which are linked only when used (#2685, #2692)
+* Compiler/Wasm: `--target-env={isomorphic,browser,nodejs}`; with `browser` or
+  `nodejs`, the loader does not detect the environment (#2684)
 * Compiler: the target environment is part of the build configuration, so
   that dune passes it on when building the runtime (#2684)
 

@@ -456,15 +456,17 @@ let run
     ; no_cmis
     ; export_file
     ; fs_files
+    ; target_env
     } =
   Config.set_target `Wasm;
   Jsoo_cmdline.Arg.eval common;
   Config.set_effects_backend effects;
   Jsoo_cmdline.Build_config.process
     `Wasm
-    ~target_env:None
+    ~target_env
     ~apply:apply_build_config
     ~print_and_exit:build_config;
+  let target_env = Config.target_env () in
   (* [--toplevel] is turned into a config flag (see {!Cmd_arg}), so that it is
      also picked up when it comes through [--apply-build-config] (e.g. when dune
      compiles the library dependencies of a toplevel). *)
@@ -524,8 +526,8 @@ let run
   List.iter builtin ~f:(fun t ->
       let filename = Builtins.File.name t in
       let runtimes = Linker.Fragment.parse_builtin t in
-      Linker.load_fragments ~target_env:Target_env.Isomorphic ~filename runtimes);
-  Linker.load_files ~target_env:Target_env.Isomorphic runtime_js_files;
+      Linker.load_fragments ~target_env ~filename runtimes);
+  Linker.load_files ~target_env runtime_js_files;
   Linker.check_deps ();
   if times () then Format.eprintf "  parsing js: %a@." Timer.print t1;
   if times () then Format.eprintf "Start parsing...@.";

@@ -82,6 +82,13 @@ function wasm_times() {
   return [performance.now() / 1000, 0];
 }
 
+//Provides: wasm_times
+//If: wasm
+//If: browser
+function wasm_times() {
+  return [performance.now() / 1000, 0];
+}
+
 //Provides: wasm_gmtime
 //If: wasm
 function wasm_gmtime(t) {
@@ -276,6 +283,11 @@ function wasm_float32_exact_compare(s, a) {
 //If: wasm
 var wasm_fs = globalThis.process?.versions?.node && require("node:fs");
 
+//Provides: wasm_fs
+//If: wasm
+//If: browser
+var wasm_fs = null;
+
 //Provides: wasm_on_windows
 //If: wasm
 // A number rather than a boolean: it is also imported as an i32 global.
@@ -283,6 +295,11 @@ var wasm_on_windows =
   globalThis.process?.versions?.node && globalThis.process.platform === "win32"
     ? 1
     : 0;
+
+//Provides: wasm_on_windows
+//If: wasm
+//If: browser
+var wasm_on_windows = 0;
 
 //Provides: wasm_access_flags
 //Requires: wasm_fs
@@ -633,6 +650,13 @@ function wasm_tmpdir() {
   return require("node:os").tmpdir();
 }
 
+//Provides: wasm_tmpdir
+//If: wasm
+//If: browser
+function wasm_tmpdir() {
+  return "";
+}
+
 //Provides: wasm_register_file
 //If: wasm
 function wasm_register_file(vfs, name, data) {
@@ -819,6 +843,13 @@ function wasm_system(c) {
   return res.signal ? 255 : res.status;
 }
 
+//Provides: wasm_system
+//If: wasm
+//If: browser
+function wasm_system(_c) {
+  return 127;
+}
+
 //Provides: wasm_isatty
 //If: wasm
 // In a browser there is no tty and no [require]; report false instead of
@@ -829,10 +860,24 @@ function wasm_isatty(fd) {
     : 0;
 }
 
+//Provides: wasm_isatty
+//If: wasm
+//If: browser
+function wasm_isatty(_fd) {
+  return 0;
+}
+
 //Provides: wasm_getuid
 //If: wasm
 function wasm_getuid() {
   return globalThis.process?.getuid ? globalThis.process.getuid() : 1;
+}
+
+//Provides: wasm_getuid
+//If: wasm
+//If: browser
+function wasm_getuid() {
+  return 1;
 }
 
 //Provides: wasm_geteuid
@@ -841,16 +886,37 @@ function wasm_geteuid() {
   return globalThis.process?.geteuid ? globalThis.process.geteuid() : 1;
 }
 
+//Provides: wasm_geteuid
+//If: wasm
+//If: browser
+function wasm_geteuid() {
+  return 1;
+}
+
 //Provides: wasm_getgid
 //If: wasm
 function wasm_getgid() {
   return globalThis.process?.getgid ? globalThis.process.getgid() : 1;
 }
 
+//Provides: wasm_getgid
+//If: wasm
+//If: browser
+function wasm_getgid() {
+  return 1;
+}
+
 //Provides: wasm_getegid
 //If: wasm
 function wasm_getegid() {
   return globalThis.process?.getegid ? globalThis.process.getegid() : 1;
+}
+
+//Provides: wasm_getegid
+//If: wasm
+//If: browser
+function wasm_getegid() {
+  return 1;
 }
 
 //Provides: wasm_wrap_fun_arguments
@@ -968,6 +1034,13 @@ function wasm_map_delete(m, x) {
 //If: wasm
 function wasm_chdir(x) {
   return globalThis.process.chdir(x);
+}
+
+//Provides: wasm_chdir
+//If: wasm
+//If: browser
+function wasm_chdir(_x) {
+  throw new Error("chdir is only supported on Node.js");
 }
 
 // ---- Typed arrays and DataViews (bigarray/bigstring/marshal) ----
@@ -1312,6 +1385,11 @@ function wasm_append_string(s1, s2) {
 //If: wasm
 var wasm_on_arm64 = globalThis.process?.arch === "arm64" ? 1 : 0;
 
+//Provides: wasm_on_arm64
+//If: wasm
+//If: browser
+var wasm_on_arm64 = 0;
+
 //Provides: wasm_getenv
 //If: wasm
 function wasm_getenv(n) {
@@ -1320,6 +1398,13 @@ function wasm_getenv(n) {
     globalThis.process.env[n] !== undefined
   )
     return globalThis.process.env[n];
+  return globalThis.jsoo_env?.[n];
+}
+
+//Provides: wasm_getenv
+//If: wasm
+//If: browser
+function wasm_getenv(n) {
   return globalThis.jsoo_env?.[n];
 }
 
@@ -1357,6 +1442,13 @@ function wasm_exit(n) {
   if (globalThis.process?.versions?.node) globalThis.process.exit(n);
 }
 
+//Provides: wasm_exit
+//If: wasm
+//If: browser
+function wasm_exit(n) {
+  if (globalThis.quit) globalThis.quit(n);
+}
+
 //Provides: wasm_argv
 //If: wasm
 // like caml_argv in the JavaScript runtime: globalThis.scriptArgs is
@@ -1369,12 +1461,29 @@ function wasm_argv() {
       : ["a.out"];
 }
 
+//Provides: wasm_argv
+//If: wasm
+//If: browser
+function wasm_argv() {
+  return Array.isArray(globalThis.scriptArgs) &&
+    globalThis.scriptArgs.length > 0
+    ? globalThis.scriptArgs
+    : ["a.out"];
+}
+
 //Provides: wasm_getcwd
 //If: wasm
 function wasm_getcwd() {
   return globalThis.process?.versions?.node
     ? globalThis.process.cwd()
     : "/static";
+}
+
+//Provides: wasm_getcwd
+//If: wasm
+//If: browser
+function wasm_getcwd() {
+  return "/static";
 }
 
 // ---- Callbacks ----
