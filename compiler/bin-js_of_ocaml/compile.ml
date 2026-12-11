@@ -169,8 +169,10 @@ let run
   Config.set_effects_backend effects;
   Jsoo_cmdline.Build_config.process
     `JavaScript
+    ~target_env
     ~apply:apply_build_config
     ~print_and_exit:build_config;
+  let target_env = Config.target_env () in
   let toplevel = Config.Flag.toplevel () in
   let include_cmis = toplevel && not no_cmis in
   Linker.reset ();

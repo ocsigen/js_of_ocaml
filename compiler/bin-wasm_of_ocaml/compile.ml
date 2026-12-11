@@ -462,6 +462,7 @@ let run
   Config.set_effects_backend effects;
   Jsoo_cmdline.Build_config.process
     `Wasm
+    ~target_env:None
     ~apply:apply_build_config
     ~print_and_exit:build_config;
   (* [--toplevel] is turned into a config flag (see {!Cmd_arg}), so that it is

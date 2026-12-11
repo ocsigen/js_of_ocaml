@@ -25,11 +25,31 @@ let print_and_exit keys =
     (Build_info.to_config_string (Build_info.get_non_default_values keys));
   exit 0
 
-let parse keys input = Build_info.set_values keys (Build_info.parse_config_string input)
-
-let process target ~apply ~print_and_exit:do_print =
+let process target ~target_env ~apply ~print_and_exit:do_print =
   let keys = Build_info.config_keys target in
+  Option.iter target_env ~f:Config.set_target_env;
   (match apply with
   | None -> ()
-  | Some s -> parse keys s);
+  | Some s -> (
+      let entries = Build_info.parse_config_string s in
+      match target_env with
+      | None -> Build_info.set_values keys entries
+      | Some env -> (
+          (* Dune builds the runtime with the configuration of the
+             executable: keep a target environment given in
+             [build_runtime_flags] rather than resetting it to the default. *)
+          let env = Target_env.to_string env in
+          match
+            List.find_map entries ~f:(fun (k, v) ->
+                if String.equal k "target-env" then Some v else None)
+          with
+          | None -> Build_info.set_values keys (("target-env", env) :: entries)
+          | Some env' when String.equal env env' -> Build_info.set_values keys entries
+          | Some env' ->
+              failwith
+                (Printf.sprintf
+                   "--target-env=%s conflicts with the build configuration \
+                    (target-env=%s)"
+                   env
+                   env'))));
   if do_print then print_and_exit keys

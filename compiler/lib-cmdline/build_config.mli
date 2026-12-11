@@ -17,7 +17,13 @@
  *)
 
 val process :
-  [ `JavaScript | `Wasm ] -> apply:string option -> print_and_exit:bool -> unit
-(** [process target ~apply ~print_and_exit] optionally parses and
-    applies a build config string, then optionally prints the current
-    config and exits. *)
+     [ `JavaScript | `Wasm ]
+  -> target_env:Js_of_ocaml_compiler.Target_env.t option
+  -> apply:string option
+  -> print_and_exit:bool
+  -> unit
+(** [process target ~target_env ~apply ~print_and_exit] sets the target
+    environment given on the command line, optionally parses and applies a
+    build config string, then optionally prints the current config and exits.
+    A target environment given on the command line is kept when the build
+    config does not set one, and must agree with it otherwise. *)

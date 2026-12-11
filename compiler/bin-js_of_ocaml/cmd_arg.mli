@@ -36,7 +36,7 @@ type t =
       | `Named of string
       | `Anonymous
       ]
-  ; target_env : Target_env.t
+  ; target_env : Target_env.t option
   ; shape_files : string list
   ; (* toplevel *)
     dynlink : bool
