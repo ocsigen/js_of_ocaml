@@ -1434,21 +1434,6 @@ function wasm_record_backtrace(b) {
   wasm_backtrace_flag.value = b;
 }
 
-//Provides: wasm_exit
-//If: wasm
-function wasm_exit(n) {
-  // like caml_sys_exit in the JavaScript runtime
-  if (globalThis.quit) globalThis.quit(n);
-  if (globalThis.process?.versions?.node) globalThis.process.exit(n);
-}
-
-//Provides: wasm_exit
-//If: wasm
-//If: browser
-function wasm_exit(n) {
-  if (globalThis.quit) globalThis.quit(n);
-}
-
 //Provides: wasm_argv
 //If: wasm
 // like caml_argv in the JavaScript runtime: globalThis.scriptArgs is

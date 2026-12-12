@@ -1,0 +1,3 @@
+hello
+exports: {"answer":42}
+globalThis.answer: undefined

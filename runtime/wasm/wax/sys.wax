@@ -82,9 +82,7 @@ import "fail" {
     }
     import "fail" tag javascript_exception(&?extern);
     import "jsstring" fn jsstring_test(&?extern) -> i32;
-    import "js"
-    #[import = "wasm_exit"]
-    fn exit(i32);
+    import "bindings" fn exit(i32);
 }
 import "io" fn caml_channel_descriptor(&eq) -> &eq;
 import "string" fn caml_string_equal(&eq, &eq) -> &eq;

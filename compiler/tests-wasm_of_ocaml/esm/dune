@@ -1,0 +1,235 @@
+; ES module output (--esm), with whole-program and separate compilation.
+; The output is copied to a .mjs file, so that node loads it as an ES module.
+; The tests run node on a driver script, so tools/node_wrapper.ml does not
+; add the flags that some profiles need (native effects); they only run in
+; the profiles below, where node needs no flag, and with node as the engine.
+
+(executable
+ (name esm_whole)
+ (modules esm_whole)
+ (modes wasm)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (libraries js_of_ocaml)
+ (wasm_of_ocaml
+  (compilation_mode whole_program)
+  (flags
+   (:standard --esm))
+  (link_flags
+   (:standard --esm))))
+
+(executable
+ (name esm_separate)
+ (modules esm_separate)
+ (modes wasm)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (libraries js_of_ocaml)
+ (wasm_of_ocaml
+  (compilation_mode separate)
+  (flags
+   (:standard --esm))
+  (link_flags
+   (:standard --esm))))
+
+(rule
+ (copy esm_prog.ml esm_whole.ml))
+
+(rule
+ (copy esm_prog.ml esm_separate.ml))
+
+(rule
+ (target esm_whole.mjs)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (action
+  (copy esm_whole.bc.wasm.js esm_whole.mjs)))
+
+(rule
+ (target esm_separate.mjs)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (action
+  (copy esm_separate.bc.wasm.js esm_separate.mjs)))
+
+(rule
+ (target esm_whole.out)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (deps esm_whole.bc.wasm.js)
+ (action
+  (with-stdout-to
+   %{target}
+   (run %{bin:node} %{dep:run.mjs} %{dep:esm_whole.mjs}))))
+
+(rule
+ (target esm_separate.out)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (deps esm_separate.bc.wasm.js)
+ (action
+  (with-stdout-to
+   %{target}
+   (run %{bin:node} %{dep:run.mjs} %{dep:esm_separate.mjs}))))
+
+(rule
+ (target esm_whole_no_node.out)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (deps esm_whole.bc.wasm.js)
+ (action
+  (with-outputs-to
+   %{target}
+   (progn
+    (echo "-- no failure\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_whole.mjs})
+    (echo "-- exit\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_whole.mjs} exit)
+    (echo "-- raise\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_whole.mjs} raise)))))
+
+(rule
+ (target esm_separate_no_node.out)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (deps esm_separate.bc.wasm.js)
+ (action
+  (with-outputs-to
+   %{target}
+   (progn
+    (echo "-- no failure\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_separate.mjs})
+    (echo "-- exit\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_separate.mjs} exit)
+    (echo "-- raise\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_separate.mjs} raise)))))
+
+(rule
+ (target esm_whole_load.out)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (deps esm_whole.bc.wasm.js)
+ (action
+  (with-outputs-to
+   %{target}
+   (progn
+    (echo "-- bytes\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_whole.mjs}
+     esm_whole.bc.wasm.assets
+     bytes)
+    (echo "-- module\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_whole.mjs}
+     esm_whole.bc.wasm.assets
+     module)
+    (echo "-- response\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_whole.mjs}
+     esm_whole.bc.wasm.assets
+     response)))))
+
+(rule
+ (target esm_separate_load.out)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (deps esm_separate.bc.wasm.js)
+ (action
+  (with-outputs-to
+   %{target}
+   (progn
+    (echo "-- bytes\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_separate.mjs}
+     esm_separate.bc.wasm.assets
+     bytes)
+    (echo "-- module\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_separate.mjs}
+     esm_separate.bc.wasm.assets
+     module)
+    (echo "-- response\n")
+    (run
+     %{bin:node}
+     %{dep:run_load.mjs}
+     %{dep:esm_separate.mjs}
+     esm_separate.bc.wasm.assets
+     response)))))
+
+(rule
+ (alias runtest-wasm)
+ (enabled_if
+  (and
+   (= %{env:JSOO_ENGINE=node} node)
+   (or
+    (= %{profile} dev)
+    (= %{profile} release)
+    (= %{profile} with-effects))))
+ (action
+  (progn
+   (diff esm.expected esm_whole.out)
+   (diff esm.expected esm_separate.out)
+   (diff esm_no_node.expected esm_whole_no_node.out)
+   (diff esm_no_node.expected esm_separate_no_node.out)
+   (diff esm_load.expected esm_whole_load.out)
+   (diff esm_load.expected esm_separate_load.out))))

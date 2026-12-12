@@ -80,7 +80,7 @@
       (tag $javascript_exception (param externref)))
    (import "jsstring" "jsstring_test"
       (func $jsstring_test (param externref) (result i32)))
-   (import "js" "wasm_exit" (func $exit (param i32)))
+   (import "bindings" "exit" (func $exit (param i32)))
 ))
    (import "io" "caml_channel_descriptor"
       (func $caml_channel_descriptor (param (ref eq)) (result (ref eq))))
