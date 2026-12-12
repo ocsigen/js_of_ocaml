@@ -199,6 +199,10 @@ needed. Name the output [.mjs], or put it in a package whose [package.json]
 has ["type": "module"]: otherwise Node.js warns that it has to guess the
 module format.
 
+Outside Node.js, [exit] does not stop the program. If the program exits with
+a non-zero code during its initialization (which includes an uncaught
+exception), the promise returned by [init] is rejected.
+
 With dune, pass [--esm] in both [flags] and [link_flags], since whole-program
 and separate compilation use different ones.
 

@@ -18,7 +18,15 @@
 (js) => async (args) => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: needed for non-module execution
   "use strict";
-  const { link, src, enable_jspi, native_effects, target_env, base } = args;
+  const {
+    link,
+    src,
+    enable_jspi,
+    native_effects,
+    target_env,
+    base,
+    es_module,
+  } = args;
 
   // [target_env] ("browser" or "nodejs", from [--target-env]) fixes the
   // environment at link time. Otherwise (isomorphic), Node.js is detected.
@@ -36,6 +44,10 @@
   const generated = ocaml_exports
     ? args.generated(ocaml_exports)
     : args.generated;
+
+  // Exit code of the program, when [exit] does not stop it (outside
+  // Node.js)
+  let exit_code = 0;
 
   // The Math functions are imported from the "Math" module (by float.wat and
   // by the code generated for float operations). Inheriting from Math gives
@@ -157,6 +169,12 @@
     // through this function.
     callback,
     vfs,
+    exit: (n) => {
+      // like caml_sys_exit in the JavaScript runtime
+      if (globalThis.quit) globalThis.quit(n);
+      if (isNode) globalThis.process.exit(n);
+      exit_code = n;
+    },
     start_fiber: (x) => start_fiber(x),
     suspend_fiber: make_suspending((f, env) => new Promise((k) => f(k, env))),
     resume_fiber: (k, v) => k(v),
@@ -321,5 +339,13 @@
     );
   }
   await _initialize();
+  // Outside Node.js, [exit] does not stop the program. With an ES module,
+  // the caller can observe the outcome: report a failed initialization
+  // (uncaught exception, or non-zero exit code).
+  if (es_module && exit_code) {
+    throw new Error(
+      `OCaml program exited with code ${exit_code} during initialization`,
+    );
+  }
   return ocaml_exports;
 };

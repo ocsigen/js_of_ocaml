@@ -680,10 +680,11 @@ let build_runtime_arguments
   let props =
     if esm
     then
-      (* Base URL of the .wasm files *)
-      ( "base"
-      , Javascript.EVar
-          (Javascript.ident_unsafe (Utf8_string.of_string_exn "import.meta.url")) )
+      ("es_module", Javascript.EBool true)
+      :: (* Base URL of the .wasm files *)
+         ( "base"
+         , Javascript.EVar
+             (Javascript.ident_unsafe (Utf8_string.of_string_exn "import.meta.url")) )
       :: props
     else props
   in

@@ -54,6 +54,34 @@
    (run %{bin:node} %{dep:run.mjs} %{dep:esm_separate.mjs}))))
 
 (rule
+ (target esm_whole_no_node.out)
+ (deps esm_whole.bc.wasm.js)
+ (action
+  (with-outputs-to
+   %{target}
+   (progn
+    (echo "-- no failure\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_whole.mjs})
+    (echo "-- exit\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_whole.mjs} exit)
+    (echo "-- raise\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_whole.mjs} raise)))))
+
+(rule
+ (target esm_separate_no_node.out)
+ (deps esm_separate.bc.wasm.js)
+ (action
+  (with-outputs-to
+   %{target}
+   (progn
+    (echo "-- no failure\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_separate.mjs})
+    (echo "-- exit\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_separate.mjs} exit)
+    (echo "-- raise\n")
+    (run %{bin:node} %{dep:run_no_node.mjs} %{dep:esm_separate.mjs} raise)))))
+
+(rule
  (alias runtest-wasm)
  (enabled_if
   (and
@@ -62,4 +90,6 @@
  (action
   (progn
    (diff esm.expected esm_whole.out)
-   (diff esm.expected esm_separate.out))))
+   (diff esm.expected esm_separate.out)
+   (diff esm_no_node.expected esm_whole_no_node.out)
+   (diff esm_no_node.expected esm_separate_no_node.out))))

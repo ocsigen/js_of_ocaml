@@ -12,10 +12,19 @@
  * GNU Lesser General Public License for more details.
  *)
 
-(* A program compiled to an ES module (--esm), started by run.mjs *)
+(* A program compiled to an ES module (--esm), started by run.mjs or
+   run_no_node.mjs *)
 
 open Js_of_ocaml
 
 let () = print_endline "hello"
 
 let () = Js.export "answer" 42
+
+(* Make the initialization fail, if requested by run_no_node.mjs *)
+let () =
+  let mode : Js.js_string Js.t Js.Optdef.t = Js.Unsafe.get Js.Unsafe.global "failInit" in
+  match Option.map Js.to_string (Js.Optdef.to_option mode) with
+  | Some "exit" -> exit 3
+  | Some "raise" -> failwith "init"
+  | _ -> ()
