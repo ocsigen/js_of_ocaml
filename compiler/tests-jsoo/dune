@@ -81,6 +81,7 @@
    test_lwt_promise
    test_weak_gc
    array_limits
+   loop_exn_closure
    toplevel_sections
    test_introspect))
  (libraries unix compiler-libs.common js_of_ocaml-compiler str)
@@ -337,4 +338,9 @@
 (test
  (name array_limits)
  (modules array_limits)
+ (modes js wasm))
+
+(test
+ (name loop_exn_closure)
+ (modules loop_exn_closure)
  (modes js wasm))
