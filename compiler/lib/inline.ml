@@ -150,29 +150,6 @@ let visit_closures p ~live_vars f acc =
 
 (****)
 
-module SCC = Strongly_connected_components.Make (Addr)
-
-let blocks_in_loop p pc =
-  let g =
-    Code.traverse
-      { fold = Code.fold_children }
-      (fun pc g ->
-        Addr.Map.add pc (Code.fold_children p.blocks pc Addr.Set.add Addr.Set.empty) g)
-      pc
-      p.blocks
-      Addr.Map.empty
-  in
-  let scc = SCC.component_graph g in
-  Array.fold_left
-    ~f:(fun s (c, _) ->
-      match c with
-      | SCC.No_loop _ -> s
-      | Has_loop l -> List.fold_left ~f:(fun s x -> Addr.Set.add x s) l ~init:s)
-    ~init:Addr.Set.empty
-    scc
-
-(****)
-
 type 'a cache = 'a option ref
 
 (* Information about a function candidate for inlining. Some
@@ -955,13 +932,13 @@ let rec inline_recursively ~context p params ((pc, cont_args) as cont) args =
 and inline_substituted_calls ~context p pc original_bodies =
   (* The calls inlined here end up in a loop if the call being inlined
      is in a loop or if they are in a loop of the inlined function *)
-  let in_loop = lazy (blocks_in_loop p pc) in
+  let in_loop = lazy (Freevars.find_loops_in_closure p pc) in
   Addr.Hashtbl.fold
     (fun pc original_body p ->
       let context =
         { context with
           in_loop =
-            lazy (Lazy.force context.in_loop || Addr.Set.mem pc (Lazy.force in_loop))
+            lazy (Lazy.force context.in_loop || Addr.Map.mem pc (Lazy.force in_loop))
         }
       in
       let block = Addr.Map.find pc p.blocks in
@@ -1053,7 +1030,7 @@ let inline ~profile ~inline_count p ~live_vars =
         ->
        let p = context.p in
        let has_closures = ref (lazy (closure_count_uncached ~context pc > 0)) in
-       let in_loop = lazy (blocks_in_loop p pc) in
+       let in_loop = lazy (Freevars.find_loops_in_closure p pc) in
        let context =
          { context with has_closures; enclosing_function; current_function }
        in
@@ -1074,7 +1051,7 @@ let inline ~profile ~inline_count p ~live_vars =
              else
                inline_in_block
                  ~context:
-                   { context with in_loop = lazy (Addr.Set.mem pc (Lazy.force in_loop)) }
+                   { context with in_loop = lazy (Addr.Map.mem pc (Lazy.force in_loop)) }
                  pc
                  block
                  p)

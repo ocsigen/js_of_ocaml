@@ -996,14 +996,6 @@ let cps_transform ~live_vars ~flow_info ~cps_needed p =
 
 (****)
 
-let current_loop_header frontiers in_loop pc =
-  (* We remain in a loop while the loop header is in the dominance frontier.
-     We enter a loop when the block is in its dominance frontier. *)
-  let frontier = Structure.get_edges frontiers pc in
-  match in_loop with
-  | Some header when Addr.Set.mem header frontier -> in_loop
-  | _ -> if Addr.Set.mem pc frontier then Some pc else None
-
 let wrap_call ~cps_needed p x f args accu =
   let arg_array = Var.fresh () in
   ( p
@@ -1055,17 +1047,14 @@ let rewrite_toplevel_instr (p, cps_needed, accu) instr =
    using repeatedly [caml_cps_trampoline] can be costly. *)
 let rewrite_toplevel ~cps_needed p =
   let { start; blocks; _ } = p in
-  let cfg = Structure.control_flow_graph blocks start in
-  let idom = Structure.immediate_dominators cfg in
-  let frontiers = Structure.dominance_frontier cfg idom in
-  let rec traverse visited (p : Code.program) cps_needed in_loop pc =
+  let in_loop = Freevars.find_loops_in_closure p start in
+  let rec traverse visited (p : Code.program) cps_needed pc =
     if Addr.Set.mem pc visited
     then visited, p, cps_needed
     else
       let visited = Addr.Set.add pc visited in
-      let in_loop = current_loop_header frontiers in_loop pc in
       let p, cps_needed =
-        if Option.is_none in_loop
+        if not (Addr.Map.mem pc in_loop)
         then
           let block = Addr.Map.find pc p.blocks in
           let p, cps_needed, body_rev =
@@ -1078,10 +1067,10 @@ let rewrite_toplevel ~cps_needed p =
       Code.fold_children
         blocks
         pc
-        (fun pc (visited, p, cps_needed) -> traverse visited p cps_needed in_loop pc)
+        (fun pc (visited, p, cps_needed) -> traverse visited p cps_needed pc)
         (visited, p, cps_needed)
   in
-  let _, p, cps_needed = traverse Addr.Set.empty p cps_needed None start in
+  let _, p, cps_needed = traverse Addr.Set.empty p cps_needed start in
   p, cps_needed
 
 (****)
