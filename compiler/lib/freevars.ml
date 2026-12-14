@@ -106,26 +106,41 @@ let find_loops p in_loop pc =
   let index = ref 0 in
   let state = ref Addr.Map.empty in
   let stack = Stack.create () in
-  let rec traverse pc =
+  let rec traverse handlers pc =
     let st = { index = !index; lowlink = !index; in_stack = true; revisited = false } in
     state := Addr.Map.add pc st !state;
     incr index;
     Stack.push pc stack;
-    Code.fold_children
-      p.blocks
-      pc
-      (fun pc' () ->
-        try
-          let st' = Addr.Map.find pc' !state in
+    let visit handlers pc' =
+      match Addr.Map.find_opt pc' !state with
+      | Some st' ->
           if st'.in_stack
           then (
             st'.revisited <- true;
             st.lowlink <- min st.lowlink st'.index)
-        with Not_found ->
-          traverse pc';
+      | None ->
+          traverse handlers pc';
           let st' = Addr.Map.find pc' !state in
-          st.lowlink <- min st.lowlink st'.lowlink)
-      ();
+          st.lowlink <- min st.lowlink st'.lowlink
+    in
+    let block = Addr.Map.find pc p.blocks in
+    (match block.branch with
+    | Return _ | Raise _ | Stop -> ()
+    | Branch (pc', _) -> visit handlers pc'
+    | Poptrap (pc', _) -> (
+        match handlers with
+        | _ :: rem -> visit rem pc'
+        | [] -> assert false)
+    | Pushtrap ((pc', _), _, (pc_h, _)) ->
+        visit (pc_h :: handlers) pc';
+        visit handlers pc_h
+    | Cond (_, (pc1, _), (pc2, _)) ->
+        visit handlers pc1;
+        visit handlers pc2
+    | Switch (_, a) -> Array.iter a ~f:(fun (pc', _) -> visit handlers pc'));
+    (match handlers with
+    | pc_h :: rem -> visit rem pc_h
+    | [] -> ());
     if st.index = st.lowlink
     then (
       let l = ref [] in
@@ -140,7 +155,7 @@ let find_loops p in_loop pc =
       if st.revisited
       then List.iter !l ~f:(fun pc' -> in_loop := Addr.Map.add pc' pc !in_loop))
   in
-  traverse pc;
+  traverse [] pc;
   !in_loop
 
 let find_loops_in_closure p pc = find_loops p Addr.Map.empty pc
