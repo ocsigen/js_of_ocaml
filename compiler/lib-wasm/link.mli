@@ -53,7 +53,8 @@ val add_info :
   Zip.output -> build_info:Build_info.t -> unit_data:unit_data list -> unit -> unit
 
 val build_runtime_arguments :
-     link_spec:(string * int list option) list
+     esm:bool
+  -> link_spec:(string * int list option) list
   -> separate_compilation:bool
   -> missing_primitives:string list
   -> wasm_dir:string
@@ -64,8 +65,19 @@ val build_runtime_arguments :
 
 val output_js : Javascript.program -> string
 
+val launcher_var : string
+
+val esm_prelude : Javascript.program
+
+val launch :
+     esm:bool
+  -> launcher:Javascript.expression
+  -> runtime_arguments:Javascript.expression
+  -> Javascript.program
+
 val link :
-     output_file:string
+     esm:bool
+  -> output_file:string
   -> linkall:bool
   -> mklib:bool
   -> enable_source_maps:bool

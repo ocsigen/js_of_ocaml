@@ -1,0 +1,14 @@
+-- no failure
+hello
+
+exports: {"answer":42}
+-- exit
+hello
+
+rejected: OCaml program exited with code 3 during initialization
+-- raise
+hello
+
+Fatal error: exception Failure("init")
+
+rejected: OCaml program exited with code 2 during initialization

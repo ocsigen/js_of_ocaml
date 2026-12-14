@@ -1,0 +1,12 @@
+-- bytes
+hello
+
+exports: {"answer":42} loaded: true
+-- module
+hello
+
+exports: {"answer":42} loaded: true
+-- response
+hello
+
+exports: {"answer":42} loaded: true

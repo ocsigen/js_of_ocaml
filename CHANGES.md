@@ -86,6 +86,8 @@
   `nodejs`, the loader does not detect the environment (#2684)
 * Compiler: the target environment is part of the build configuration, so
   that dune passes it on when building the runtime (#2684)
+* Compiler/Wasm: `--esm` outputs an ES module, whose default export
+  `init(options)` starts the program and returns its exports (#NNNN)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:

@@ -18,8 +18,16 @@
 (js) => async (args) => {
   // biome-ignore lint/suspicious/noRedundantUseStrict: needed for non-module execution
   "use strict";
-  const { link, src, generated, enable_jspi, native_effects, target_env } =
-    args;
+  const {
+    link,
+    src,
+    enable_jspi,
+    native_effects,
+    load,
+    target_env,
+    base,
+    es_module,
+  } = args;
 
   // [target_env] ("browser" or "nodejs", from [--target-env]) fixes the
   // environment at link time. Otherwise (isomorphic), Node.js is detected.
@@ -29,6 +37,18 @@
   // The [process] object, unless we know we are not running on Node.js
   const node_process =
     target_env === "browser" ? undefined : globalThis.process;
+
+  // In an ES module, [generated] is a function taking the object that
+  // receives the values exported by the OCaml program (with [Js.export]);
+  // this object is the result of the initialization.
+  const ocaml_exports = typeof args.generated === "function" ? {} : undefined;
+  const generated = ocaml_exports
+    ? args.generated(ocaml_exports)
+    : args.generated;
+
+  // Exit code of the program, when [exit] does not stop it (outside
+  // Node.js)
+  let exit_code = 0;
 
   // The Math functions are imported from the "Math" module (by float.wat and
   // by the code generated for float operations). Inheriting from Math gives
@@ -150,6 +170,12 @@
     // through this function.
     callback,
     vfs,
+    exit: (n) => {
+      // like caml_sys_exit in the JavaScript runtime
+      if (globalThis.quit) globalThis.quit(n);
+      if (isNode) globalThis.process.exit(n);
+      exit_code = n;
+    },
     start_fiber: (x) => start_fiber(x),
     suspend_fiber: make_suspending((f, env) => new Promise((k) => f(k, env))),
     resume_fiber: (k, v) => k(v),
@@ -236,11 +262,15 @@
   };
 
   function loadRelative(src) {
-    const path = require("node:path");
-    const f = path.join(path.dirname(module.filename), src);
+    let f;
+    if (base) f = new URL(src, base);
+    else {
+      const path = require("node:path");
+      f = path.join(path.dirname(module.filename), src);
+    }
     return require("node:fs/promises").readFile(f);
   }
-  const fetchBase = globalThis?.document?.currentScript?.src;
+  const fetchBase = base ?? globalThis?.document?.currentScript?.src;
   function fetchRelative(src) {
     const url = fetchBase ? new URL(src, fetchBase) : src;
     return fetch(url);
@@ -251,15 +281,33 @@
       ? WebAssembly.instantiate(await code, imports, options)
       : WebAssembly.instantiateStreaming(code, imports, options);
   }
+  // Code supplied by [args.load]: a compiled module, a [Response] or bytes
+  async function instantiateLoaded(code) {
+    code = await code;
+    if (code instanceof WebAssembly.Module)
+      return { instance: await WebAssembly.instantiate(code, imports) };
+    if (globalThis.Response && code instanceof globalThis.Response)
+      return WebAssembly.instantiateStreaming(code, imports, options);
+    // Compile bytes synchronously: some embedders only allow compiling
+    // code while the program starts (workerd accepts [new
+    // WebAssembly.Module] there, but an asynchronous compilation never
+    // completes).
+    const module = new WebAssembly.Module(code, options);
+    return { instance: await WebAssembly.instantiate(module, imports) };
+  }
   async function instantiateFromDir() {
     imports.OCaml = {};
     const deps = [];
     async function loadModule(module, isRuntime) {
       const sync = module[1].constructor !== Array;
       async function instantiate() {
-        const code = loadCode(src + "/" + module[0] + ".wasm");
+        const code = load
+          ? load(module[0] + ".wasm")
+          : loadCode(src + "/" + module[0] + ".wasm");
         await Promise.all(sync ? deps : module[1].map((i) => deps[i]));
-        const wasmModule = await instantiateModule(code);
+        const wasmModule = await (load
+          ? instantiateLoaded(code)
+          : instantiateModule(code));
         Object.assign(
           isRuntime ? imports.env : imports.OCaml,
           wasmModule.instance.exports,
@@ -310,4 +358,13 @@
     );
   }
   await _initialize();
+  // Outside Node.js, [exit] does not stop the program. With an ES module,
+  // the caller can observe the outcome: report a failed initialization
+  // (uncaught exception, or non-zero exit code).
+  if (es_module && exit_code) {
+    throw new Error(
+      `OCaml program exited with code ${exit_code} during initialization`,
+    );
+  }
+  return ocaml_exports;
 };
