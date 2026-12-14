@@ -115,6 +115,9 @@
 ## Bug fixes
 
 ### Compiler
+* Compiler: fix variable capture in loops that continue only after catching
+  an exception. Closures created in the `try` body could all read the value
+  from the last iteration instead of the one from their own iteration (#2693)
 * Compiler: fix the free variables of JavaScript code using a computed key
   in a binding pattern (`var { [key]: x } = obj`). When minifying, another
   variable could be given the name of the variable used as key (#2691)

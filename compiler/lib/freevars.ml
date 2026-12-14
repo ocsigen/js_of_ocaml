@@ -106,26 +106,42 @@ let find_loops p in_loop pc =
   let index = ref 0 in
   let state = ref Addr.Map.empty in
   let stack = Stack.create () in
-  let rec traverse pc =
+  (* [handlers] is the stack of exception handlers whose scope contains
+     the block [pc], innermost first. *)
+  let rec traverse handlers pc =
     let st = { index = !index; lowlink = !index; in_stack = true; revisited = false } in
     state := Addr.Map.add pc st !state;
     incr index;
     Stack.push pc stack;
-    Code.fold_children
-      p.blocks
-      pc
-      (fun pc' () ->
-        try
-          let st' = Addr.Map.find pc' !state in
+    let visit handlers pc' =
+      match Addr.Map.find_opt pc' !state with
+      | Some st' ->
           if st'.in_stack
           then (
             st'.revisited <- true;
             st.lowlink <- min st.lowlink st'.index)
-        with Not_found ->
-          traverse pc';
+      | None ->
+          traverse handlers pc';
           let st' = Addr.Map.find pc' !state in
-          st.lowlink <- min st.lowlink st'.lowlink)
-      ();
+          st.lowlink <- min st.lowlink st'.lowlink
+    in
+    (* An exception can be raised anywhere in the body of a [try], so
+       the handler is a successor of every block of the body. In
+       particular, a block ending with [Raise] is in a loop when the
+       handler jumps back to the loop header. *)
+    (match handlers with
+    | pc_h :: outer_handlers -> visit outer_handlers pc_h
+    | [] -> ());
+    (match (Addr.Map.find pc p.blocks).branch with
+    | Pushtrap ((pc', _), _, (pc_h, _)) ->
+        visit (pc_h :: handlers) pc';
+        visit handlers pc_h
+    | Poptrap (pc', _) -> (
+        match handlers with
+        | _ :: outer_handlers -> visit outer_handlers pc'
+        | [] -> assert false)
+    | Return _ | Raise _ | Stop | Branch _ | Cond _ | Switch _ ->
+        Code.fold_children p.blocks pc (fun pc' () -> visit handlers pc') ());
     if st.index = st.lowlink
     then (
       let l = ref [] in
@@ -140,7 +156,7 @@ let find_loops p in_loop pc =
       if st.revisited
       then List.iter !l ~f:(fun pc' -> in_loop := Addr.Map.add pc' pc !in_loop))
   in
-  traverse pc;
+  traverse [] pc;
   !in_loop
 
 let find_loops_in_closure p pc = find_loops p Addr.Map.empty pc
