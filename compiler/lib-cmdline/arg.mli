@@ -39,6 +39,9 @@ val apply_build_config : string option Cmdliner.Term.t
 
 val set_param : (string * string) list list Cmdliner.Term.t
 
+val fs_external : ?docs:string -> unit -> bool Cmdliner.Term.t
+(** [--extern-fs] / [--no-extern-fs], listed in the section [docs] of the manual *)
+
 val t : t Cmdliner.Term.t Lazy.t
 
 val eval : t -> unit
