@@ -1032,10 +1032,13 @@ let link ~output_file ~linkall ~enable_source_maps ~fs_external ~embedded_files 
     Sys.mkdir tmp_dir 0o777;
     if not (Config.Flag.wasi ())
     then (
+      let fs_init = fs_init ~fs_external ~embedded_files in
       let start_module =
+        (* The name depends on everything that determines the contents *)
+        let contents = Option.to_list fs_init @ to_link in
         "start-"
         ^ String.sub
-            (Digest.to_hex (Digest.string (String.concat ~sep:"/" to_link)))
+            (Digest.to_hex (Digest.string (String.concat ~sep:"/" contents)))
             ~pos:0
             ~len:8
       in
@@ -1061,7 +1064,7 @@ let link ~output_file ~linkall ~enable_source_maps ~fs_external ~embedded_files 
       let start_to_link = link_info_module :: to_link in
       let missing_primitives = compute_missing_primitives interfaces in
       generate_start_function
-        ~fs_init:(fs_init ~fs_external ~embedded_files)
+        ~fs_init
         ~to_link:start_to_link
         ~out_file:(Filename.concat tmp_dir (start_module ^ ".wasm"));
       ( List.map ~f:fst missing_primitives

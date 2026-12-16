@@ -38,6 +38,18 @@ newline.
   PATH set: false
   
 
+Temporary files can be created in the in-memory file system.
+
+  $ cat > temp.ml <<'ML'
+  > let () =
+  >   let name = Filename.temp_file "a" ".txt" in
+  >   print_string (Filename.dirname name)
+  > ML
+  $ ocamlc temp.ml -o temp.bc
+  $ wasm_of_ocaml --target-env=browser temp.bc -o temp.js
+  $ node -r ./fetch.cjs temp.js
+  /tmp
+
 The target environment is part of the build configuration, left out when it
 is the default.
 
@@ -70,3 +82,14 @@ runtime. The compiled units do not depend on it.
   cwd: /static
   PATH set: false
   
+
+The name of the module starting the program depends on how the pseudo
+filesystem is set up, so that a browser does not use a stale one.
+
+  $ echo data > data.txt
+  $ link () { wasm_of_ocaml link "$@" runtime.wasma stdlib.wasma prog.wasmo std_exit.wasmo; }
+  $ link -o fs1.js
+  $ link --no-extern-fs -o fs2.js
+  $ link --no-extern-fs --file data.txt -o fs3.js
+  $ ls fs1.assets fs2.assets fs3.assets | grep start- | sort -u | wc -l | tr -d ' '
+  3

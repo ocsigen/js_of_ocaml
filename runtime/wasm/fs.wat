@@ -72,7 +72,7 @@
    (import "js" "wasm_is_file"
       (func $is_file (param externref) (result (ref eq))))
    (import "js" "wasm_register_file"
-      (func $register_file (param externref externref)))
+      (func $register_file (param externref externref) (result i32)))
    (import "js" "wasm_read_file"
       (func $read_file (param externref) (result externref)))
    (import "js" "wasm_rename" (func $rename (param externref) (param externref)))
@@ -111,6 +111,7 @@
       (func $caml_string_concat (param (ref eq) (ref eq)) (result (ref eq))))
    (import "fail" "caml_raise_sys_error"
       (func $caml_raise_sys_error (param (ref eq))))
+   (import "fail" "caml_failwith" (func $caml_failwith (param (ref eq))))
 
    (type $bytes (array (mut i8)))
    (type $block (array (mut (ref eq))))
@@ -835,10 +836,14 @@
    (func (export "caml_read_file_content")
       (param $name (ref eq)) (result (ref eq))
       (local $res externref)
-      (local.set $res
-         (call $read_file
-            (call $js_of_value
-               (call $caml_jsstring_of_string (local.get $name)))))
+      (try
+         (do
+            (local.set $res
+               (call $read_file
+                  (call $js_of_value
+                     (call $caml_jsstring_of_string (local.get $name))))))
+         (catch $javascript_exception
+            (call $caml_handle_sys_error)))
       (if (ref.is_null (local.get $res))
          (then
             (call $caml_raise_no_such_file (local.get $name))
@@ -846,6 +851,8 @@
       (return_call $caml_string_of_uint8_array
          (call $value_of_js (local.get $res))))
 ))
+
+   (@string $cannot_register_file "cannot register file")
 
 (@if $wasi
 (@then
@@ -856,10 +863,19 @@
 (@else
    (func (export "caml_create_file")
       (param $name (ref eq)) (param $content (ref eq)) (result (ref eq))
-      (call $register_file
-         (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))
-         (call $js_of_value
-            (call $caml_uint8_array_of_string (local.get $content))))
+      (local $registered i32)
+      (try
+         (do
+            (local.set $registered
+               (call $register_file
+                  (call $js_of_value
+                     (call $caml_jsstring_of_string (local.get $name)))
+                  (call $js_of_value
+                     (call $caml_uint8_array_of_string (local.get $content))))))
+         (catch $javascript_exception
+            (call $caml_handle_sys_error)))
+      (if (i32.eqz (local.get $registered))
+         (then (call $caml_failwith (global.get $cannot_register_file))))
       (ref.i31 (i32.const 0)))
 ))
 
