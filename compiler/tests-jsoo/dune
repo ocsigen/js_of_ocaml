@@ -192,7 +192,7 @@
    (sandbox preserve_file_kind))
   (modes js wasm))
  (preprocess
-  (pps ppx_devtools-optcomp ppx_devtools-expect)))
+  (pps ppx_devtools-optcomp ppx_devtools-expect jsoo_test_axes_ppx)))
 
 ; js_of_ocaml runtime-behaviour tests with one shared signature: they use Js
 ; values / runtime features, so they run on the JavaScript and wasm runtimes
