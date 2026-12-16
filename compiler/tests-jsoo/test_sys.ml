@@ -697,3 +697,75 @@ let%expect_test "relative path from an in-memory directory" =
     hello
     true
     |}]
+
+(* Errors must be OCaml exceptions, not JavaScript ones *)
+let%expect_test "create_file, read_file: errors" =
+  let attempt f =
+    match f () with
+    | () -> print_endline "ok"
+    | exception Sys_error _ -> print_endline "Sys_error"
+    | exception Failure m -> print_endline ("Failure: " ^ m)
+  in
+  let create name () = Sys_js.create_file ~name ~content:"abc" in
+  let read name () = print_endline (Sys_js.read_file ~name) in
+  attempt (create "/static/err");
+  attempt (create "/static/err");
+  attempt (create (Filename.concat (Sys.getcwd ()) "jsoo_vfs_err"));
+  attempt (read "/static/err/x");
+  attempt (read "/static/err");
+  Sys.remove "/static/err";
+  [%expect
+    {|
+    ok
+    Sys_error
+    Failure: cannot register file
+    Sys_error
+    abc
+    ok
+    |}]
+
+let%expect_test "mount: the callback creates the file itself" =
+  Sys_js.mount ~path:"/bundle/" (fun ~prefix ~path ->
+      Sys_js.create_file ~name:(prefix ^ path) ~content:"created";
+      if String.equal path "a" then Some "returned" else None);
+  print_endline (read_all "/bundle/a");
+  print_endline (read_all "/bundle/b");
+  Sys_js.unmount ~path:"/bundle/";
+  [%expect {|
+    returned
+    created
+    |}]
+
+(* Until an in-memory directory is entered, the paths are interpreted by the
+   system. *)
+let%expect_test ("chdir: real directories" [@when (not js) && not win32]) =
+  let cwd = Sys.getcwd () in
+  let dir = Filename.concat cwd "jsoo_vfs_chdir" in
+  let ( / ) = Filename.concat in
+  Sys.mkdir dir 0o777;
+  Sys.mkdir (dir / "target") 0o777;
+  Sys.mkdir (dir / "target" / "sub") 0o777;
+  Unix.symlink "target/sub" (dir / "link");
+  Sys.chdir dir;
+  (try
+     Sys.chdir "missing/..";
+     print_endline "no error"
+   with Sys_error _ -> print_endline "Sys_error");
+  Sys.chdir "link/..";
+  print_endline (Filename.basename (Sys.getcwd ()));
+  (* The current directory is removed *)
+  Sys.chdir (dir / "target" / "sub");
+  Sys.rmdir (dir / "target" / "sub");
+  Printf.printf "%b\n" (Sys.file_exists "x");
+  Sys.chdir dir;
+  print_endline (Filename.basename (Sys.getcwd ()));
+  Sys.chdir cwd;
+  Sys.remove (dir / "link");
+  Sys.rmdir (dir / "target");
+  Sys.rmdir dir;
+  [%expect {|
+    Sys_error
+    target
+    false
+    jsoo_vfs_chdir
+    |}]
