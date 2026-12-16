@@ -1226,7 +1226,8 @@ let link
   try
     if mklib
     then make_library ~linkall ~output_file ~enable_source_maps ~files
-    else link ~output_file ~linkall ~enable_source_maps ~fs_external ~embedded_files ~files
+    else
+      link ~output_file ~linkall ~enable_source_maps ~fs_external ~embedded_files ~files
   with Build_info.Incompatible_build_info { key; first = f1, v1; second = f2, v2 } ->
     let string_of_v = function
       | None -> "<empty>"

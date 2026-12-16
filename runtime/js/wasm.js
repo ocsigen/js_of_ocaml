@@ -346,7 +346,13 @@ var wasm_fs_state = {
 //If: wasm
 function wasm_mem_node(mode) {
   const t = Date.now();
-  return { ino: wasm_fs_state.next_ino++, mode, atimeMs: t, mtimeMs: t, ctimeMs: t };
+  return {
+    ino: wasm_fs_state.next_ino++,
+    mode,
+    atimeMs: t,
+    mtimeMs: t,
+    ctimeMs: t,
+  };
 }
 
 //Provides: wasm_mem_dir
@@ -691,7 +697,8 @@ function wasm_resolve(p, sc) {
     )
       res = m;
   }
-  if (res?.dev) return { dev: res.dev, parts: abs.slice(res.parts.length), abs };
+  if (res?.dev)
+    return { dev: res.dev, parts: abs.slice(res.parts.length), abs };
   if (!wasm_fs) throw wasm_fs_error("ENOENT", sc, p);
   const relative = !(
     p.startsWith("/") ||
@@ -883,7 +890,9 @@ function wasm_link(d, s) {
   const r = wasm_resolve(d, "link");
   const r2 = wasm_resolve(s, "link");
   if (r.dev !== r2.dev) throw wasm_fs_error("EXDEV", "link", s);
-  return r.dev ? r.dev.link(r.parts, r2.parts, s) : wasm_fs.linkSync(r.path, r2.path);
+  return r.dev
+    ? r.dev.link(r.parts, r2.parts, s)
+    : wasm_fs.linkSync(r.path, r2.path);
 }
 
 //Provides: wasm_symlink
@@ -1229,7 +1238,9 @@ function wasm_stat_fields(s) {
 function wasm_stat(p) {
   const r = wasm_resolve(p, "stat");
   return wasm_stat_fields(
-    r.dev ? wasm_mem_stat(r.dev.get(r.parts, "stat", p)) : wasm_fs.statSync(r.path),
+    r.dev
+      ? wasm_mem_stat(r.dev.get(r.parts, "stat", p))
+      : wasm_fs.statSync(r.path),
   );
 }
 
@@ -1239,7 +1250,9 @@ function wasm_stat(p) {
 function wasm_lstat(p) {
   const r = wasm_resolve(p, "lstat");
   return wasm_stat_fields(
-    r.dev ? wasm_mem_stat(r.dev.get(r.parts, "lstat", p)) : wasm_fs.lstatSync(r.path),
+    r.dev
+      ? wasm_mem_stat(r.dev.get(r.parts, "lstat", p))
+      : wasm_fs.lstatSync(r.path),
   );
 }
 
