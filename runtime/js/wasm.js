@@ -442,7 +442,13 @@ class wasm_MemDevice {
     const n = this.find(parts, sc, p);
     if (n || !this.autoload || !parts.length) return n;
     const data = this.autoload(parts.join("/"));
-    return data ? this.register(parts, data, sc, p) : undefined;
+    // The callback may have created the file itself
+    const created = this.find(parts, sc, p);
+    if (!data || created?.entries) return created;
+    if (!created) return this.register(parts, data, sc, p);
+    created.data = data;
+    created.size = data.length;
+    return created;
   }
   get(parts, sc, p) {
     const n = this.lookup(parts, sc, p);
@@ -611,14 +617,21 @@ function wasm_getcwd() {
 // is the first component, in upper case ("C:"). Returns null for the
 // Windows paths which always belong to the real file system: UNC paths
 // (//server/share/...), device paths (//./..., //?/...) and paths
-// relative to the current directory of a drive (C:file).
+// relative to the current directory of a drive (C:file). Also returns
+// null for a relative path when the current directory does not exist
+// anymore.
 function wasm_split_path(p) {
   if (wasm_on_windows) {
     p = p.replaceAll("\\", "/");
     if (/^[a-zA-Z]:([^/]|$)/.test(p)) return null;
   }
   if (!(p.startsWith("/") || (wasm_on_windows && p[1] === ":"))) {
-    const cwd = wasm_getcwd();
+    let cwd;
+    try {
+      cwd = wasm_getcwd();
+    } catch {
+      return null;
+    }
     p = `${wasm_on_windows ? cwd.replaceAll("\\", "/") : cwd}/${p}`;
   }
   const parts = [];
@@ -650,14 +663,25 @@ function wasm_join_path(parts, slash) {
     : `${s}/`;
 }
 
+//Provides: wasm_mem_root
+//Requires: wasm_MemDevice, wasm_mem_dir
+//If: wasm
+// The root device when there is no real file system. It contains the
+// directory for temporary files (see wasm_tmpdir).
+function wasm_mem_root() {
+  const dev = new wasm_MemDevice();
+  dev.root.entries.set("tmp", wasm_mem_dir());
+  return dev;
+}
+
 //Provides: wasm_mounts
-//Requires: wasm_fs, wasm_MemDevice
+//Requires: wasm_fs, wasm_MemDevice, wasm_mem_root
 //If: wasm
 // The mount points, most recent last. On Windows, a path either starts
 // with a drive ([C:/lib]) or has none: [/static/...] is not resolved
 // against the current drive, as in the JavaScript runtime.
 var wasm_mounts = [
-  { path: "/", parts: [], dev: wasm_fs ? null : new wasm_MemDevice() },
+  { path: "/", parts: [], dev: wasm_fs ? null : wasm_mem_root() },
   { path: "/static/", parts: ["static"], dev: new wasm_MemDevice() },
 ];
 
@@ -772,7 +796,9 @@ function wasm_access(p, flags) {
 //Requires: wasm_fs, wasm_open_flags, wasm_console_name, wasm_resolve
 //If: wasm
 function wasm_open(p, flags, perm) {
-  const r = wasm_resolve(p, "open");
+  // A console device does not depend on the current directory
+  const name = wasm_console_name(p);
+  const r = name !== p ? { dev: null, path: name } : wasm_resolve(p, "open");
   if (r.dev) return r.dev.open(r.parts, flags, perm, p);
   if (flags & 2048 && wasm_fs.constants.O_NOFOLLOW === undefined) {
     // O_NOFOLLOW is not available on Windows: fail like native OCaml
@@ -783,7 +809,7 @@ function wasm_open(p, flags, perm) {
     throw err;
   }
   return wasm_fs.openSync(
-    wasm_console_name(r.path),
+    r.path,
     wasm_open_flags.reduce((f, v, i) => (flags & (1 << i) ? f | v : f), 0),
     perm,
   );
@@ -857,11 +883,12 @@ function wasm_chdir(p) {
     // Leaving a device for the directory the process is already in
     // does not need process.chdir, which is not available in a
     // worker thread.
-    if (
-      !r.abs ||
-      wasm_join_path(r.abs) !==
-        wasm_join_path(wasm_split_path(globalThis.process.cwd()))
-    )
+    let cwd;
+    if (wasm_fs_state.cwd !== null)
+      try {
+        cwd = wasm_split_path(globalThis.process.cwd());
+      } catch {}
+    if (!cwd || !r.abs || wasm_join_path(r.abs) !== wasm_join_path(cwd))
       globalThis.process.chdir(r.path);
     wasm_fs_state.cwd = null;
   }
@@ -1106,10 +1133,12 @@ function wasm_tmpdir() {
 //Provides: wasm_register_file
 //Requires: wasm_resolve
 //If: wasm
+// Returns 0 if the file does not belong to an in-memory device
 function wasm_register_file(name, content) {
   const r = wasm_resolve(name, "open");
-  if (!r.dev) throw new Error(`${name}: cannot register file`);
+  if (!r.dev) return 0;
   r.dev.register(r.parts, content, "open", name);
+  return 1;
 }
 
 //Provides: wasm_file_content
@@ -1127,7 +1156,8 @@ function wasm_file_content(content, base64) {
 //If: wasm
 // Create a file from JavaScript. Fails if the file exists.
 function wasm_create_file(name, content, base64) {
-  wasm_register_file(name, wasm_file_content(content, base64));
+  if (!wasm_register_file(name, wasm_file_content(content, base64)))
+    throw new Error(`${name}: cannot register file`);
 }
 
 //Provides: wasm_fs_embedded_files
@@ -1163,7 +1193,7 @@ function wasm_fs_init(hooks) {
 function wasm_read_file(name) {
   const r = wasm_resolve(name, "open");
   if (r.dev) {
-    const n = r.dev.lookup(r.parts, "open", name);
+    const n = r.dev.exists(r.parts) && r.dev.find(r.parts);
     return n?.data ? n.data.subarray(0, n.size) : null;
   }
   return wasm_fs.statSync(r.path, { throwIfNoEntry: false })?.isFile()
