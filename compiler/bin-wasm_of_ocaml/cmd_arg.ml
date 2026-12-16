@@ -191,27 +191,7 @@ let options () =
       & opt_all filepath []
       & info [ "file" ] ~docv:"FILE" ~docs:filesystem_section ~doc)
   in
-  let fs_external =
-    Arg.(
-      value
-      & vflag
-          true
-          [ ( true
-            , info
-                [ "extern-fs" ]
-                ~docs:filesystem_section
-                ~doc:
-                  "Configure pseudo-filesystem to allow registering files from outside. \
-                   (default)" )
-          ; ( false
-            , info
-                [ "no-extern-fs" ]
-                ~docs:filesystem_section
-                ~doc:
-                  "Configure pseudo-filesystem to NOT allow registering files from \
-                   outside." )
-          ])
-  in
+  let fs_external = Jsoo_cmdline.Arg.fs_external ~docs:filesystem_section () in
   let effects =
     let doc =
       "Select an implementation of effect handlers. [$(docv)] should be one of $(b,jspi) \
