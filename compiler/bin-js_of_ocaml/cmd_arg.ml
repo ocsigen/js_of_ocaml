@@ -238,27 +238,7 @@ let options =
       & opt_all filepath []
       & info [ "file" ] ~docs:filesystem_section ~docv:"FILE" ~doc)
   in
-  let fs_external =
-    Arg.(
-      value
-      & vflag
-          true
-          [ ( true
-            , info
-                [ "extern-fs" ]
-                ~docs:filesystem_section
-                ~doc:
-                  "Configure pseudo-filesystem to allow registering files from outside. \
-                   (default)" )
-          ; ( false
-            , info
-                [ "no-extern-fs" ]
-                ~docs:filesystem_section
-                ~doc:
-                  "Configure pseudo-filesystem to NOT allow registering files from \
-                   outside." )
-          ])
-  in
+  let fs_external = Jsoo_cmdline.Arg.fs_external ~docs:filesystem_section () in
   let fs_output =
     let doc = "Output the filesystem to [$(docv)]." in
     Arg.(
@@ -516,27 +496,7 @@ let options_runtime_only =
       & opt_all filepath []
       & info [ "file" ] ~docs:filesystem_section ~docv:"FILE" ~doc)
   in
-  let fs_external =
-    Arg.(
-      value
-      & vflag
-          true
-          [ ( true
-            , info
-                [ "extern-fs" ]
-                ~docs:filesystem_section
-                ~doc:
-                  "Configure pseudo-filesystem to allow registering files from outside. \
-                   (default)" )
-          ; ( false
-            , info
-                [ "no-extern-fs" ]
-                ~docs:filesystem_section
-                ~doc:
-                  "Configure pseudo-filesystem to NOT allow registering files from \
-                   outside." )
-          ])
-  in
+  let fs_external = Jsoo_cmdline.Arg.fs_external ~docs:filesystem_section () in
   let fs_output =
     let doc = "Output the filesystem to [$(docv)]." in
     Arg.(

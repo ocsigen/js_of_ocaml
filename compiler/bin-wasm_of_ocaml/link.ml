@@ -74,25 +74,7 @@ let options () =
     let doc = "Register [$(docv)] to the pseudo filesystem." in
     Arg.(value & opt_all filepath [] & info [ "file" ] ~docv:"FILE" ~doc)
   in
-  let fs_external =
-    Arg.(
-      value
-      & vflag
-          true
-          [ ( true
-            , info
-                [ "extern-fs" ]
-                ~doc:
-                  "Configure pseudo-filesystem to allow registering files from outside. \
-                   (default)" )
-          ; ( false
-            , info
-                [ "no-extern-fs" ]
-                ~doc:
-                  "Configure pseudo-filesystem to NOT allow registering files from \
-                   outside." )
-          ])
-  in
+  let fs_external = Jsoo_cmdline.Arg.fs_external () in
   let build_t
       common
       no_sourcemap
