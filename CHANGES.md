@@ -100,7 +100,9 @@
 * Runtime/Wasm: pseudo filesystem, as in the JavaScript runtime: in-memory
   devices (the root when not running under node, and `/static/`) supporting
   the `Sys` and `Unix` file operations, and `Sys_js.mount`, `Sys_js.unmount`
-  and `Sys_js.mount_point`, to load files on demand (#2658)
+  and `Sys_js.mount_point`, to load files on demand. When running under
+  node, files embedded with `--file` must now be under `/static/`, as with
+  js_of_ocaml (#2658)
 * Runtime/Wasm: `globalThis.jsoo_create_file`, to create files from
   JavaScript while the program runs, as with the JavaScript runtime; the
   content can also be a `Uint8Array`. As with js_of_ocaml, this can be

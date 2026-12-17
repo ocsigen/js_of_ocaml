@@ -92,6 +92,9 @@ Files can also be added at runtime, from OCaml with {!Js_of_ocaml.Sys_js}
 ([create_file], or [mount] to load files on demand), or from JavaScript with
 [globalThis.jsoo_create_file(name, content)].
 
+Under Node.js, only the files under [/static/] are in memory: registering a
+file anywhere else makes the program fail when it starts.
+
 {t
  | Option | Description |
  | [--file <file>[:<target>]] | Register file to pseudo filesystem (default target: [/static/]) |

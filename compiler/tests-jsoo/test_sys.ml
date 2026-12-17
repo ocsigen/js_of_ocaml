@@ -673,7 +673,7 @@ let%expect_test ("globalThis.jsoo_create_file: Uint8Array" [@when not js]) =
    file system *)
 let%expect_test "relative path from an in-memory directory" =
   if Sys.win32
-  then print_string "true\nhello\ntrue\n"
+  then print_string "true\nhello\ntrue\ntrue\n"
   else begin
     let cwd = Sys.getcwd () in
     let file = Filename.concat cwd "jsoo_vfs_relative.txt" in
@@ -687,6 +687,7 @@ let%expect_test "relative path from an in-memory directory" =
     let rel = up ^ "/jsoo_vfs_relative.txt" in
     Printf.printf "%b\n" (Sys.file_exists rel);
     print_endline (read_all rel);
+    Printf.printf "%b\n" (Sys.file_exists (Filename.concat (Sys.getcwd ()) rel));
     Sys.chdir up;
     Printf.printf "%b\n" (String.equal (Sys.getcwd ()) cwd);
     Sys.remove file;
@@ -695,6 +696,7 @@ let%expect_test "relative path from an in-memory directory" =
   [%expect {|
     true
     hello
+    true
     true
     |}]
 
@@ -753,6 +755,16 @@ let%expect_test ("chdir: real directories" [@when (not js) && not win32]) =
    with Sys_error _ -> print_endline "Sys_error");
   Sys.chdir "link/..";
   print_endline (Filename.basename (Sys.getcwd ()));
+  (* Also when leaving an in-memory directory *)
+  Sys.chdir dir;
+  Sys.chdir "/static";
+  (try
+     Sys.chdir (dir / "missing" / "..");
+     print_endline "no error"
+   with Sys_error _ -> print_endline "Sys_error");
+  print_endline (Sys.getcwd ());
+  Sys.chdir (dir / "link" / "..");
+  print_endline (Filename.basename (Sys.getcwd ()));
   (* The current directory is removed *)
   Sys.chdir (dir / "target" / "sub");
   Sys.rmdir (dir / "target" / "sub");
@@ -763,8 +775,12 @@ let%expect_test ("chdir: real directories" [@when (not js) && not win32]) =
   Sys.remove (dir / "link");
   Sys.rmdir (dir / "target");
   Sys.rmdir dir;
-  [%expect {|
+  [%expect
+    {|
     Sys_error
+    target
+    Sys_error
+    /static
     target
     false
     jsoo_vfs_chdir
