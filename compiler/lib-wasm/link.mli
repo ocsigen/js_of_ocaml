@@ -58,14 +58,14 @@ val build_runtime_arguments :
   -> missing_primitives:string list
   -> wasm_dir:string
   -> generated_js:(string option * (string * Javascript.expression) list) list
-  -> embedded_files:(string * string) list
   -> unit
   -> Javascript.expression
 
-val fs_init : fs_external:bool -> embedded_files:(string * string) list -> string option
-(** The primitive to call when the program starts to set up the pseudo
-    filesystem, if any. [fs_external] tells whether files can be registered
-    from outside. *)
+val fs_init :
+  fs_external:bool -> embedded_files:(string * string) list -> (string * string list) list
+(** The calls to perform when the program starts to set up the pseudo
+    filesystem: primitives with their arguments. [fs_external] tells whether
+    files can be registered from outside. *)
 
 val output_js : Javascript.program -> string
 

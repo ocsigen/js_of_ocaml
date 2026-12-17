@@ -94,14 +94,15 @@
         fn caml_uint8_array_of_string(&eq) -> &eq;
         fn caml_string_of_uint8_array(&eq) -> &eq;
     }
-    // What the pseudo filesystem needs from the runtime.js closure: the
-    // embedded files, and a way to call into OCaml
-    import "bindings" const fs_hooks: &extern;
     import "js" {
-        #[import = "wasm_fs_embedded_files"]
-        fn fs_embedded_files(&extern);
+        #[import = "wasm_create_file"]
+        fn create_file(&?extern, &?extern);
         #[import = "wasm_fs_init"]
-        fn fs_init(&extern);
+        fn fs_init();
+    }
+    // A JavaScript function calling [caml_fs_autoload]
+    import "bindings" const fs_autoload: &extern;
+    import "js" {
         #[import = "wasm_mount_autoload"]
         fn mount_autoload(&extern, &?extern, &eq);
         #[import = "wasm_unmount"]
@@ -775,33 +776,26 @@ const cannot_register_file = "cannot register file";
     }
 }
 
-// One of the two functions below is called when the program starts:
-// [caml_fs_init] when files can be registered from outside (the default;
-// it adds the embedded files as well), [caml_fs_embedded_files] when
-// they cannot and there are embedded files.
-#[if(wasi)]
+// The two functions below are called when the program starts:
+// [caml_fs_embed_file] for each embedded file, then [caml_fs_init],
+// unless the program is compiled with --no-extern-fs.
+#[if(not(wasi))]
 {
+    // Like [caml_create_file], but the standard library is not initialized
+    // yet, so this cannot raise OCaml exceptions: let the JavaScript ones
+    // escape.
     #[export]
-    fn caml_fs_init() -> &eq {
+    fn caml_fs_embed_file(name: &eq, content: &eq) -> &eq {
+        create_file(
+            js_of_value(caml_jsstring_of_string(name)),
+            js_of_value(caml_uint8_array_of_string(content)),
+        );
         0 as &i31;
     }
 
     #[export]
-    fn caml_fs_embedded_files() -> &eq {
-        0 as &i31;
-    }
-}
-#[else]
-{
-    #[export]
     fn caml_fs_init() -> &eq {
-        fs_init(fs_hooks);
-        0 as &i31;
-    }
-
-    #[export]
-    fn caml_fs_embedded_files() -> &eq {
-        fs_embedded_files(fs_hooks);
+        fs_init();
         0 as &i31;
     }
 }
@@ -898,7 +892,7 @@ const cannot_register_file = "cannot register file";
 {
     #[export]
     fn caml_mount_autoload(name: &eq, f: &eq) -> &eq {
-        mount_autoload(fs_hooks, js_of_value(caml_jsstring_of_string(name)), f);
+        mount_autoload(fs_autoload, js_of_value(caml_jsstring_of_string(name)), f);
         0 as &i31;
     }
 
