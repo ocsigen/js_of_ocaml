@@ -12,8 +12,7 @@ The number of dimensions of a bigarray, as an `i32`
 
 ```ocaml
 val get : 
-  bound_error_index:int ->
-  unsafe:bool ->
+  bound_error_index:int option ->
   kind:Js_of_ocaml_compiler.Optimization_hint.Bigarray.kind ->
   layout:Js_of_ocaml_compiler.Optimization_hint.Bigarray.layout ->
   expression ->
@@ -22,8 +21,7 @@ val get :
 ```
 ```ocaml
 val set : 
-  bound_error_index:int ->
-  unsafe:bool ->
+  bound_error_index:int option ->
   kind:Js_of_ocaml_compiler.Optimization_hint.Bigarray.kind ->
   layout:Js_of_ocaml_compiler.Optimization_hint.Bigarray.layout ->
   expression ->

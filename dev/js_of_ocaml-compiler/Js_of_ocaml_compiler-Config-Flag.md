@@ -31,6 +31,9 @@ val inline : unit -> bool
 val clone_higher_order : unit -> bool
 ```
 ```ocaml
+val int_range : unit -> bool
+```
+```ocaml
 val share_constant : unit -> bool
 ```
 ```ocaml

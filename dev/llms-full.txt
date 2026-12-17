@@ -4849,6 +4849,9 @@ val inline : unit -> bool
 val clone_higher_order : unit -> bool
 ```
 ```ocaml
+val int_range : unit -> bool
+```
+```ocaml
 val share_constant : unit -> bool
 ```
 ```ocaml
@@ -6245,6 +6248,17 @@ Whether all functions possibly bound to `f` take exactly `n` arguments (`false` 
 val called_version : info -> call:Code.Var.t -> Code.Var.t -> Code.Var.t * bool
 ```
 `called_version info ~call g` is the version of function `g` which is called at call site `call` (the variable bound to the result of the call), and whether the last argument of the call is a continuation, which is passed the result of the function rather than passed to it. With double translation, a function with two versions is represented by its direct-style version (see `Effects.rewrite_direct_block`), and a CPS call calls its CPS version. A CPS call to a function without CPS version calls its direct-style version and passes the result to the continuation.
+
+```ocaml
+val call_results : 
+  state ->
+  info ->
+  call:Code.Var.t ->
+  Code.Var.t ->
+  nargs:int ->
+  (Code.Var.t * Code.Var.t list * Code.Var.Set.t) list option
+```
+The functions possibly called at call site `call` through `f` with `nargs` arguments, when the call returns the result of one of them: the version called (see `called_version`), with its parameters and the variables holding its return values. `None` if the result of the call is unknown: the functions are not all known, one of them is not applied to exactly its parameters, or its result is passed to a continuation.
 
 ```ocaml
 val get_unique_closure : 
@@ -15856,6 +15870,9 @@ val to_float : t -> float
 ```
 ```ocaml
 val to_int32 : t -> int32
+```
+```ocaml
+val to_int64 : t -> int64
 ```
 ```ocaml
 val of_string_exn : string -> t
@@ -57853,6 +57870,20 @@ val optimize :
 
 ---
 
+# Module `Wasm_of_ocaml_compiler.Bound_checks`
+
+```ocaml
+val f : 
+  types:Typing.t ->
+  ranges:Int_range.t ->
+  Js_of_ocaml_compiler.Code.program ->
+  Js_of_ocaml_compiler.Code.program
+```
+Remove the bound checks of array, string and bigarray accesses whose index the range analysis proves to be valid
+
+
+---
+
 # Module `Wasm_of_ocaml_compiler.Cast_reuse`
 
 Reuse of casts for the Wasm backend.
@@ -58230,8 +58261,7 @@ The number of dimensions of a bigarray, as an `i32`
 
 ```ocaml
 val get : 
-  bound_error_index:int ->
-  unsafe:bool ->
+  bound_error_index:int option ->
   kind:Js_of_ocaml_compiler.Optimization_hint.Bigarray.kind ->
   layout:Js_of_ocaml_compiler.Optimization_hint.Bigarray.layout ->
   expression ->
@@ -58240,8 +58270,7 @@ val get :
 ```
 ```ocaml
 val set : 
-  bound_error_index:int ->
-  unsafe:bool ->
+  bound_error_index:int option ->
   kind:Js_of_ocaml_compiler.Optimization_hint.Bigarray.kind ->
   layout:Js_of_ocaml_compiler.Optimization_hint.Bigarray.layout ->
   expression ->
@@ -58816,8 +58845,7 @@ The number of dimensions of a bigarray, as an `i32`
 
 ```ocaml
 val get : 
-  bound_error_index:int ->
-  unsafe:bool ->
+  bound_error_index:int option ->
   kind:Js_of_ocaml_compiler.Optimization_hint.Bigarray.kind ->
   layout:Js_of_ocaml_compiler.Optimization_hint.Bigarray.layout ->
   expression ->
@@ -58826,8 +58854,7 @@ val get :
 ```
 ```ocaml
 val set : 
-  bound_error_index:int ->
-  unsafe:bool ->
+  bound_error_index:int option ->
   kind:Js_of_ocaml_compiler.Optimization_hint.Bigarray.kind ->
   layout:Js_of_ocaml_compiler.Optimization_hint.Bigarray.layout ->
   expression ->
@@ -59463,6 +59490,56 @@ Inline the initializer of each immutable, non-exported global used only once, in
 
 ---
 
+# Module `Wasm_of_ocaml_compiler.Int_range`
+
+Integer range analysis
+
+```ocaml
+type t
+```
+```ocaml
+val f : 
+  global_flow_state:Js_of_ocaml_compiler.Global_flow.state ->
+  global_flow_info:Js_of_ocaml_compiler.Global_flow.info ->
+  Js_of_ocaml_compiler.Code.program ->
+  t
+```
+Compute a range for each integer variable of the program
+
+```ocaml
+val cannot_overflow : t -> Js_of_ocaml_compiler.Code.Var.t -> bool
+```
+Whether the value of this variable is computed without overflow. For a logical shift right, whether the result is a valid integer, which is not the case when a negative integer is shifted by 0\.
+
+```ocaml
+val valid_index : 
+  t ->
+  at:Js_of_ocaml_compiler.Code.Var.t ->
+  obj:Js_of_ocaml_compiler.Code.Var.t ->
+  Js_of_ocaml_compiler.Code.prim_arg ->
+  bool
+```
+`valid_index st ~at ~obj i` tells whether `i` is a valid index of the array, string or C-layout bigarray `obj` where `at` is defined
+
+```ocaml
+type access = 
+  | Array_access (* Returns the array *)
+  | String_access of string (* The corresponding unchecked primitive *)
+  | Bigarray_access (* A bigarray with one dimension; the hint of the primitive tells whether the access is checked *)
+```
+The primitives which check an index, their first two arguments being the accessed object and the index
+
+```ocaml
+val access : string -> access option
+```
+```ocaml
+val may_overflow_prim : string -> bool
+```
+The arithmetic primitives which may overflow: [`cannot_overflow`](./#val-cannot_overflow) only holds for their result when they do not
+
+
+---
+
 # Module `Link.Wasm_binary`
 
 ```ocaml
@@ -59700,8 +59777,7 @@ The number of dimensions of a bigarray, as an `i32`
 
 ```ocaml
 val get : 
-  bound_error_index:int ->
-  unsafe:bool ->
+  bound_error_index:int option ->
   kind:Js_of_ocaml_compiler.Optimization_hint.Bigarray.kind ->
   layout:Js_of_ocaml_compiler.Optimization_hint.Bigarray.layout ->
   expression ->
@@ -59710,8 +59786,7 @@ val get :
 ```
 ```ocaml
 val set : 
-  bound_error_index:int ->
-  unsafe:bool ->
+  bound_error_index:int option ->
   kind:Js_of_ocaml_compiler.Optimization_hint.Bigarray.kind ->
   layout:Js_of_ocaml_compiler.Optimization_hint.Bigarray.layout ->
   expression ->
@@ -60327,9 +60402,11 @@ val f :
   global_flow_info:Js_of_ocaml_compiler.Global_flow.info ->
   fun_info:Js_of_ocaml_compiler.Call_graph_analysis.t ->
   deadcode_sentinel:Js_of_ocaml_compiler.Code.Var.t ->
+  int_ranges:Int_range.t option ->
   Js_of_ocaml_compiler.Code.program ->
   t
 ```
+The result of the range analysis, when available, is used to find the arithmetic operations which cannot overflow
 
 
 ---
@@ -60904,6 +60981,9 @@ val close_in : input -> unit
 module Binaryen : sig ... end
 ```
 ```ocaml
+module Bound_checks : sig ... end
+```
+```ocaml
 module Cast_reuse : sig ... end
 ```
 Reuse of casts for the Wasm backend.
@@ -60932,6 +61012,11 @@ module Initialize_locals : sig ... end
 ```ocaml
 module Inline_globals : sig ... end
 ```
+```ocaml
+module Int_range : sig ... end
+```
+Integer range analysis
+
 ```ocaml
 module Link : sig ... end
 ```

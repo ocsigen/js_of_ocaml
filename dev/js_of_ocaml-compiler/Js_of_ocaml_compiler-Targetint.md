@@ -25,6 +25,9 @@ val to_float : t -> float
 val to_int32 : t -> int32
 ```
 ```ocaml
+val to_int64 : t -> int64
+```
+```ocaml
 val of_string_exn : string -> t
 ```
 ```ocaml

@@ -4,6 +4,9 @@
 module Binaryen : sig ... end
 ```
 ```ocaml
+module Bound_checks : sig ... end
+```
+```ocaml
 module Cast_reuse : sig ... end
 ```
 Reuse of casts for the Wasm backend.
@@ -32,6 +35,11 @@ module Initialize_locals : sig ... end
 ```ocaml
 module Inline_globals : sig ... end
 ```
+```ocaml
+module Int_range : sig ... end
+```
+Integer range analysis
+
 ```ocaml
 module Link : sig ... end
 ```

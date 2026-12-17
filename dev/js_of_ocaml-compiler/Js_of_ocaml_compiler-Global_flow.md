@@ -94,6 +94,17 @@ val called_version : info -> call:Code.Var.t -> Code.Var.t -> Code.Var.t * bool
 `called_version info ~call g` is the version of function `g` which is called at call site `call` (the variable bound to the result of the call), and whether the last argument of the call is a continuation, which is passed the result of the function rather than passed to it. With double translation, a function with two versions is represented by its direct-style version (see `Effects.rewrite_direct_block`), and a CPS call calls its CPS version. A CPS call to a function without CPS version calls its direct-style version and passes the result to the continuation.
 
 ```ocaml
+val call_results : 
+  state ->
+  info ->
+  call:Code.Var.t ->
+  Code.Var.t ->
+  nargs:int ->
+  (Code.Var.t * Code.Var.t list * Code.Var.Set.t) list option
+```
+The functions possibly called at call site `call` through `f` with `nargs` arguments, when the call returns the result of one of them: the version called (see `called_version`), with its parameters and the variables holding its return values. `None` if the result of the call is unknown: the functions are not all known, one of them is not applied to exactly its parameters, or its result is passed to a continuation.
+
+```ocaml
 val get_unique_closure : 
   info ->
   call:Code.Var.t ->
