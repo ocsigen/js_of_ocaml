@@ -94,12 +94,11 @@
       (func $caml_uint8_array_of_string (param (ref eq)) (result (ref eq))))
    (import "bigarray" "caml_string_of_uint8_array"
       (func $caml_string_of_uint8_array (param (ref eq)) (result (ref eq))))
-   ;; What the pseudo filesystem needs from the runtime.js closure: the
-   ;; embedded files, and a way to call into OCaml
-   (import "bindings" "fs_hooks" (global $fs_hooks (ref extern)))
-   (import "js" "wasm_fs_embedded_files"
-      (func $fs_embedded_files (param (ref extern))))
-   (import "js" "wasm_fs_init" (func $fs_init (param (ref extern))))
+   (import "js" "wasm_create_file"
+      (func $create_file (param externref externref)))
+   (import "js" "wasm_fs_init" (func $fs_init))
+   ;; A JavaScript function calling [caml_fs_autoload]
+   (import "bindings" "fs_autoload" (global $fs_autoload (ref extern)))
    (import "js" "wasm_mount_autoload"
       (func $mount_autoload (param (ref extern) externref (ref eq))))
    (import "js" "wasm_unmount" (func $unmount (param externref)))
@@ -879,25 +878,24 @@
       (ref.i31 (i32.const 0)))
 ))
 
-   ;; One of the two functions below is called when the program starts:
-   ;; [caml_fs_init] when files can be registered from outside (the default;
-   ;; it adds the embedded files as well), [caml_fs_embedded_files] when
-   ;; they cannot and there are embedded files.
-(@if $wasi
+   ;; The two functions below are called when the program starts:
+   ;; [caml_fs_embed_file] for each embedded file, then [caml_fs_init],
+   ;; unless the program is compiled with --no-extern-fs.
+(@if (not $wasi)
 (@then
-   (func (export "caml_fs_init") (result (ref eq))
+   ;; Like [caml_create_file], but the standard library is not initialized
+   ;; yet, so this cannot raise OCaml exceptions: let the JavaScript ones
+   ;; escape.
+   (func (export "caml_fs_embed_file")
+      (param $name (ref eq)) (param $content (ref eq)) (result (ref eq))
+      (call $create_file
+         (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))
+         (call $js_of_value
+            (call $caml_uint8_array_of_string (local.get $content))))
       (ref.i31 (i32.const 0)))
 
-   (func (export "caml_fs_embedded_files") (result (ref eq))
-      (ref.i31 (i32.const 0)))
-)
-(@else
    (func (export "caml_fs_init") (result (ref eq))
-      (call $fs_init (global.get $fs_hooks))
-      (ref.i31 (i32.const 0)))
-
-   (func (export "caml_fs_embedded_files") (result (ref eq))
-      (call $fs_embedded_files (global.get $fs_hooks))
+      (call $fs_init)
       (ref.i31 (i32.const 0)))
 ))
 
@@ -991,7 +989,7 @@
 (@else
    (func (export "caml_mount_autoload")
       (param $name (ref eq)) (param $f (ref eq)) (result (ref eq))
-      (call $mount_autoload (global.get $fs_hooks)
+      (call $mount_autoload (global.get $fs_autoload)
          (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))
          (local.get $f))
       (ref.i31 (i32.const 0)))

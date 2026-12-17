@@ -35,7 +35,8 @@ val add_start_function : context:Code_generation.context -> Wasm_ast.var -> unit
 
 val add_init_function :
      context:Code_generation.context
-  -> fs_init:string option (** Primitive to call first, to set up the pseudo filesystem *)
+  -> fs_init:(string * string list) list
+       (** Primitives to call first, with their arguments, to set up the pseudo filesystem *)
   -> to_link:string list
   -> unit
 

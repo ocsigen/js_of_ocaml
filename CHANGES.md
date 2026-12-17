@@ -107,6 +107,9 @@
   JavaScript while the program runs, as with the JavaScript runtime; the
   content can also be a `Uint8Array`. As with js_of_ocaml, this can be
   disabled with `--no-extern-fs` (#2658)
+* Compiler/Wasm: the files embedded with `--file`, and the cmis of toplevels,
+  are part of the Wasm code, rather than encoded in base64 in the JavaScript
+  loader (#2658)
 * Runtime/Wasm: files registered before the runtime is loaded (in
   `globalThis.jsoo_fs_tmp`, for instance by the output of
   `js_of_ocaml build-fs`) are added to the pseudo filesystem, as with the
@@ -225,7 +228,7 @@
   (#2650)
 * Runtime: `Str.replace_matched` raises `Invalid_argument` when a group
   referenced by the replacement extends past the end of the supplied string,
-  instead of truncating it (JS) or trapping (Wasm) (#NNNN)
+  instead of truncating it (JS) or trapping (Wasm) (#2695)
 * Runtime: accurate `Float.erf` and `Float.erfc` (ported from fdlibm), instead
   of an approximation good to 1e-7 only (#2635)
 * Runtime: fix the rounding of `Float.fma` on some subnormal ties (#2632)

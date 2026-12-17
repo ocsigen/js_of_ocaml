@@ -3449,11 +3449,23 @@ module Generate (Target : Target_sig.S) = struct
         ~body:
           (let* () =
              (* Set up the pseudo filesystem before running the program *)
-             match fs_init with
-             | None -> return ()
-             | Some name ->
-                 let* f = register_import ~import_module:"env" ~name (Fun signature) in
-                 instr (Drop (Call (f, [])))
+             List.fold_left
+               ~f:(fun prev (name, args) ->
+                 let* () = prev in
+                 let* f =
+                   register_import
+                     ~import_module:"env"
+                     ~name
+                     (Fun (Type.primitive_type (List.length args)))
+                 in
+                 let* args =
+                   expression_list
+                     (fun s -> Constant.translate ~unboxed:false (String s))
+                     args
+                 in
+                 instr (Drop (Call (f, args))))
+               ~init:(return ())
+               fs_init
            in
            List.fold_right
              ~f:(fun name cont ->
@@ -3468,6 +3480,9 @@ module Generate (Target : Target_sig.S) = struct
              ~init:(instr (Push (RefI31 (Const (I32 0l)))))
              to_link)
     in
+    (* Set the globals holding the long strings *)
+    let body = List.rev_append context.init_code body in
+    context.init_code <- [];
     context.other_fields <-
       W.Function
         { name
