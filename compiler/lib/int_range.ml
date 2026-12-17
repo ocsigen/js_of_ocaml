@@ -1,4 +1,4 @@
-(* Wasm_of_ocaml compiler
+(* Js_of_ocaml compiler
  * http://www.ocsigen.org/js_of_ocaml/
  *
  * This program is free software; you can redistribute it and/or modify
@@ -182,8 +182,14 @@ let max_length st = Int64.min st.max_t 0x7fffffffL
    them to [Max_wosize = 2^28 - 1] elements (see [caml_make_vect] and
    [caml_check_array_length]). This leaves room below [max_int] with 31-bit
    integers, so that [i + k] does not overflow for a small [k] when [i] is
-   at most an array length. *)
-let max_array_length st = Int64.min st.max_t 0xfffffffL
+   at most an array length. The JavaScript runtime allows [2^29 - 1]
+   elements ([caml_max_array_length]), with 32-bit integers. *)
+let max_array_length st =
+  Int64.min
+    st.max_t
+    (match Config.target () with
+    | `Wasm -> 0xfffffffL
+    | `JavaScript -> 0x1fffffffL)
 
 (* A range, or [Top] if the operation may have overflowed *)
 let norm st l h = if Int64.(l < st.min_t || h > st.max_t) then Top else Range (l, h)
@@ -491,7 +497,13 @@ let extern_range st name args =
     | "caml_string_get"
     | "caml_string_unsafe_get"
     | "caml_bytes_get"
-    | "caml_bytes_unsafe_get" -> Range (0L, 255L)
+    | "caml_bytes_unsafe_get" -> (
+        match Config.target () with
+        | `Wasm -> Range (0L, 255L)
+        | `JavaScript ->
+            (* A JavaScript string can contain any UTF-16 code unit, for
+               instance when converted with [Js.to_bytestring] *)
+            Range (0L, 65535L))
     | "caml_int_compare"
     | "caml_float_compare"
     | "caml_int32_compare"
@@ -997,6 +1009,7 @@ type access =
   | Array_access
   | String_access of string
   | Bigarray_access
+  | C_bigarray_access of string
 
 (* The primitives which check an index, their first two arguments being
    the accessed object and the index *)
@@ -1009,6 +1022,8 @@ let access name =
   | "caml_string_set" -> Some (String_access "caml_string_unsafe_set")
   | "caml_bytes_set" -> Some (String_access "caml_bytes_unsafe_set")
   | "caml_ba_get_1" | "caml_ba_set_1" -> Some Bigarray_access
+  | "caml_ba_c_get_1" -> Some (C_bigarray_access "caml_ba_c_unsafe_get_1")
+  | "caml_ba_c_set_1" -> Some (C_bigarray_access "caml_ba_c_unsafe_set_1")
   | _ -> None
 
 let is_access name = Option.is_some (access name)
@@ -1042,7 +1057,8 @@ let compute_reps st p =
     | Expr_def (Prim (Extern (name, _), Pv a :: _), _)
       when match access name with
            | Some Array_access -> true
-           | Some (String_access _ | Bigarray_access) | None -> false ->
+           | Some (String_access _ | Bigarray_access | C_bigarray_access _) | None ->
+               false ->
         (* The check returns the array *)
         `Alias a
     | Expr_def (e, _) -> (
@@ -1703,6 +1719,20 @@ end
    [min_length]; the facts known about the variables holding this length
    tell more), or at most [n - 1] for a length [n] of [obj] (see
    [upper_bounds]). *)
+let valid_constant_index st ~at:x ~length i =
+  Var.idx x < Array.length st.defs
+  && (match i with
+    | Pv i -> Var.idx i < Var.Tbl.length st.ranges
+    | Pc (Int _) -> true
+    | Pc _ -> false)
+  &&
+  match st.defs.(Var.idx x) with
+  | Expr_def (_, env) -> (
+      match arg_range st env i with
+      | Range (l, h) -> Int64.(l >= 0L && h < of_int length)
+      | Bot | Top | Tuple _ -> false)
+  | Param_def _ | Other -> false
+
 let valid_index st ~at:x ~obj i =
   let analysed z = Var.idx z < Array.length st.defs in
   Var.idx x < Array.length st.defs
@@ -1886,6 +1916,9 @@ let f ~global_flow_state ~global_flow_info p =
                       match access name with
                       | Some Array_access -> checked (max_array_length st) a i
                       | Some (String_access _) -> checked (max_length st) a i
+                      | Some (C_bigarray_access _) ->
+                          (* The dimension of a bigarray is not bounded *)
+                          checked (Int64.succ st.max_t) a i
                       | Some Bigarray_access | None -> env)
                   | _ -> env)
               | Assign (x, y) ->

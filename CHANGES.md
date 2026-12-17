@@ -90,6 +90,8 @@
   that dune passes it on when building the runtime (#2684)
 * Compiler/wasm: integer range analysis (from `--opt 2`), to skip normalizing
   integers and remove bound checks when it is safe (#2478)
+* Compiler/JS: remove the bound checks which the integer range analysis
+  proves unnecessary (from `--opt 2`) (#2478)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:
@@ -197,6 +199,9 @@
   (`caml_sys_const_big_endian`, `caml_sys_const_backend_type`, ...) (#2601)
 
 ### Runtime
+* Runtime/JS: reject strings and bytes of 2^31 bytes or more and bigarray
+  dimensions of 2^31 or more, created from typed arrays or JavaScript
+  numbers (#2478)
 * Runtime: the marshaling primitives (`Marshal.to_string`, `Marshal.to_bytes`,
   `Marshal.from_bytes`, `Marshal.data_size`) are no longer annotated as
   mutable, so that an ignored call which raises is not removed (#2552, #2554)
