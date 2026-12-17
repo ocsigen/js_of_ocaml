@@ -50,6 +50,21 @@ Temporary files can be created in the in-memory file system.
   $ node -r ./fetch.cjs temp.js
   /tmp
 
+Only the standard output and error are written to the console.
+
+  $ cat > closed.ml <<'ML'
+  > let () =
+  >   let fd = Unix.openfile "/static/f" [ O_WRONLY; O_CREAT ] 0o644 in
+  >   Unix.close fd;
+  >   match Unix.write_substring fd "lost" 0 4 with
+  >   | _ -> print_string "written"
+  >   | exception Unix.Unix_error (EBADF, _, _) -> print_string "EBADF"
+  > ML
+  $ ocamlc -I +unix unix.cma closed.ml -o closed.bc
+  $ wasm_of_ocaml -q --target-env=browser closed.bc -o closed.js
+  $ node -r ./fetch.cjs closed.js
+  EBADF
+
 The target environment is part of the build configuration, left out when it
 is the default.
 

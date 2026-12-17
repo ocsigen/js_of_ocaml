@@ -589,6 +589,7 @@ function wasm_mem_read(f, b, o, l, p) {
 //If: wasm
 function wasm_mem_write(f, b, o, l, p) {
   if (!(f.flags & 6)) throw wasm_fs_error("EBADF", "write", "");
+  if (l === 0) return 0; // Does not extend the file
   if (typeof b === "string") {
     b = new TextEncoder().encode(b);
     o = 0;
@@ -696,9 +697,42 @@ function wasm_mount(path, dev) {
   return m;
 }
 
+//Provides: wasm_find_mount
+//Requires: wasm_mounts
+//If: wasm
+// The longest mount point which is a prefix of a path, if any
+function wasm_find_mount(parts) {
+  let res;
+  for (const m of wasm_mounts) {
+    if (
+      (!res || m.parts.length > res.parts.length) &&
+      m.parts.length <= parts.length &&
+      m.parts.every((c, i) => c === parts[i])
+    )
+      res = m;
+  }
+  return res;
+}
+
+//Provides: wasm_leaves_device
+//Requires: wasm_split_path, wasm_find_mount, wasm_on_windows
+//If: wasm
+// Whether a path goes out of an in-memory directory with a ".."
+// component (/static/../file, or ../file from such a directory).
+function wasm_leaves_device(p) {
+  const up = wasm_on_windows
+    ? /(^|[\\/])\.\.(?=[\\/]|$)/g
+    : /(^|\/)\.\.(?=\/|$)/g;
+  for (const { index } of p.matchAll(up)) {
+    const parts = wasm_split_path(p.slice(0, index));
+    if (parts && wasm_find_mount(parts)?.dev) return true;
+  }
+  return false;
+}
+
 //Provides: wasm_resolve
 //Requires: wasm_fs, wasm_fs_error, wasm_split_path, wasm_join_path
-//Requires: wasm_mounts, wasm_fs_state, wasm_on_windows
+//Requires: wasm_find_mount, wasm_leaves_device
 //If: wasm
 // Find the device a path belongs to (the longest mount point which is a
 // prefix of the path). Returns { dev, parts, path, abs }, where [abs] is
@@ -706,31 +740,19 @@ function wasm_mount(path, dev) {
 // - For an in-memory device, [dev] is the device and [parts] the path
 //   relative to its root.
 // - For the real file system, [dev] is null and [path] is the path to
-//   give to node:fs: the path itself, unless it is relative to a current
-//   directory which is in memory, which node does not know about.
+//   give to node:fs: the path itself, unless it goes through an in-memory
+//   directory, which the system does not know about.
 function wasm_resolve(p, sc) {
   if (p === "" && !wasm_fs) throw wasm_fs_error("ENOENT", sc, p);
   const abs = p === "" ? null : wasm_split_path(p);
   if (!abs) return { dev: null, path: p, abs };
-  let res;
-  for (const m of wasm_mounts) {
-    if (
-      (!res || m.parts.length > res.parts.length) &&
-      m.parts.length <= abs.length &&
-      m.parts.every((c, i) => c === abs[i])
-    )
-      res = m;
-  }
+  const res = wasm_find_mount(abs);
   if (res?.dev)
     return { dev: res.dev, parts: abs.slice(res.parts.length), abs };
   if (!wasm_fs) throw wasm_fs_error("ENOENT", sc, p);
-  const relative = !(
-    p.startsWith("/") ||
-    (wasm_on_windows && /^([a-zA-Z]:)?[\\/]/.test(p))
-  );
   return {
     dev: null,
-    path: wasm_fs_state.cwd !== null && relative ? wasm_join_path(abs) : p,
+    path: wasm_leaves_device(p) ? wasm_join_path(abs) : p,
     abs,
   };
 }
@@ -834,10 +856,13 @@ var wasm_write_decoder = wasm_fs
 
 //Provides: wasm_write
 //Requires: wasm_fs, wasm_write_decoder, wasm_mem_write, wasm_fs_state
+//Requires: wasm_fs_error
 //If: wasm
 function wasm_write(fd, b, o, l, p) {
   const f = wasm_fs_state.fds.get(fd);
   if (f) return wasm_mem_write(f, b, o, l, p);
+  if (!wasm_fs && fd !== 1 && fd !== 2)
+    throw wasm_fs_error("EBADF", "write", fd);
   return wasm_fs
     ? wasm_fs.writeSync(fd, b, o, l, p === null ? p : Number(p))
     : (console[fd === 2 ? "error" : "log"](
@@ -871,8 +896,21 @@ function wasm_file_size(fd) {
   return f ? BigInt(f.node.size) : wasm_fs.fstatSync(fd, { bigint: true }).size;
 }
 
+//Provides: wasm_is_process_cwd
+//Requires: wasm_fs
+//If: wasm
+function wasm_is_process_cwd(p) {
+  // The native version lets the system interpret symbolic links and ".."
+  const realpath = wasm_fs.realpathSync.native;
+  try {
+    return realpath(p) === realpath(globalThis.process.cwd());
+  } catch {
+    return false;
+  }
+}
+
 //Provides: wasm_chdir
-//Requires: wasm_resolve, wasm_split_path, wasm_join_path, wasm_fs_state
+//Requires: wasm_resolve, wasm_join_path, wasm_fs_state, wasm_is_process_cwd
 //If: wasm
 function wasm_chdir(p) {
   const r = wasm_resolve(p, "chdir");
@@ -883,12 +921,7 @@ function wasm_chdir(p) {
     // Leaving a device for the directory the process is already in
     // does not need process.chdir, which is not available in a
     // worker thread.
-    let cwd;
-    if (wasm_fs_state.cwd !== null)
-      try {
-        cwd = wasm_split_path(globalThis.process.cwd());
-      } catch {}
-    if (!cwd || !r.abs || wasm_join_path(r.abs) !== wasm_join_path(cwd))
+    if (wasm_fs_state.cwd === null || !wasm_is_process_cwd(r.path))
       globalThis.process.chdir(r.path);
     wasm_fs_state.cwd = null;
   }
@@ -1146,9 +1179,12 @@ function wasm_register_file(name, content) {
 // The content of a file given from JavaScript: a Uint8Array, or a string
 // with one character per byte, possibly encoded in base64.
 function wasm_file_content(content, base64) {
-  return typeof content === "string"
-    ? Uint8Array.from(base64 ? atob(content) : content, (c) => c.charCodeAt(0))
-    : new Uint8Array(content);
+  if (typeof content !== "string") return new Uint8Array(content);
+  const s = base64 ? atob(content) : content;
+  // Much faster than Uint8Array.from
+  const a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  return a;
 }
 
 //Provides: wasm_create_file
