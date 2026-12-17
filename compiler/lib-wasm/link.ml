@@ -480,14 +480,19 @@ let add_info z ~build_info ~unit_data () =
 
 let read_info z = info_from_sexp (Sexp.from_string (Zip.read_entry z ~name:"info.sexp"))
 
-(* The primitive to call when the program starts to set up the pseudo
-   filesystem, if any *)
 let fs_init ~fs_external ~embedded_files =
-  if fs_external
-  then Some "caml_fs_init"
-  else if List.is_empty embedded_files
-  then None
-  else Some "caml_fs_embedded_files"
+  if Config.Flag.wasi ()
+  then []
+  else
+    (* The same file can be embedded several times, for instance when it
+       comes from several libraries. *)
+    let files =
+      List.fold_left embedded_files ~init:StringMap.empty ~f:(fun files (name, content) ->
+          StringMap.add name content files)
+    in
+    List.map (StringMap.bindings files) ~f:(fun (name, content) ->
+        "caml_fs_embed_file", [ name; content ])
+    @ if fs_external then [ "caml_fs_init", [] ] else []
 
 let generate_start_function ~fs_init ~to_link ~out_file =
   let t1 = Timer.make () in
@@ -535,7 +540,6 @@ let build_runtime_arguments
     ~missing_primitives
     ~wasm_dir
     ~generated_js
-    ~embedded_files
     () =
   let missing_primitives = if Config.Flag.genprim () then missing_primitives else [] in
   if not separate_compilation then report_missing_primitives missing_primitives;
@@ -666,23 +670,6 @@ let build_runtime_arguments
         ( "target_env"
         , Javascript.EStr (Utf8_string.of_string_exn (Target_env.to_string target_env)) )
         :: props
-  in
-  let props =
-    if List.is_empty embedded_files
-    then props
-    else
-      ( "files"
-      , obj
-          (List.map
-             ~f:(fun (name, content) ->
-               let name =
-                 String.concat ~sep:"\\\\" (String.split_on_char ~sep:'\\' name)
-               in
-               ( name
-               , Javascript.EStr
-                   (Utf8_string.of_string_exn (Base64.encode_string content)) ))
-             embedded_files) )
-      :: props
   in
   obj props
 
@@ -903,7 +890,7 @@ let link_to_module ~to_link ~files_to_link ~files ~enable_source_maps:_ ~dir =
   in
   Fs.with_intermediate_file (Filename.temp_file "start" ".wasm")
   @@ fun start_module ->
-  generate_start_function ~fs_init:None ~to_link ~out_file:start_module;
+  generate_start_function ~fs_init:[] ~to_link ~out_file:start_module;
   let start =
     { Wasm_link.module_name = "OCaml"
     ; file = start_module
@@ -1035,7 +1022,11 @@ let link ~output_file ~linkall ~enable_source_maps ~fs_external ~embedded_files 
       let fs_init = fs_init ~fs_external ~embedded_files in
       let start_module =
         (* The name depends on everything that determines the contents *)
-        let contents = Option.to_list fs_init @ to_link in
+        let contents =
+          List.concat_map fs_init ~f:(fun (prim, args) ->
+              prim :: List.map args ~f:(fun s -> Digest.to_hex (Digest.string s)))
+          @ to_link
+        in
         "start-"
         ^ String.sub
             (Digest.to_hex (Digest.string (String.concat ~sep:"/" contents)))
@@ -1097,7 +1088,6 @@ let link ~output_file ~linkall ~enable_source_maps ~fs_external ~embedded_files 
         ~missing_primitives
         ~wasm_dir
         ~generated_js
-        ~embedded_files
         ()
     in
     output_js [ Javascript.Expression_statement js, Javascript.N ]

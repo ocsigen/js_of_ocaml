@@ -106,5 +106,39 @@ filesystem is set up, so that a browser does not use a stale one.
   $ link -o fs1.js
   $ link --no-extern-fs -o fs2.js
   $ link --no-extern-fs --file data.txt -o fs3.js
-  $ ls fs1.assets fs2.assets fs3.assets | grep start- | sort -u | wc -l | tr -d ' '
-  3
+  $ echo other > data.txt
+  $ link --no-extern-fs --file data.txt -o fs4.js
+  $ ls fs1.assets fs2.assets fs3.assets fs4.assets | grep start- | sort -u | wc -l | tr -d ' '
+  4
+
+The embedded files are part of the Wasm code. The last one is used when
+several files have the same name.
+
+  $ cat > read.ml <<'ML'
+  > let () =
+  >   let ic = open_in_bin "/static/binary" in
+  >   let s = really_input_string ic (in_channel_length ic) in
+  >   let expected = String.init 1024 (fun i -> Char.chr (i land 255)) in
+  >   Printf.printf "%b %s" (String.equal s expected) (String.concat " " (Array.to_list (Sys.readdir "/static")))
+  > ML
+  $ cat > gen.ml <<'ML'
+  > let () =
+  >   set_binary_mode_out stdout true;
+  >   for i = 0 to 1023 do print_char (Char.chr (i land 255)) done
+  > ML
+  $ ocaml gen.ml > binary
+  $ ocamlc read.ml -o read.bc
+  $ FILES="--file data.txt:/static/binary --file binary"
+  $ wasm_of_ocaml --target-env=browser --no-extern-fs $FILES read.bc -o whole.js
+  $ node -r ./fetch.cjs whole.js
+  true binary
+  $ wasm_of_ocaml compile read.cmo -o read.wasmo
+  $ wasm_of_ocaml link --no-extern-fs $FILES runtime.wasma stdlib.wasma read.wasmo std_exit.wasmo -o separate.js
+  $ node -r ./fetch.cjs separate.js
+  true binary
+
+When running under Node.js, they must be in an in-memory directory.
+
+  $ wasm_of_ocaml --file data.txt:/data/data.txt read.bc -o error.js
+  $ node error.js 2>&1 | grep -o "Error: .*"
+  Error: /data/data.txt: cannot register file

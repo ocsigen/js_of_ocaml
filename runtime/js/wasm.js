@@ -1204,27 +1204,14 @@ function wasm_create_file(name, content, base64) {
     throw new Error(`${name}: cannot register file`);
 }
 
-//Provides: wasm_fs_embedded_files
+//Provides: wasm_fs_init
 //Requires: wasm_create_file
 //If: wasm
-// Add the embedded files ([hooks.files]: name -> content in base64) to
-// the pseudo filesystem. Called when the program starts.
-function wasm_fs_embedded_files(hooks) {
-  for (const [name, data] of Object.entries(hooks.files ?? {})) {
-    wasm_create_file(name, data, 1);
-  }
-}
-
-//Provides: wasm_fs_init
-//Requires: wasm_fs_embedded_files, wasm_create_file
-//If: wasm
 // Called when the program starts, unless it is compiled with
-// --no-extern-fs: add the embedded files and the files registered before
-// the runtime was loaded (for instance by the output of [js_of_ocaml
-// build-fs]), then let the host create files while the program runs, as
-// with the JavaScript runtime.
-function wasm_fs_init(hooks) {
-  wasm_fs_embedded_files(hooks);
+// --no-extern-fs: add the files registered before the runtime was loaded
+// (for instance by the output of [js_of_ocaml build-fs]), then let the
+// host create files while the program runs, as with the JavaScript runtime.
+function wasm_fs_init() {
   for (const { name, content, base64 } of globalThis.jsoo_fs_tmp ?? [])
     wasm_create_file(name, content, base64);
   globalThis.jsoo_create_file = wasm_create_file;
@@ -1248,11 +1235,11 @@ function wasm_read_file(name) {
 //Provides: wasm_mount_autoload
 //Requires: wasm_mount, wasm_MemDevice
 //If: wasm
-// [f] is the callback given to Sys_js.mount; [hooks.autoload] calls it
-function wasm_mount_autoload(hooks, path, f) {
+// [f] is the callback given to Sys_js.mount; [autoload] calls it
+function wasm_mount_autoload(autoload, path, f) {
   const m = wasm_mount(
     path,
-    new wasm_MemDevice((name) => hooks.autoload(f, m.path, name)),
+    new wasm_MemDevice((name) => autoload(f, m.path, name)),
   );
 }
 

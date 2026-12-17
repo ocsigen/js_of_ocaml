@@ -749,15 +749,12 @@ let run
          in
          let code =
            (* Set up the pseudo filesystem before running the program *)
-           match Link.fs_init ~fs_external ~embedded_files with
-           | None -> code
-           | Some prim ->
-               { code with
-                 code =
-                   Code.prepend
-                     code.code
-                     [ Let (Code.Var.fresh (), Prim (Extern (prim, None), [])) ]
-               }
+           let instrs =
+             List.map (Link.fs_init ~fs_external ~embedded_files) ~f:(fun (prim, args) ->
+                 let args = List.map args ~f:(fun s -> Code.Pc (String s)) in
+                 Code.Let (Code.Var.fresh (), Prim (Extern (prim, None), args)))
+           in
+           { code with code = Code.prepend code.code instrs }
          in
          Fs.with_intermediate_file (Filename.temp_file "code" ".wasm")
          @@ fun input_wasm_file ->
@@ -832,7 +829,6 @@ let run
                   ~link_spec:[ wasm_name, None ]
                   ~separate_compilation:false
                   ~generated_js:[ None, generated_js ]
-                  ~embedded_files
                   ())
              ()
          in

@@ -112,14 +112,10 @@
     // The callback wrappers (in runtime/js/wasm.js) call into OCaml
     // through this function.
     callback,
-    // The pseudo filesystem lives in runtime/js/wasm.js; this is what it
-    // needs from here: the embedded files (name -> content in base64),
-    // added when the program starts, and a way to call into OCaml to load
-    // a missing file of a device mounted with Sys_js.mount.
-    fs_hooks: {
-      files: args.files,
-      autoload: (f, prefix, name) => caml_fs_autoload(f, prefix, name),
-    },
+    // The pseudo filesystem (in runtime/js/wasm.js) calls into OCaml
+    // through this function to load a missing file of a device mounted
+    // with Sys_js.mount.
+    fs_autoload: (f, prefix, name) => caml_fs_autoload(f, prefix, name),
     start_fiber: (x) => start_fiber(x),
     suspend_fiber: make_suspending((f, env) => new Promise((k) => f(k, env))),
     resume_fiber: (k, v) => k(v),
