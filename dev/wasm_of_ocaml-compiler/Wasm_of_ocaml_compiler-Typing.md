@@ -62,7 +62,8 @@ val f :
   fun_info:Js_of_ocaml_compiler.Call_graph_analysis.t ->
   deadcode_sentinel:Js_of_ocaml_compiler.Code.Var.t ->
   int_ranges:Int_range.t option ->
+  raising_functions:(t -> unit Js_of_ocaml_compiler.Code.Var.Hashtbl.t) ->
   Js_of_ocaml_compiler.Code.program ->
-  t
+  t * unit Js_of_ocaml_compiler.Code.Var.Hashtbl.t
 ```
-The result of the range analysis, when available, is used to find the arithmetic operations which cannot overflow
+The result of the range analysis, when available, is used to find the arithmetic operations which cannot overflow. Also returns the raising functions, computed by `raising_functions` from the types. Their integer return values are tagged, so that they can return null.
