@@ -776,14 +776,12 @@ const cannot_register_file = "cannot register file";
     }
 }
 
-// The two functions below are called when the program starts:
-// [caml_fs_embed_file] for each embedded file, then [caml_fs_init],
-// unless the program is compiled with --no-extern-fs.
+// Called when the program starts: [caml_fs_embed_file] for each embedded
+// file, then [caml_fs_init], unless compiled with --no-extern-fs.
 #[if(not(wasi))]
 {
-    // Like [caml_create_file], but the standard library is not initialized
-    // yet, so this cannot raise OCaml exceptions: let the JavaScript ones
-    // escape.
+    // Like [caml_create_file], but lets JavaScript exceptions escape: the
+    // standard library is not initialized yet.
     #[export]
     fn caml_fs_embed_file(name: &eq, content: &eq) -> &eq {
         create_file(
