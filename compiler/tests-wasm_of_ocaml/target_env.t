@@ -30,6 +30,12 @@ newline.
   >   new Response(require("node:fs").readFileSync(url), {
   >     headers: { "content-type": "application/wasm" },
   >   });
+  > // With bun, a pending compilation does not keep the process alive
+  > const instantiateStreaming = WebAssembly.instantiateStreaming;
+  > WebAssembly.instantiateStreaming = (...args) => {
+  >   const timer = setInterval(() => {}, 1000);
+  >   return instantiateStreaming(...args).finally(() => clearInterval(timer));
+  > };
   > JS
   $ wasm_of_ocaml --target-env=browser prog.bc -o browser.js
   $ node -r ./fetch.cjs browser.js
@@ -140,5 +146,5 @@ several files have the same name.
 When running under Node.js, they must be in an in-memory directory.
 
   $ wasm_of_ocaml --file data.txt:/data/data.txt read.bc -o error.js
-  $ node error.js 2>&1 | grep -o "Error: .*"
-  Error: /data/data.txt: cannot register file
+  $ node error.js 2>&1 | grep -o "/data/data.txt: cannot register file"
+  /data/data.txt: cannot register file
