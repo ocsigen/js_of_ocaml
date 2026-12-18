@@ -293,6 +293,61 @@ let%expect_test "mount points are not regexs" =
   Printf.printf "%b %b\n" (exists "/dyn.dir/x") (exists "/dynXdir/x");
   [%expect {| true false |}]
 
+(* Like native, [Sys.is_directory] and [Sys.is_regular_file] fail on a path
+   which does not exist. *)
+let%expect_test "is_directory, missing path" =
+  let test p =
+    match Sys.is_directory p with
+    | b -> Printf.printf "%b\n" b
+    | exception Sys_error m -> print_endline m
+  in
+  Sys.mkdir "/static/isdir" 0o777;
+  close_out (open_out "/static/isdir/file");
+  test "/static/isdir";
+  test "/static/isdir/file";
+  test "/static/isdir/missing";
+  Sys.remove "/static/isdir/file";
+  Sys.rmdir "/static/isdir";
+  [%expect
+    ({|
+    true
+    false
+    false
+    |}
+    [@when js])];
+  [%expect {|
+    true
+    false
+    /static/isdir/missing: No such file or directory
+    |}]
+
+let%expect_test "is_regular_file, missing path" =
+  let test p =
+    match Sys.is_regular_file p with
+    | b -> Printf.printf "%b\n" b
+    | exception Sys_error m -> print_endline m
+  in
+  Sys.mkdir "/static/isfile" 0o777;
+  close_out (open_out "/static/isfile/file");
+  test "/static/isfile";
+  test "/static/isfile/file";
+  test "/static/isfile/missing";
+  Sys.remove "/static/isfile/file";
+  Sys.rmdir "/static/isfile";
+  [%expect
+    ({|
+    false
+    true
+    false
+    |}
+    [@when js])];
+  [%expect {|
+    false
+    true
+    /static/isfile/missing: No such file or directory
+    |}]
+[@@if ocaml_version >= (5, 1, 0)]
+
 let%expect_test "cross-device rename" =
   (try Sys.rename "/static/temp0" "/tmp/jsoo_test_rename" with
   | Sys_error _ -> print_endline "Sys_error"
