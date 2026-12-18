@@ -34,9 +34,10 @@ val set_channel_filler : in_channel -> (unit -> string) -> unit
 
 (** {2 Pseudo filesystem.}
 
-    Files live in memory when there is no real filesystem: under [/static/],
-    and everywhere when not running under Node.js. This is supported by both
-    js_of_ocaml and wasm_of_ocaml. *)
+    Under Node.js, or another runtime providing its filesystem API (such as
+    Bun), files are on the real filesystem, except the ones under [/static/],
+    which are kept in memory. Elsewhere (in a browser, for instance), all
+    files are kept in memory. *)
 
 val mount_point : unit -> string list
 
