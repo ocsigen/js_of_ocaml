@@ -310,7 +310,7 @@ let%expect_test "is_directory, missing path" =
   [%expect {|
            true
            false
-           false
+           /static/isdir/missing: No such file or directory
            |}]
 
 let%expect_test "is_regular_file, missing path" =
@@ -329,7 +329,7 @@ let%expect_test "is_regular_file, missing path" =
   [%expect {|
            false
            true
-           false
+           /static/isfile/missing: No such file or directory
            |}]
 [@@if ocaml_version >= (5, 1, 0)]
 

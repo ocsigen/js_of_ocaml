@@ -77,12 +77,16 @@ class MlFakeDevice {
     return this.exists(name);
   }
 
+  // Like native, fails when the path does not exist
   isFile(name) {
-    if (this.exists(name) && !this.is_dir(name)) {
-      return 1;
-    } else {
-      return 0;
-    }
+    if (!this.exists(name)) caml_raise_no_such_file(this.nm(name));
+    return this.is_dir(name) ? 0 : 1;
+  }
+
+  // Like native, fails when the path does not exist ([is_dir] does not)
+  isDirectory(name) {
+    if (!this.exists(name)) caml_raise_no_such_file(this.nm(name));
+    return this.is_dir(name) ? 1 : 0;
   }
 
   rename_dir(oldname, newname, raise_unix) {

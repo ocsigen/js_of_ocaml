@@ -355,7 +355,10 @@ function caml_sys_remove(name) {
 //Requires: resolve_fs_device
 function caml_sys_is_directory(name) {
   var root = resolve_fs_device(name);
-  var a = root.device.is_dir(root.rest);
+  // The in-memory device has a variant which fails on a missing path
+  var a = root.device.isDirectory
+    ? root.device.isDirectory(root.rest)
+    : root.device.is_dir(root.rest);
   return a ? 1 : 0;
 }
 
