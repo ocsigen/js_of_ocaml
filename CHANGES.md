@@ -204,6 +204,9 @@
   (`caml_sys_const_big_endian`, `caml_sys_const_backend_type`, ...) (#2601)
 
 ### Runtime
+* Runtime/JS: with the in-memory filesystem, `Sys.is_directory` and
+  `Sys.is_regular_file` fail on a path which does not exist, like native,
+  rather than returning false (#2698)
 * Runtime: the marshaling primitives (`Marshal.to_string`, `Marshal.to_bytes`,
   `Marshal.from_bytes`, `Marshal.data_size`) are no longer annotated as
   mutable, so that an ignored call which raises is not removed (#2552, #2554)
