@@ -4261,6 +4261,9 @@ type xinstr =
   | Last of last
 ```
 ```ocaml
+val wasm_conversion_name : wasm_conversion -> string
+```
+```ocaml
 val expr : Stdlib.Format.formatter -> expr -> unit
 ```
 ```ocaml
@@ -4551,6 +4554,22 @@ type field_type =
   | Float
 ```
 ```ocaml
+type wasm_conversion = 
+  | Unbox_i32
+  | Unbox_i64
+  | Unbox_nativeint
+  | Unbox_f64
+  | Unbox_f32
+  | Box_i32
+  | Box_i64
+  | Box_nativeint
+  | Box_f64
+  | Box_f32
+  | Untag_int
+  | Normalize_int
+  | Tag_int
+```
+```ocaml
 type prim = 
   | Vectlength of Optimization_hint.array_kind
   | Array_get of field_type (* Non_float or Immediate, never Float *)
@@ -4568,6 +4587,7 @@ type prim =
   | Lt
   | Le
   | Ult
+  | Wasm_conversion of wasm_conversion
 ```
 ```ocaml
 type array_or_not = 
@@ -4859,6 +4879,9 @@ val compact : unit -> bool
 ```
 ```ocaml
 val inline : unit -> bool
+```
+```ocaml
+val lcm : unit -> bool
 ```
 ```ocaml
 val clone_higher_order : unit -> bool
@@ -7151,6 +7174,9 @@ val iter : (key -> 'a -> unit) -> 'a t -> unit
 ```
 ```ocaml
 val fold : (key -> 'a -> 'b -> 'b) -> 'a t -> 'b -> 'b
+```
+```ocaml
+val exists : (key -> 'a -> bool) -> 'a t -> bool
 ```
 ```ocaml
 val map : ('a -> 'b) -> 'a t -> 'b t
@@ -59555,6 +59581,25 @@ The arithmetic primitives which may overflow: [`cannot_overflow`](./#val-cannot_
 
 ---
 
+# Module `Wasm_of_ocaml_compiler.Lcm`
+
+```ocaml
+val f : 
+  Js_of_ocaml_compiler.Code.program ->
+  Typing.t ->
+  live_vars:int array ->
+  in_cps:Js_of_ocaml_compiler.Effects.in_cps ->
+  global_flow_info:Js_of_ocaml_compiler.Global_flow.info ->
+  Js_of_ocaml_compiler.Code.program
+  * Typing.t
+  * Js_of_ocaml_compiler.Effects.in_cps
+  * Js_of_ocaml_compiler.Global_flow.info
+```
+Make the number conversions explicit and place them. The pass binds some calls to fresh variables: the set of CPS calls and the global flow information are updated accordingly.
+
+
+---
+
 # Module `Link.Wasm_binary`
 
 ```ocaml
@@ -60386,6 +60431,27 @@ type typ =
 val constant_type : Js_of_ocaml_compiler.Code.constant -> typ
 ```
 ```ocaml
+val join : typ -> typ -> typ
+```
+```ocaml
+val conversion : 
+  from:typ ->
+  into:typ ->
+  Js_of_ocaml_compiler.Code.wasm_conversion option
+```
+The wasm conversion needed to coerce a value of type `from` into representation `into`, or `None` if no conversion is needed or possible (`kind_mismatch`). Single source of truth for the box/unbox/tag/untag lattice.
+
+```ocaml
+val kind_mismatch : from:typ -> into:typ -> bool
+```
+Whether a number of another kind is expected (an untagged integer or an unboxed number of another kind), which happens on dead paths only. No conversion applies: the code generator uses a dummy value.
+
+```ocaml
+val conversion_type : Js_of_ocaml_compiler.Code.wasm_conversion -> typ
+```
+The type of the result of a conversion
+
+```ocaml
 val bigarray_element_type : 
   Js_of_ocaml_compiler.Optimization_hint.Bigarray.kind ->
   typ
@@ -60395,6 +60461,18 @@ type t
 ```
 ```ocaml
 val var_type : t -> Js_of_ocaml_compiler.Code.Var.t -> typ
+```
+```ocaml
+val prim_result_type : 
+  t ->
+  string ->
+  Js_of_ocaml_compiler.Code.prim_arg list ->
+  typ
+```
+The type of the result of a primitive, given the types of its arguments. It is `Top` for the primitives whose result type depends on the context of the call.
+
+```ocaml
+val set_var_type : t -> Js_of_ocaml_compiler.Code.Var.t -> typ -> unit
 ```
 ```ocaml
 val return_type : t -> Js_of_ocaml_compiler.Code.Var.t -> typ
@@ -60408,7 +60486,35 @@ Whether values of this type are not represented by references
 val reset : unit -> unit
 ```
 ```ocaml
-val register_prim : string -> unbox:bool -> typ -> unit
+type prim_args = 
+  | Values (* It takes values *)
+  | Typed of typ list (* It takes arguments of these types *)
+  | Computed of hint:Js_of_ocaml_compiler.Optimization_hint.ccall option ->
+    info:Js_of_ocaml_compiler.Global_flow.info ->
+    (Js_of_ocaml_compiler.Code.prim_arg * typ) list ->
+    typ list (* It takes arguments of the types computed from its hint and from its arguments and their types *)
+  | Any_representation (* It takes unboxed numbers boxed, and its other arguments in any representation, examining their types *)
+```
+The arguments of a primitive
+
+```ocaml
+val register_prim : 
+  string ->
+  ?args:prim_args ->
+  ?kind:Js_of_ocaml_compiler.Primitive.kind ->
+  unbox:bool ->
+  typ ->
+  unit
+```
+The arguments are `Values` by default. The primitives which may raise an exception have kind ``Mutator` (the default).
+
+```ocaml
+val may_raise : Js_of_ocaml_compiler.Code.instr -> bool
+```
+Whether the execution of an instruction may not proceed to the next one: it is a call, or a primitive which may raise an exception
+
+```ocaml
+val prim_sig : string -> prim_args * typ
 ```
 ```ocaml
 val f : 
@@ -61032,6 +61138,9 @@ module Int_range : sig ... end
 ```
 Integer range analysis
 
+```ocaml
+module Lcm : sig ... end
+```
 ```ocaml
 module Link : sig ... end
 ```

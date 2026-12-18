@@ -28,6 +28,9 @@ val compact : unit -> bool
 val inline : unit -> bool
 ```
 ```ocaml
+val lcm : unit -> bool
+```
+```ocaml
 val clone_higher_order : unit -> bool
 ```
 ```ocaml

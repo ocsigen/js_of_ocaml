@@ -6,6 +6,9 @@ type xinstr =
   | Last of last
 ```
 ```ocaml
+val wasm_conversion_name : wasm_conversion -> string
+```
+```ocaml
 val expr : Stdlib.Format.formatter -> expr -> unit
 ```
 ```ocaml

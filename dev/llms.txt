@@ -928,6 +928,7 @@
 - [Module `Wasm_of_ocaml_compiler.Initialize_locals`](wasm_of_ocaml-compiler/Wasm_of_ocaml_compiler-Initialize_locals.md)
 - [Module `Wasm_of_ocaml_compiler.Inline_globals`](wasm_of_ocaml-compiler/Wasm_of_ocaml_compiler-Inline_globals.md)
 - [Module `Wasm_of_ocaml_compiler.Int_range`](wasm_of_ocaml-compiler/Wasm_of_ocaml_compiler-Int_range.md)
+- [Module `Wasm_of_ocaml_compiler.Lcm`](wasm_of_ocaml-compiler/Wasm_of_ocaml_compiler-Lcm.md)
 - [Module `Link.Wasm_binary`](wasm_of_ocaml-compiler/Wasm_of_ocaml_compiler-Link-Wasm_binary.md)
 - [Module `Wasm_of_ocaml_compiler.Link`](wasm_of_ocaml-compiler/Wasm_of_ocaml_compiler-Link.md)
 - [Module `Wasm_of_ocaml_compiler.Local_sink`](wasm_of_ocaml-compiler/Wasm_of_ocaml_compiler-Local_sink.md)

@@ -41,6 +41,9 @@ module Int_range : sig ... end
 Integer range analysis
 
 ```ocaml
+module Lcm : sig ... end
+```
+```ocaml
 module Link : sig ... end
 ```
 ```ocaml

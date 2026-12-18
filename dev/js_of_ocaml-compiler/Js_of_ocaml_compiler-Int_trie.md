@@ -62,6 +62,9 @@ val iter : (key -> 'a -> unit) -> 'a t -> unit
 val fold : (key -> 'a -> 'b -> 'b) -> 'a t -> 'b -> 'b
 ```
 ```ocaml
+val exists : (key -> 'a -> bool) -> 'a t -> bool
+```
+```ocaml
 val map : ('a -> 'b) -> 'a t -> 'b t
 ```
 ```ocaml
