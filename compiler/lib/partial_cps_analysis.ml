@@ -80,15 +80,30 @@ let block_deps ~info ~vars ~tail_deps ~deps ~blocks ~fun_name pc =
   let block = Addr.Map.find pc blocks in
   block_iter_last block.body ~f:(fun is_last i ->
       match i with
-      | Let (x, Apply { f; _ }) -> (
+      | Let (x, Apply { f; yielding; _ }) -> (
           add_var vars x;
           (match fun_name with
           | None -> ()
-          | Some g ->
+          | Some g -> (
               add_var vars g;
-              (* If a call point is in CPS, then the englobing
-                 function should be in CPS *)
-              add_dep deps g x);
+              (* If a call point is in CPS, then the englobing function
+                 should be in CPS. Exception: without double translation,
+                 a call proven unyielding by the OCaml compiler can remain
+                 in a direct-style function even if its callees are in
+                 CPS: it then runs the callee to completion (see
+                 [Effects.bridge_calls]). This is only done when all the
+                 callees are known: calls to unknown functions are
+                 typically calls to the argument of a higher-order function
+                 such as [List.iter], performed repeatedly; running the
+                 callee to completion each time would be costly, so the
+                 higher-order function remains in CPS, and its callers
+                 bridge a single call to it. With double translation, the
+                 direct-style version of the callee is used instead, and
+                 the call point is never in CPS (see [is_unyielding_call]). *)
+              match yielding, Var.Tbl.get info.Global_flow.info_approximation f with
+              | Unyielding, Values { others = false; _ } when not (double_translate ()) ->
+                  ()
+              | (Unyielding | May_yield | Unknown), (Top | Values _) -> add_dep deps g x));
           match Var.Tbl.get info.Global_flow.info_approximation f with
           | Top -> ()
           | Values { known; others } ->
@@ -196,8 +211,11 @@ let is_unyielding_call ~info x =
    below an effect handler if it escapes (fiber bodies and effect
    handlers are passed to the [%with_stack] and [%resume] primitives,
    so they escape), or if it is called from a call point that may
-   itself run below an effect handler, that is, a call point in a
-   function that may. Toplevel code never runs below an effect handler.
+   itself run below an effect handler. A call point may run below an
+   effect handler if the function containing it may, except when the
+   OCaml compiler has proven the call unyielding: the callee then runs
+   in direct style whatever the context (see [is_unyielding_call]).
+   Toplevel code never runs below an effect handler.
 
    A function that never runs below an effect handler does not need a
    CPS version. This is only used with double translation, where a
@@ -214,8 +232,8 @@ let below_handler ~info ~deps st x =
   in
   match info.Global_flow.info_defs.(Var.idx x) with
   | Expr (Closure _) -> Var.ISet.mem info.Global_flow.info_may_escape x || from_callers ()
-  | Expr (Apply _ | Prim _ | Block _ | Constant _ | Field _ | Special _) | Phi _ ->
-      from_callers ()
+  | Expr (Apply _) -> (not (is_unyielding_call ~info x)) && from_callers ()
+  | Expr (Prim _ | Block _ | Constant _ | Field _ | Special _) | Phi _ -> from_callers ()
 
 let cps_needed ~info ~in_mutual_recursion ~rev_deps ~below st x =
   (match below with
