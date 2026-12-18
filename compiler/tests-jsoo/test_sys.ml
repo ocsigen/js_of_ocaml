@@ -571,24 +571,18 @@ let%expect_test ("stat, missing parent directory" [@when not js]) =
 
 (* On Windows, a mount point can be on a drive. The drive letter is not case
    sensitive. *)
-let%expect_test ("mount on a Windows drive" [@when not js]) =
-  if Sys.win32
-  then begin
-    Sys_js.mount ~path:"c:\\jsoo_vfs" (fun ~prefix ~path -> Some (prefix ^ path));
-    print_endline (read_all "C:/jsoo_vfs/a/b");
-    print_endline (read_all "c:\\jsoo_vfs\\c");
-    Printf.printf "%b\n" (List.mem "C:/jsoo_vfs/" (Sys_js.mount_point ()));
-    let cwd = Sys.getcwd () in
-    Sys.chdir "C:/jsoo_vfs/a";
-    print_endline (Sys.getcwd ());
-    print_endline (read_all "..\\d");
-    Sys.chdir cwd;
-    Sys_js.unmount ~path:"C:/jsoo_vfs/";
-    Printf.printf "%b\n" (List.mem "C:/jsoo_vfs/" (Sys_js.mount_point ()))
-  end
-  else
-    print_string
-      "C:/jsoo_vfs/a/b\nC:/jsoo_vfs/c\ntrue\nC:/jsoo_vfs/a\nC:/jsoo_vfs/d\nfalse\n";
+let%expect_test ("mount on a Windows drive" [@when (not js) && win32]) =
+  Sys_js.mount ~path:"c:\\jsoo_vfs" (fun ~prefix ~path -> Some (prefix ^ path));
+  print_endline (read_all "C:/jsoo_vfs/a/b");
+  print_endline (read_all "c:\\jsoo_vfs\\c");
+  Printf.printf "%b\n" (List.mem "C:/jsoo_vfs/" (Sys_js.mount_point ()));
+  let cwd = Sys.getcwd () in
+  Sys.chdir "C:/jsoo_vfs/a";
+  print_endline (Sys.getcwd ());
+  print_endline (read_all "..\\d");
+  Sys.chdir cwd;
+  Sys_js.unmount ~path:"C:/jsoo_vfs/";
+  Printf.printf "%b\n" (List.mem "C:/jsoo_vfs/" (Sys_js.mount_point ()));
   [%expect
     {|
     C:/jsoo_vfs/a/b
@@ -671,28 +665,24 @@ let%expect_test ("globalThis.jsoo_create_file: Uint8Array" [@when not js]) =
 
 (* A relative path can leave an in-memory current directory for the real
    file system *)
-let%expect_test "relative path from an in-memory directory" =
-  if Sys.win32
-  then print_string "true\nhello\ntrue\ntrue\n"
-  else begin
-    let cwd = Sys.getcwd () in
-    let file = Filename.concat cwd "jsoo_vfs_relative.txt" in
-    let c = open_out file in
-    output_string c "hello";
-    close_out c;
-    Sys.mkdir "/static/rel" 0o777;
-    Sys.chdir "/static/rel";
-    (* [cwd] is absolute: drop its leading slash *)
-    let up = "../../" ^ String.sub cwd 1 (String.length cwd - 1) in
-    let rel = up ^ "/jsoo_vfs_relative.txt" in
-    Printf.printf "%b\n" (Sys.file_exists rel);
-    print_endline (read_all rel);
-    Printf.printf "%b\n" (Sys.file_exists (Filename.concat (Sys.getcwd ()) rel));
-    Sys.chdir up;
-    Printf.printf "%b\n" (String.equal (Sys.getcwd ()) cwd);
-    Sys.remove file;
-    Sys.rmdir "/static/rel"
-  end;
+let%expect_test ("relative path from an in-memory directory" [@when not win32]) =
+  let cwd = Sys.getcwd () in
+  let file = Filename.concat cwd "jsoo_vfs_relative.txt" in
+  let c = open_out file in
+  output_string c "hello";
+  close_out c;
+  Sys.mkdir "/static/rel" 0o777;
+  Sys.chdir "/static/rel";
+  (* [cwd] is absolute: drop its leading slash *)
+  let up = "../../" ^ String.sub cwd 1 (String.length cwd - 1) in
+  let rel = up ^ "/jsoo_vfs_relative.txt" in
+  Printf.printf "%b\n" (Sys.file_exists rel);
+  print_endline (read_all rel);
+  Printf.printf "%b\n" (Sys.file_exists (Filename.concat (Sys.getcwd ()) rel));
+  Sys.chdir up;
+  Printf.printf "%b\n" (String.equal (Sys.getcwd ()) cwd);
+  Sys.remove file;
+  Sys.rmdir "/static/rel";
   [%expect {|
     true
     hello
