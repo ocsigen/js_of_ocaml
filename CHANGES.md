@@ -97,23 +97,19 @@
   integers and remove bound checks when it is safe (#2478)
 * Compiler/Wasm: place number conversions (boxing, tagging) with a Lazy Code
   Motion pass (`--disable lcm`) (#2479)
-* Runtime/Wasm: pseudo filesystem, as in the JavaScript runtime: in-memory
-  devices (the root when not running under node, and `/static/`) supporting
-  the `Sys` and `Unix` file operations, and `Sys_js.mount`, `Sys_js.unmount`
-  and `Sys_js.mount_point`, to load files on demand. When running under
-  node, files embedded with `--file` must now be under `/static/`, as with
-  js_of_ocaml (#2658)
-* Runtime/Wasm: `globalThis.jsoo_create_file`, to create files from
-  JavaScript while the program runs, as with the JavaScript runtime; the
-  content can also be a `Uint8Array`. As with js_of_ocaml, this can be
-  disabled with `--no-extern-fs` (#2658)
-* Compiler/Wasm: the files embedded with `--file`, and the cmis of toplevels,
-  are part of the Wasm code, rather than encoded in base64 in the JavaScript
-  loader (#2658)
-* Runtime/Wasm: files registered before the runtime is loaded (in
-  `globalThis.jsoo_fs_tmp`, for instance by the output of
-  `js_of_ocaml build-fs`) are added to the pseudo filesystem, as with the
-  JavaScript runtime (#2658)
+* Runtime/Wasm: pseudo filesystem, as in the JavaScript runtime. In-memory
+  files (under `/static/`, and everywhere outside of node) support the `Sys`
+  and `Unix` file operations; `Sys_js.mount`, `Sys_js.unmount` and
+  `Sys_js.mount_point` are implemented. Under node, files embedded with
+  `--file` must now be under `/static/` (#2658)
+* Runtime/Wasm: `globalThis.jsoo_create_file` creates files from JavaScript
+  (the content can also be a `Uint8Array`), unless `--no-extern-fs` is given
+  (#2658)
+* Runtime/Wasm: files registered before the runtime is loaded (for instance
+  by the output of `js_of_ocaml build-fs`) are added to the pseudo
+  filesystem (#2658)
+* Compiler/Wasm: embedded files are part of the Wasm code, rather than
+  encoded in base64 in the JavaScript loader (#2658)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:
@@ -228,7 +224,7 @@
   (#2650)
 * Runtime: `Str.replace_matched` raises `Invalid_argument` when a group
   referenced by the replacement extends past the end of the supplied string,
-  instead of truncating it (JS) or trapping (Wasm) (#2695)
+  instead of truncating it (JS) or trapping (Wasm) (#NNNN)
 * Runtime: accurate `Float.erf` and `Float.erfc` (ported from fdlibm), instead
   of an approximation good to 1e-7 only (#2635)
 * Runtime: fix the rounding of `Float.fma` on some subnormal ties (#2632)

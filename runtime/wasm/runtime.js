@@ -112,9 +112,8 @@
     // The callback wrappers (in runtime/js/wasm.js) call into OCaml
     // through this function.
     callback,
-    // The pseudo filesystem (in runtime/js/wasm.js) calls into OCaml
-    // through this function to load a missing file of a device mounted
-    // with Sys_js.mount.
+    // Lets the pseudo filesystem (runtime/js/wasm.js) call into OCaml to
+    // load a missing file (Sys_js.mount).
     fs_autoload: (f, prefix, name) => caml_fs_autoload(f, prefix, name),
     start_fiber: (x) => start_fiber(x),
     suspend_fiber: make_suspending((f, env) => new Promise((k) => f(k, env))),

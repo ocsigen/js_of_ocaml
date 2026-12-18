@@ -878,14 +878,12 @@
       (ref.i31 (i32.const 0)))
 ))
 
-   ;; The two functions below are called when the program starts:
-   ;; [caml_fs_embed_file] for each embedded file, then [caml_fs_init],
-   ;; unless the program is compiled with --no-extern-fs.
+   ;; Called when the program starts: [caml_fs_embed_file] for each embedded
+   ;; file, then [caml_fs_init], unless compiled with --no-extern-fs.
 (@if (not $wasi)
 (@then
-   ;; Like [caml_create_file], but the standard library is not initialized
-   ;; yet, so this cannot raise OCaml exceptions: let the JavaScript ones
-   ;; escape.
+   ;; Like [caml_create_file], but lets JavaScript exceptions escape: the
+   ;; standard library is not initialized yet.
    (func (export "caml_fs_embed_file")
       (param $name (ref eq)) (param $content (ref eq)) (result (ref eq))
       (call $create_file

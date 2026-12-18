@@ -274,13 +274,11 @@ function wasm_float32_exact_compare(s, a) {
 }
 
 // ---- Filesystem ----
-// Pseudo filesystem, as in the JavaScript runtime: a table of mount
-// points, each bound to a device. A device is either the real file
-// system (node:fs, [dev] is null) or an in-memory file system. Under
-// node, the root is the real file system; otherwise, it is in memory.
-// There is always an in-memory device at /static/, which holds the
-// embedded files. Sys_js.mount adds in-memory devices that load missing
-// files through a callback.
+// Pseudo filesystem, as in the JavaScript runtime: mount points, each bound
+// to a device, either the real file system (node:fs, [dev] is null) or an
+// in-memory one. The root is the real file system under node, and in memory
+// otherwise. /static/ is always in memory. Sys_js.mount adds in-memory
+// devices which load missing files through a callback.
 
 //Provides: wasm_fs
 //If: wasm
@@ -306,10 +304,9 @@ var wasm_on_windows = 0;
 
 //Provides: wasm_fs_error
 //If: wasm
-// Errors have the shape of the ones of node:fs, so that they are
-// converted to Sys_error / Unix.Unix_error in the same way. The message
-// of Sys_error is the one of the JavaScript runtime, when it is not the
-// one of node.
+// Errors have the shape of the ones of node:fs, so that they are converted
+// to Sys_error / Unix.Unix_error in the same way. Some messages of
+// Sys_error are the ones of the JavaScript runtime.
 function wasm_fs_error(code, syscall, path) {
   const [errno, msg] = {
     EPERM: [1, "operation not permitted"],
@@ -411,9 +408,8 @@ function wasm_mem_stat(n) {
 //Requires: wasm_fs_error, wasm_mem_dir, wasm_mem_file, wasm_mem_resize
 //Requires: wasm_fs_state
 //If: wasm
-// In the methods below, [parts] is the path relative to the root of the
-// device, split into components, and [p] is the path given by the
-// program, for error reporting.
+// [parts] is the path relative to the root of the device, split into
+// components; [p] is the path given by the program, for error messages.
 class wasm_MemDevice {
   constructor(autoload) {
     this.root = wasm_mem_dir();
@@ -622,13 +618,10 @@ function wasm_getcwd() {
 //Provides: wasm_split_path
 //Requires: wasm_on_windows, wasm_getcwd
 //If: wasm
-// Absolute path, split into components. On Windows, the drive, if any,
-// is the first component, in upper case ("C:"). Returns null for the
-// Windows paths which always belong to the real file system: UNC paths
-// (//server/share/...), device paths (//./..., //?/...) and paths
-// relative to the current directory of a drive (C:file). Also returns
-// null for a relative path when the current directory does not exist
-// anymore.
+// Absolute path, split into components. On Windows, the drive, if any, is
+// the first component, in upper case ("C:"). Returns null when the path
+// can only be on the real file system (on Windows: UNC paths, device paths
+// and C:file), or when it is relative and the current directory is gone.
 function wasm_split_path(p) {
   if (wasm_on_windows) {
     p = p.replaceAll("\\", "/");
@@ -742,14 +735,11 @@ function wasm_leaves_device(p) {
 //Requires: wasm_fs, wasm_fs_error, wasm_split_path, wasm_join_path
 //Requires: wasm_find_mount, wasm_leaves_device
 //If: wasm
-// Find the device a path belongs to (the longest mount point which is a
-// prefix of the path). Returns { dev, parts, path, abs }, where [abs] is
-// the absolute path, split into components (null if it could not be).
-// - For an in-memory device, [dev] is the device and [parts] the path
-//   relative to its root.
-// - For the real file system, [dev] is null and [path] is the path to
-//   give to node:fs: the path itself, unless it goes through an in-memory
-//   directory, which the system does not know about.
+// Find the device of a path. Returns { dev, parts, path, abs }; [abs] is
+// the absolute path, split into components (null if unknown).
+// - In memory: [dev] is the device, [parts] the path relative to its root.
+// - Real file system: [dev] is null, [path] is the path to give to node:fs
+//   (made absolute when it goes through an in-memory directory).
 function wasm_resolve(p, sc) {
   if (p === "" && !wasm_fs) throw wasm_fs_error("ENOENT", sc, p);
   const abs = p === "" ? null : wasm_split_path(p);
@@ -926,9 +916,8 @@ function wasm_chdir(p) {
     r.dev.get_dir(r.parts, "chdir", p);
     wasm_fs_state.cwd = wasm_join_path(r.abs);
   } else {
-    // Leaving a device for the directory the process is already in
-    // does not need process.chdir, which is not available in a
-    // worker thread.
+    // process.chdir is not available in a worker thread: skip it when
+    // the process is already in this directory.
     if (wasm_fs_state.cwd === null || !wasm_is_process_cwd(r.path))
       globalThis.process.chdir(r.path);
     wasm_fs_state.cwd = null;
@@ -1207,10 +1196,10 @@ function wasm_create_file(name, content, base64) {
 //Provides: wasm_fs_init
 //Requires: wasm_create_file
 //If: wasm
-// Called when the program starts, unless it is compiled with
-// --no-extern-fs: add the files registered before the runtime was loaded
-// (for instance by the output of [js_of_ocaml build-fs]), then let the
-// host create files while the program runs, as with the JavaScript runtime.
+// Called when the program starts, unless compiled with --no-extern-fs:
+// add the files registered before the runtime was loaded (see
+// [js_of_ocaml build-fs]) and let the host create files, as in the
+// JavaScript runtime.
 function wasm_fs_init() {
   for (const { name, content, base64 } of globalThis.jsoo_fs_tmp ?? [])
     wasm_create_file(name, content, base64);
