@@ -308,7 +308,8 @@ var wasm_on_windows = 0;
 //If: wasm
 // Errors have the shape of the ones of node:fs, so that they are
 // converted to Sys_error / Unix.Unix_error in the same way. The message
-// of Sys_error is the one of the JavaScript runtime.
+// of Sys_error is the one of the JavaScript runtime, when it is not the
+// one of node.
 function wasm_fs_error(code, syscall, path) {
   const [errno, msg] = {
     EPERM: [1, "operation not permitted"],
@@ -324,7 +325,11 @@ function wasm_fs_error(code, syscall, path) {
   }[code];
   const e = new Error(`${code}: ${msg}, ${syscall} '${path}'`);
   e.toString = () =>
-    code === "ENOENT" ? `${path}: No such file or directory` : e.message;
+    code === "ENOENT"
+      ? `${path}: No such file or directory`
+      : code === "EXDEV"
+        ? "Invalid cross-device link"
+        : e.message;
   return Object.assign(e, { errno: -errno, code, syscall, path });
 }
 
@@ -432,8 +437,11 @@ class wasm_MemDevice {
       if (!n.entries) throw wasm_fs_error("ENOTDIR", sc, p);
       d = n;
     }
-    if (name === undefined || d.entries.has(name))
-      throw wasm_fs_error("EEXIST", sc, p);
+    if (name === undefined || d.entries.has(name)) {
+      const e = wasm_fs_error("EEXIST", sc, p);
+      e.toString = () => `${p} : file already exists`;
+      throw e;
+    }
     const n = wasm_mem_file(data, 0o666);
     d.entries.set(name, n);
     return n;
@@ -1164,13 +1172,13 @@ function wasm_tmpdir() {
 }
 
 //Provides: wasm_register_file
-//Requires: wasm_resolve
+//Requires: wasm_resolve, wasm_join_path
 //If: wasm
 // Returns 0 if the file does not belong to an in-memory device
 function wasm_register_file(name, content) {
   const r = wasm_resolve(name, "open");
   if (!r.dev) return 0;
-  r.dev.register(r.parts, content, "open", name);
+  r.dev.register(r.parts, content, "open", wasm_join_path(r.abs));
   return 1;
 }
 
