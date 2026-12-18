@@ -177,10 +177,12 @@ the same way as with js_of_ocaml:
 wasm_of_ocaml --file data.txt cubes.byte
 v}
 
-As with js_of_ocaml, files live in memory when there is no real filesystem:
-under [/static/], and everywhere when not running under Node.js. Such files
-can be read, written, renamed and removed with the usual [Stdlib], [Sys] and
-[Unix] functions.
+As with js_of_ocaml, under Node.js, or another runtime providing its
+filesystem API (such as Bun), files are on the real filesystem, except the
+ones under [/static/], which are kept in memory. Elsewhere (in a browser, for
+instance), all files are kept in memory. In-memory files can be read,
+written, renamed and removed with the usual [Stdlib], [Sys] and [Unix]
+functions.
 
 Files can also be provided at runtime:
 - {!Js_of_ocaml.Sys_js.mount} registers a function called when a file is
