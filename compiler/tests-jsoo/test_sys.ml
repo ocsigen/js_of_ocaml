@@ -721,6 +721,26 @@ let%expect_test "create_file, read_file: errors" =
     ok
     |}]
 
+let%expect_test "mount: the same path mounted twice" =
+  let read name =
+    let ic = open_in name in
+    let s = input_line ic in
+    close_in ic;
+    s
+  in
+  Sys_js.mount ~path:"/twice/" (fun ~prefix:_ ~path:_ -> Some "first");
+  Sys_js.mount ~path:"/twice/" (fun ~prefix:_ ~path:_ -> Some "second");
+  print_endline (read "/twice/a");
+  Sys_js.unmount ~path:"/twice/";
+  print_endline (read "/twice/b");
+  Sys_js.unmount ~path:"/twice/";
+  Printf.printf "%b\n" (List.mem "/twice/" (Sys_js.mount_point ()));
+  [%expect {|
+    second
+    first
+    false
+    |}]
+
 let%expect_test "mount: the callback creates the file itself" =
   Sys_js.mount ~path:"/bundle/" (fun ~prefix ~path ->
       Sys_js.create_file ~name:(prefix ^ path) ~content:"created";
