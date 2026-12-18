@@ -701,12 +701,13 @@ function wasm_mount(path, dev) {
 //Provides: wasm_find_mount
 //Requires: wasm_mounts
 //If: wasm
-// The longest mount point which is a prefix of a path, if any
+// The longest mount point which is a prefix of a path, if any; the most
+// recent one when a path is mounted several times
 function wasm_find_mount(parts) {
   let res;
   for (const m of wasm_mounts) {
     if (
-      (!res || m.parts.length > res.parts.length) &&
+      (!res || m.parts.length >= res.parts.length) &&
       m.parts.length <= parts.length &&
       m.parts.every((c, i) => c === parts[i])
     )

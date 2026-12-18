@@ -224,7 +224,8 @@ function resolve_fs_device(name, raise_unix) {
     var m = jsoo_mount_point[i];
     if (
       name_slash.startsWith(m.path) &&
-      (!res || res.path.length < m.path.length)
+      // The most recent one when a path is mounted several times
+      (!res || res.path.length <= m.path.length)
     )
       res = {
         path: m.path,
