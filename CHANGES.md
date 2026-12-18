@@ -220,6 +220,9 @@
 * Runtime: when a path is mounted several times with `Sys_js.mount`, the
   most recent mount is used, and `Sys_js.unmount` reveals the previous one
   (#2658)
+* Runtime/JS: with the in-memory filesystem, `Sys.is_directory` and
+  `Sys.is_regular_file` fail on a path which does not exist, like native,
+  rather than returning false (#2698)
 * Runtime: the marshaling primitives (`Marshal.to_string`, `Marshal.to_bytes`,
   `Marshal.from_bytes`, `Marshal.data_size`) are no longer annotated as
   mutable, so that an ignored call which raises is not removed (#2552, #2554)

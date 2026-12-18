@@ -309,13 +309,7 @@ let%expect_test "is_directory, missing path" =
   Sys.remove "/static/isdir/file";
   Sys.rmdir "/static/isdir";
   [%expect
-    ({|
-    true
-    false
-    false
-    |}
-    [@when js])];
-  [%expect {|
+    {|
     true
     false
     /static/isdir/missing: No such file or directory
@@ -335,13 +329,7 @@ let%expect_test "is_regular_file, missing path" =
   Sys.remove "/static/isfile/file";
   Sys.rmdir "/static/isfile";
   [%expect
-    ({|
-    false
-    true
-    false
-    |}
-    [@when js])];
-  [%expect {|
+    {|
     false
     true
     /static/isfile/missing: No such file or directory
