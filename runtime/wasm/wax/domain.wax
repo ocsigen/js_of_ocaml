@@ -16,10 +16,14 @@
 // Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
 import "obj" fn caml_callback_1(&eq, &eq) -> &eq;
-import "fail" tag ocaml_exception(&eq);
+import "fail" {
+    fn caml_failwith(&eq);
+    tag ocaml_exception(&eq);
+}
 import "sync" fn caml_ml_mutex_unlock(&eq) -> &eq;
 
 type block = [mut &eq];
+type bytes = [mut i8];
 
 #[export]
 fn caml_atomic_cas(ref: &eq, o: &eq, n: &eq) -> &eq {
@@ -206,6 +210,11 @@ fn caml_recommended_domain_count(&eq) -> &eq {
 }
 
 #[export]
+fn caml_max_domain_count(&eq) -> &eq {
+    1 as &i31;
+}
+
+#[export]
 let caml_domain_id = 0;
 #[export]
 let caml_domain_latest_id = 1;
@@ -279,6 +288,20 @@ fn caml_ml_domain_cpu_relax(&eq) -> &eq {
 #[export]
 fn caml_domain_count(&eq) -> &eq {
     1 as &i31;
+}
+
+const tick_not_implemented = "[Domain.Tick] not implemented";
+
+#[export]
+fn caml_domain_set_tick_interval_usec_bytecode(interval: &eq) -> &eq {
+    caml_failwith(tick_not_implemented);
+    0 as &i31;
+}
+
+// Preemption is not implemented: there is no tick
+#[export]
+fn caml_effective_tick_interval_usec_bytecode(unit: &eq) -> &eq {
+    0 as &i31;
 }
 
 #[export]

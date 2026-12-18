@@ -22,7 +22,10 @@ import "ints" {
     fn decimal_sign(i32, i32) -> i32;
     fn parse_int_format(&bytes) -> (i32, i32, i32, i32, i32);
 }
-import "fail" fn caml_failwith(&eq);
+import "fail" {
+    fn caml_failwith(&eq);
+    fn caml_raise_zero_divide();
+}
 import "marshal" {
     fn caml_serialize_int_8(&eq, i64);
     fn caml_deserialize_int_8(&eq) -> i64;
@@ -106,6 +109,22 @@ fn Int64_val(v: &eq) -> i64 {
 fn caml_int64_bswap(i: i64) -> i64 {
     (i & 0x000000FF000000FF).rotr(8) | (i & 0x0000FF000000FF00).rotr(24)
         | ((i & 0x00FF000000FF0000).rotl(24) | (i & 0xFF000000FF000000).rotl(8));
+}
+
+#[export]
+fn caml_int64_unsigned_div(x: i64, y: i64) -> i64 {
+    if !y {
+        caml_raise_zero_divide();
+    }
+    x /u y;
+}
+
+#[export]
+fn caml_int64_unsigned_mod(x: i64, y: i64) -> i64 {
+    if !y {
+        caml_raise_zero_divide();
+    }
+    x %u y;
 }
 
 #[export]

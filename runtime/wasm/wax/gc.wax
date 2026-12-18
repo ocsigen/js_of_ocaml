@@ -201,6 +201,16 @@ fn caml_memprof_participate(&eq) -> &eq {
 }
 
 #[export]
+fn caml_memprof_enlist(&eq) -> &eq {
+    0 as &i31;
+}
+
+#[export]
+fn caml_memprof_enlist_all_domains(&eq) -> &eq {
+    0 as &i31;
+}
+
+#[export]
 fn caml_eventlog_pause(&eq) -> &eq {
     0 as &i31;
 }

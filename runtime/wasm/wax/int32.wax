@@ -20,8 +20,9 @@ import "ints" {
     fn format_int(&eq, i32, i32) -> &eq;
 }
 import "fail" fn caml_failwith(&eq);
+import "marshal" fn caml_serialize_int_1(&eq, i32);
+import "fail" fn caml_raise_zero_divide();
 import "marshal" {
-    fn caml_serialize_int_1(&eq, i32);
     fn caml_serialize_int_4(&eq, i32);
     fn caml_deserialize_uint_1(&eq) -> i32;
     fn caml_deserialize_int_4(&eq) -> i32;
@@ -102,6 +103,24 @@ fn Int32_val(v: &eq) -> i32 {
 #[export = "caml_nativeint_bswap"]
 fn caml_int32_bswap(i: i32) -> i32 {
     (i & 0x00FF00FF).rotr(8) | (i & 0xFF00FF00).rotl(8);
+}
+
+#[export]
+#[export = "caml_nativeint_unsigned_div"]
+fn caml_int32_unsigned_div(x: i32, y: i32) -> i32 {
+    if !y {
+        caml_raise_zero_divide();
+    }
+    x /u y;
+}
+
+#[export]
+#[export = "caml_nativeint_unsigned_mod"]
+fn caml_int32_unsigned_mod(x: i32, y: i32) -> i32 {
+    if !y {
+        caml_raise_zero_divide();
+    }
+    x %u y;
 }
 
 const INT32_ERRMSG = "Int32.of_string";

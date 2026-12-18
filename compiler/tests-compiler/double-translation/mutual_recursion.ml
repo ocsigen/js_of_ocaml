@@ -76,6 +76,13 @@ let%expect_test "mutual tail recursion with CPS with --effects=double-translatio
   let code =
     compile_and_parse
       ~effects:`Double_translation
+        (* The program uses the legacy [Effect.perform], which OxCaml does not
+           track in its unyielding-call information: the calls between [ping]
+           and [pong] would be direct calls. *)
+      ~flags:
+        (if Js_of_ocaml_compiler.Config.oxcaml
+         then [ "--disable"; "oxcaml-use-unyielding-debuginfo-for-effect-cps" ]
+         else [])
       {|
         [@@@alert "-unsafe_effects"] (* OxCaml warns about [Effect.perform] *)
         type _ Effect.t += E : unit Effect.t

@@ -18,6 +18,7 @@
 import "fail" {
     fn caml_failwith(&eq);
     fn caml_invalid_argument(&eq);
+    fn caml_raise_zero_divide();
 }
 
 type bytes = [mut i8];
@@ -177,6 +178,26 @@ fn caml_int16_of_string(v: &eq) -> &eq {
 fn caml_bswap16(vx: &eq) -> &eq {
     let x = vx as i32_s;
     ((x & 0xFF) << 8 | x >>u 8 & 0xFF) as &i31;
+}
+
+#[export]
+fn caml_int_unsigned_div(vx: &eq, vy: &eq) -> &eq {
+    let x = vx as i32_u;
+    let y = vy as i32_u;
+    if !y {
+        caml_raise_zero_divide();
+    }
+    (x /u y) as &i31;
+}
+
+#[export]
+fn caml_int_unsigned_mod(vx: &eq, vy: &eq) -> &eq {
+    let x = vx as i32_u;
+    let y = vy as i32_u;
+    if !y {
+        caml_raise_zero_divide();
+    }
+    (x %u y) as &i31;
 }
 
 type chars = [i8];

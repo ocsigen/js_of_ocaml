@@ -11,6 +11,8 @@
   trap with Wasm and was silently ignored with JS; where the flag is not
   available (QuickJS, node on Windows, WASI), `Unix.openfile` now raises
   `EINVAL` like native OCaml on Windows
+* Compiler: support OxCaml 5.4 (tested with 5.4.0-ox9); the OxCaml 5.2
+  releases are no longer supported (#2439)
 
 ### Compiler
 * Compiler: split switches with more than 256 cases (instead of 60), or whose
@@ -72,6 +74,8 @@
 * Compiler/Wasm: raising functions returning integers also signal exceptions
   by returning null, their results being tagged (#2605)
 * Compiler/Wasm: require Binaryen 120 (#2580)
+* Compiler/Wasm: accept library runtime files written for the former
+  preprocessor, such as Jane Street's, with `@if` around operands (#2439)
 * Compiler/Wasm: Binaryen is now optional; without `wasm-opt`, the generated
   code is not optimized and a `missing-wasm-opt` warning is emitted (#2571)
 * Compiler/Wasm: pass the arguments and result of `Float.fma` unboxed (#2632)
