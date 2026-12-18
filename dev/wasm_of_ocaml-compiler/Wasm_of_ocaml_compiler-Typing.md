@@ -30,12 +30,6 @@ type typ =
 val constant_type : Js_of_ocaml_compiler.Code.constant -> typ
 ```
 ```ocaml
-val can_unbox_parameters : 
-  Js_of_ocaml_compiler.Call_graph_analysis.t ->
-  Js_of_ocaml_compiler.Code.Var.t ->
-  bool
-```
-```ocaml
 val bigarray_element_type : 
   Js_of_ocaml_compiler.Optimization_hint.Bigarray.kind ->
   typ
@@ -49,6 +43,11 @@ val var_type : t -> Js_of_ocaml_compiler.Code.Var.t -> typ
 ```ocaml
 val return_type : t -> Js_of_ocaml_compiler.Code.Var.t -> typ
 ```
+```ocaml
+val is_unboxed : typ -> bool
+```
+Whether values of this type are not represented by references
+
 ```ocaml
 val reset : unit -> unit
 ```
