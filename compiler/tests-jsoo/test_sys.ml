@@ -297,7 +297,12 @@ let%expect_test "cross-device rename" =
   (try Sys.rename "/static/temp0" "/tmp/jsoo_test_rename" with
   | Sys_error _ -> print_endline "Sys_error"
   | Failure _ -> print_endline "Failure");
-  [%expect {| Sys_error |}]
+  [%expect {| Sys_error |}];
+  (* Between two in-memory devices: the message is the one of native *)
+  Sys_js.mount ~path:"/xdev/" (fun ~prefix:_ ~path:_ -> None);
+  (try Sys.rename "/static/temp0" "/xdev/temp0" with Sys_error m -> print_endline m);
+  Sys_js.unmount ~path:"/xdev/";
+  [%expect {| Invalid cross-device link |}]
 
 (* On the real filesystem: rmdir must not delete files and unlink must
    not delete directories (the QuickJS backend used os.remove, i.e.
@@ -695,7 +700,7 @@ let%expect_test "create_file, read_file: errors" =
   let attempt f =
     match f () with
     | () -> print_endline "ok"
-    | exception Sys_error _ -> print_endline "Sys_error"
+    | exception Sys_error m -> print_endline ("Sys_error: " ^ m)
     | exception Failure m -> print_endline ("Failure: " ^ m)
   in
   let create name () = Sys_js.create_file ~name ~content:"abc" in
@@ -709,9 +714,9 @@ let%expect_test "create_file, read_file: errors" =
   [%expect
     {|
     ok
-    Sys_error
+    Sys_error: /static/err : file already exists
     Failure: cannot register file
-    Sys_error
+    Sys_error: /static/err/x: No such file or directory
     abc
     ok
     |}]
