@@ -66,14 +66,15 @@ library. The analysis is only performed from `--opt 2`.
   > 
   > let masked a x = if x land 15 < Array.length a then a.(x land 15) else 0
   > 
-  > type t = { data : int array }
+  > type t = { data : int array; extra : int }
   > 
   > let same_field n i =
   >   let get t i =
   >     let i = i land 7 in
   >     if i < Array.length t.data then t.data.(i) else 0
   >   in
-  >   get { data = Array.make n 0 } i + get { data = Array.make (n + 1) 0 } i
+  >   get { data = Array.make n 0; extra = 0 } i
+  >   + get { data = Array.make (n + 1) 0; extra = 0 } i
   > 
   > let created n =
   >   let p = Array.make n 0 in
@@ -393,7 +394,7 @@ library. The analysis is only performed from `--opt 2`.
   > 
   > let masked_other a x = if x land 15 < Array.length a then a.(x land 31) else 0
   > 
-  > type u = { mutable mdata : int array }
+  > type u = { mutable mdata : int array; mextra : int }
   > 
   > let mutable_field n i =
   >   let get t i =
@@ -404,7 +405,8 @@ library. The analysis is only performed from `--opt 2`.
   >       t.mdata.(i))
   >     else 0
   >   in
-  >   get { mdata = Array.make n 0 } i + get { mdata = Array.make (n + 1) 0 } i
+  >   get { mdata = Array.make n 0; mextra = 0 } i
+  >   + get { mdata = Array.make (n + 1) 0; mextra = 0 } i
   > 
   > let created_too_far n =
   >   let p = Array.make n 0 in
