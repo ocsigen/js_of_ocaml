@@ -54,7 +54,7 @@ Compared to js\_of\_ocaml:
 
 - The default effect handler mode is `jspi` (instead of `disabled`)
 - The `--effects` flag also accepts `jspi` and `native`
-- There is no `build-fs` subcommand; use the `--file` flag instead
+- There is no `build-fs` subcommand; use the `--file` flag, or a file produced by `js_of_ocaml build-fs` (see [Pseudo filesystem](./#pseudo-fs))
 
 ### Effect handlers
 
@@ -115,6 +115,14 @@ The pseudo filesystem is supported. Use the `--file` flag to embed files, the sa
 ```
 wasm_of_ocaml --file data.txt cubes.byte
 ```
+As with js\_of\_ocaml, under Node.js, or another runtime providing its filesystem API (such as Bun), files are on the real filesystem, except the ones under `/static/`, which are kept in memory. Elsewhere (in a browser, for instance), all files are kept in memory. In-memory files can be read, written, renamed and removed with the usual `Stdlib`, `Sys` and `Unix` functions.
+
+Files can also be provided at runtime:
+
+- [`Js_of_ocaml.Sys_js.mount`](./Js_of_ocaml-Sys_js.md#val-mount) registers a function called when a file is missing under a given path, for instance to fetch it on demand;
+- [`Js_of_ocaml.Sys_js.create_file`](./Js_of_ocaml-Sys_js.md#val-create_file) creates a file from OCaml;
+- `globalThis.jsoo_create_file(name, content)` creates a file from JavaScript, where `content` is a `Uint8Array`, or a string with one character per byte.
+A file produced by `js_of_ocaml build-fs` can also be used: its files are added to the pseudo filesystem whether it is loaded before or after the program.
 
 ## See also
 

@@ -27,10 +27,17 @@ val build_runtime_arguments :
   generated_js:
     (string option * (string * Js_of_ocaml_compiler.Javascript.expression) list)
       list ->
-  embedded_files:(string * string) list ->
   unit ->
   Js_of_ocaml_compiler.Javascript.expression
 ```
+```ocaml
+val fs_init : 
+  fs_external:bool ->
+  embedded_files:(string * string) list ->
+  (string * string list) list
+```
+The calls to perform when the program starts to set up the pseudo filesystem: primitives with their arguments. `fs_external` tells whether files can be registered from outside.
+
 ```ocaml
 val output_js : Js_of_ocaml_compiler.Javascript.program -> string
 ```
@@ -40,6 +47,7 @@ val link :
   linkall:bool ->
   mklib:bool ->
   enable_source_maps:bool ->
+  fs_external:bool ->
   embedded_files:(string * string) list ->
   files:string list ->
   unit

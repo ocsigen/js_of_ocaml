@@ -29,6 +29,7 @@ val add_start_function :
 ```ocaml
 val add_init_function : 
   context:Code_generation.context ->
+  fs_init:(string * string list) list ->
   to_link:string list ->
   unit
 ```
