@@ -84,6 +84,9 @@ let exe, args =
             | "wasmtime" -> "wasmtime", wasmtime_args @ common_args file argv
             | "wasmedge" -> "wasmedge", wasmedge_args @ common_args file argv
             | _ -> js_host, extra_args_for_wasoo @ argv)
+        | _ when List.exists (fun arg -> Filename.check_suffix arg ".wasm.js") argv ->
+            (* A script loading the program given as argument *)
+            js_host, extra_args_for_wasoo @ argv
         | _ -> js_host, extra_args_for_jsoo @ argv
       in
       exe', Array.of_list (exe :: argv)

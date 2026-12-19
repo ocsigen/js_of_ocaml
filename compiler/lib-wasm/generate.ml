@@ -3438,7 +3438,7 @@ module Generate (Target : Target_sig.S) = struct
     in
     instructions body
 
-  let init_function ~context ~to_link =
+  let init_function ~context ~fs_init ~to_link =
     let name = Code.Var.fresh_n "initialize" in
     let signature = { W.params = []; result = [ Type.value ] } in
     let locals, body =
@@ -3447,7 +3447,27 @@ module Generate (Target : Target_sig.S) = struct
         ~return_exn:false
         ~param_names:[]
         ~body:
-          (List.fold_right
+          (let* () =
+             (* Set up the pseudo filesystem before running the program *)
+             List.fold_left
+               ~f:(fun prev (name, args) ->
+                 let* () = prev in
+                 let* f =
+                   register_import
+                     ~import_module:"env"
+                     ~name
+                     (Fun (Type.primitive_type (List.length args)))
+                 in
+                 let* args =
+                   expression_list
+                     (fun s -> Constant.translate ~unboxed:false (String s))
+                     args
+                 in
+                 instr (Drop (Call (f, args))))
+               ~init:(return ())
+               fs_init
+           in
+           List.fold_right
              ~f:(fun name cont ->
                let* f =
                  register_import
@@ -3460,6 +3480,9 @@ module Generate (Target : Target_sig.S) = struct
              ~init:(instr (Push (RefI31 (Const (I32 0l)))))
              to_link)
     in
+    (* Set the globals holding the long strings *)
+    let body = List.rev_append context.init_code body in
+    context.init_code <- [];
     context.other_fields <-
       W.Function
         { name
@@ -3525,8 +3548,8 @@ module Generate (Target : Target_sig.S) = struct
     context.other_fields <-
       entry_point context toplevel_name "_initialize" :: context.other_fields
 
-  let add_init_function ~context ~to_link =
-    add_start_function ~context (init_function ~context ~to_link)
+  let add_init_function ~context ~fs_init ~to_link =
+    add_start_function ~context (init_function ~context ~fs_init ~to_link)
 
   let f
       ~profile

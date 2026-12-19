@@ -457,6 +457,7 @@ let run
     ; export_file
     ; fs_files
     ; target_env
+    ; fs_external
     } =
   Config.set_target `Wasm;
   Jsoo_cmdline.Arg.eval common;
@@ -746,6 +747,15 @@ let run
            in
            user_files @ cmi_files
          in
+         let code =
+           (* Set up the pseudo filesystem before running the program *)
+           let instrs =
+             List.map (Link.fs_init ~fs_external ~embedded_files) ~f:(fun (prim, args) ->
+                 let args = List.map args ~f:(fun s -> Code.Pc (String s)) in
+                 Code.Let (Code.Var.fresh (), Prim (Extern (prim, None), args)))
+           in
+           { code with code = Code.prepend code.code instrs }
+         in
          Fs.with_intermediate_file (Filename.temp_file "code" ".wasm")
          @@ fun input_wasm_file ->
          let dir = Filename.chop_extension output_file ^ ".assets" in
@@ -819,7 +829,6 @@ let run
                   ~link_spec:[ wasm_name, None ]
                   ~separate_compilation:false
                   ~generated_js:[ None, generated_js ]
-                  ~embedded_files
                   ())
              ()
          in

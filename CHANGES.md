@@ -97,6 +97,19 @@
   integers and remove bound checks when it is safe (#2478)
 * Compiler/Wasm: place number conversions (boxing, tagging) with a Lazy Code
   Motion pass (`--disable lcm`) (#2479)
+* Runtime/Wasm: pseudo filesystem, as in the JavaScript runtime. In-memory
+  files (under `/static/`, and everywhere outside of node) support the `Sys`
+  and `Unix` file operations; `Sys_js.mount`, `Sys_js.unmount` and
+  `Sys_js.mount_point` are implemented. Under node, files embedded with
+  `--file` must now be under `/static/` (#2658)
+* Runtime/Wasm: `globalThis.jsoo_create_file` creates files from JavaScript
+  (the content can also be a `Uint8Array`), unless `--no-extern-fs` is given
+  (#2658)
+* Runtime/Wasm: files registered before the runtime is loaded (for instance
+  by the output of `js_of_ocaml build-fs`) are added to the pseudo
+  filesystem (#2658)
+* Compiler/Wasm: embedded files are part of the Wasm code, rather than
+  encoded in base64 in the JavaScript loader (#2658)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:
@@ -204,6 +217,9 @@
   (`caml_sys_const_big_endian`, `caml_sys_const_backend_type`, ...) (#2601)
 
 ### Runtime
+* Runtime: when a path is mounted several times with `Sys_js.mount`, the
+  most recent mount is used, and `Sys_js.unmount` reveals the previous one
+  (#2658)
 * Runtime: the marshaling primitives (`Marshal.to_string`, `Marshal.to_bytes`,
   `Marshal.from_bytes`, `Marshal.data_size`) are no longer annotated as
   mutable, so that an ignored call which raises is not removed (#2552, #2554)

@@ -164,6 +164,27 @@ let set_param =
   let c = Arg.conv (parser, printer) in
   Arg.(value & opt_all (list c) [] & info [ "set" ] ~docv:"PARAM=VALUE" ~doc)
 
+let fs_external ?docs () =
+  Arg.(
+    value
+    & vflag
+        true
+        [ ( true
+          , info
+              [ "extern-fs" ]
+              ?docs
+              ~doc:
+                "Configure pseudo-filesystem to allow registering files from outside. \
+                 (default)" )
+        ; ( false
+          , info
+              [ "no-extern-fs" ]
+              ?docs
+              ~doc:
+                "Configure pseudo-filesystem to NOT allow registering files from outside."
+          )
+        ])
+
 let t =
   lazy
     Term.(

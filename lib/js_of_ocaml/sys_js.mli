@@ -32,7 +32,12 @@ val set_channel_filler : in_channel -> (unit -> string) -> unit
       [chan] in_channel. The string returned by [cb] will be appended
       to the channel buffer. *)
 
-(** {2 Pseudo filesystem.} *)
+(** {2 Pseudo filesystem.}
+
+    Under Node.js, or another runtime providing its filesystem API (such as
+    Bun), files are on the real filesystem, except the ones under [/static/],
+    which are kept in memory. Elsewhere (in a browser, for instance), all
+    files are kept in memory. *)
 
 val mount_point : unit -> string list
 
@@ -45,7 +50,7 @@ val mount : path:string -> (prefix:string -> path:string -> string option) -> un
       [mount ~path f] register the callback [f] to the path [path].
       The callback [f] receives [(prefix,suffix)] where:
        - [prefix] is the path the function has been registered to.
-       - [Filename.contact prefix suffix] is the absolute filename .*)
+       - [Filename.concat prefix suffix] is the absolute filename .*)
 
 val read_file : name:string -> string
 (** [read_file name] returns the content of the file [name].
