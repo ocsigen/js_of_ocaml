@@ -50,10 +50,11 @@ let search_eff l = try find (perform Get) l with Not_found -> -2
 let three l = find 1 l + find 2 l + find 3 l
 
 let () =
-  let l = Sys.opaque_identity [ 1; 2; 3 ] in
+  (* Not constants, so that the calls are not statically evaluated *)
+  let l = List.init 3 (fun i -> i + 1) in
   Printf.printf "%d %d\n" (search 2 l) (search 5 l);
   Printf.printf "%d\n" (try three l with Not_found -> -3);
-  Printf.printf "%d\n" (try three [ 1; 2 ] with Not_found -> -3);
+  Printf.printf "%d\n" (try three (List.init 2 (fun i -> i + 1)) with Not_found -> -3);
   let run (v : int) =
     match_with
       search_eff
