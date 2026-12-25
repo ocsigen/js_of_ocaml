@@ -1570,18 +1570,20 @@ module Math = struct
 
   let atan2 f g = binary "atan2" f g
 
-  let hypot f g = binary "hypot" f g
-
   let power f g = binary "pow" f g
 
-  let fmod f g =
-    (* Implemented in the runtime, which is faster than calling JavaScript *)
-    let* f' =
-      register_import ~import_module:"env" ~name:"caml_fmod_f64" (Fun (float_func_type 2))
-    in
-    let* f = f in
-    let* g = g in
-    return (W.Call (f', [ f; g ]))
+  (* Implemented in the runtime, which is faster than calling JavaScript *)
+  let runtime_binary name x y =
+    let* f = register_import ~import_module:"env" ~name (Fun (float_func_type 2)) in
+    let* x = x in
+    let* y = y in
+    return (W.Call (f, [ x; y ]))
+
+  let fmod f g = runtime_binary "caml_fmod_f64" f g
+
+  let hypot f g = runtime_binary "caml_hypot_f64" f g
+
+  let hypot_float32 f g = runtime_binary "caml_hypot_f32" f g
 
   let exp2 x = power (return (W.Const (F64 2.))) x
 end

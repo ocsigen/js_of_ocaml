@@ -1615,6 +1615,87 @@
                            (i32.add (local.get $ey) (i32.const 1074))))))))
          (local.get $x)))
 
+   ;; sqrt(x^2 + y^2), with an error below 1 ulp. The squares are computed
+   ;; with their rounding errors (Dekker's algorithm: each operand is split
+   ;; into two halves of at most 27 bits), as in musl. This needs the
+   ;; operands to be scaled when they are very large or very small.
+   (func (export "caml_hypot_f64") (param $x f64) (param $y f64) (result f64)
+      (local $a f64) (local $b f64) (local $scale f64) (local $t f64)
+      (local $ah f64) (local $al f64) (local $a2 f64)
+      (local $bh f64) (local $bl f64) (local $b2 f64)
+      (local.set $x (f64.abs (local.get $x)))
+      (local.set $y (f64.abs (local.get $y)))
+      (local.set $a (f64.max (local.get $x) (local.get $y)))
+      (local.set $b (f64.min (local.get $x) (local.get $y)))
+      (local.set $scale (f64.const 1))
+      ;; The condition is false when an operand is nan
+      (if (i32.eqz
+             (i32.and (f64.lt (local.get $a) (f64.const 0x1p510))
+                (f64.gt (local.get $b) (f64.const 0x1p-450))))
+         (then
+            ;; The result is infinite even if the other operand is nan
+            (if (i32.or (f64.eq (local.get $x) (f64.const inf))
+                   (f64.eq (local.get $y) (f64.const inf)))
+               (then (return (f64.const inf))))
+            ;; b zero or negligible, or an operand is nan
+            (if (i32.eqz
+                   (f64.gt (local.get $b)
+                      (f64.mul (local.get $a) (f64.const 0x1p-60))))
+               (then (return (f64.add (local.get $a) (local.get $b)))))
+            (if (f64.ge (local.get $a) (f64.const 0x1p510))
+               (then
+                  (local.set $a (f64.mul (local.get $a) (f64.const 0x1p-700)))
+                  (local.set $b (f64.mul (local.get $b) (f64.const 0x1p-700)))
+                  (local.set $scale (f64.const 0x1p700)))
+               (else
+                  (local.set $a (f64.mul (local.get $a) (f64.const 0x1p700)))
+                  (local.set $b (f64.mul (local.get $b) (f64.const 0x1p700)))
+                  (local.set $scale (f64.const 0x1p-700))))))
+      ;; a = ah + al, b = bh + bl (0x8000001 = 2^27 + 1)
+      (local.set $t (f64.mul (local.get $a) (f64.const 0x8000001)))
+      (local.set $ah
+         (f64.add (f64.sub (local.get $a) (local.get $t)) (local.get $t)))
+      (local.set $al (f64.sub (local.get $a) (local.get $ah)))
+      (local.set $a2 (f64.mul (local.get $a) (local.get $a)))
+      (local.set $t (f64.mul (local.get $b) (f64.const 0x8000001)))
+      (local.set $bh
+         (f64.add (f64.sub (local.get $b) (local.get $t)) (local.get $t)))
+      (local.set $bl (f64.sub (local.get $b) (local.get $bh)))
+      (local.set $b2 (f64.mul (local.get $b) (local.get $b)))
+      ;; Sum from the smallest term to the largest:
+      ;; (b^2 - b2) + (a^2 - a2) + b2 + a2
+      (f64.mul (local.get $scale)
+         (f64.sqrt
+            (f64.add
+               (f64.add
+                  (f64.add
+                     (f64.add
+                        (f64.add
+                           (f64.sub (f64.mul (local.get $bh) (local.get $bh))
+                              (local.get $b2))
+                           (f64.mul (f64.mul (f64.const 2) (local.get $bh))
+                              (local.get $bl)))
+                        (f64.mul (local.get $bl) (local.get $bl)))
+                     (f64.add
+                        (f64.add
+                           (f64.sub (f64.mul (local.get $ah) (local.get $ah))
+                              (local.get $a2))
+                           (f64.mul (f64.mul (f64.const 2) (local.get $ah))
+                              (local.get $al)))
+                        (f64.mul (local.get $al) (local.get $al))))
+                  (local.get $b2))
+               (local.get $a2)))))
+
+   ;; Same as above, for x and y single-precision values: their squares are
+   ;; exact and cannot overflow. The result remains to be rounded.
+   (func (export "caml_hypot_f32") (param $x f64) (param $y f64) (result f64)
+      (if (i32.or (f64.eq (f64.abs (local.get $x)) (f64.const inf))
+             (f64.eq (f64.abs (local.get $y)) (f64.const inf)))
+         (then (return (f64.const inf))))
+      (f64.sqrt
+         (f64.add (f64.mul (local.get $x) (local.get $x))
+            (f64.mul (local.get $y) (local.get $y)))))
+
    (func $ldexp (export "caml_ldexp_float")
       (param $x f64) (param $n i32) (result f64)
       (if (i32.gt_s (local.get $n) (i32.const 1023))

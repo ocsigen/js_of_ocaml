@@ -83,6 +83,7 @@
   the loop (`while(c){...}` rather than `for(;;){if(!c) break; ...}`)
   (#2667, #2672)
 * Runtime/Wasm: compute `mod_float` in Wasm rather than calling JavaScript (#2629)
+* Runtime/Wasm: compute `hypot` in Wasm rather than calling JavaScript (#NNNN)
 * Runtime/Wasm: parse short decimal floats without calling JavaScript (#2631)
 * Runtime/Wasm: faster decimal formatting of integers (#2631)
 * Runtime/Wasm: format integers in base 8 and 16 with shifts rather than

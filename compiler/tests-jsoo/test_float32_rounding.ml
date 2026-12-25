@@ -147,3 +147,38 @@ let%expect_test "of_int64" =
     4611686018427387903 5e800000
     -4611686018427387903 de800000
     |}]
+
+external hypot : float32 -> float32 -> float32 = "caml_hypot_float32_bytecode" "hypotf"
+[@@unboxed] [@@noalloc]
+
+let%expect_test "hypot" =
+  let f x = Sys.opaque_identity (of_string x) in
+  List.iter
+    (fun (x, y) -> Printf.printf "%s %s %08lx\n" x y (to_bits (hypot (f x) (f y))))
+    [ "3", "-4"
+    ; "0", "-0"
+    ; "3e38", "0"
+    ; (* the squares overflow or underflow in single precision *)
+      "3e30", "4e30"
+    ; "3e-30", "4e-30"
+    ; "3e38", "3e38"
+    ; "0x3p-149", "0x4p-149"
+    ; "inf", "nan"
+    ; "nan", "-inf"
+    ];
+  Printf.printf
+    "%b\n"
+    (Float.is_nan (Int32.float_of_bits (to_bits (hypot (f "nan") (f "1")))));
+  [%expect
+    {|
+    3 -4 40a00000
+    0 -0 00000000
+    3e38 0 7f61b1e6
+    3e30 4e30 727c6f7c
+    3e-30 4e-30 0ecad2f8
+    3e38 3e38 7f800000
+    0x3p-149 0x4p-149 00000005
+    inf nan 7f800000
+    nan -inf 7f800000
+    true
+    |}]

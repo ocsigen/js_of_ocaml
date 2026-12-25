@@ -277,6 +277,10 @@ module type S = sig
 
     val hypot : expression -> expression -> expression
 
+    val hypot_float32 : expression -> expression -> expression
+    (** The operands must be single-precision values (promoted to double
+        precision); the result is not rounded to single precision. *)
+
     val power : expression -> expression -> expression
 
     val fmod : expression -> expression -> expression

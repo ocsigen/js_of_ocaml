@@ -254,3 +254,62 @@ let%expect_test "float_of_string fast path" =
            1e-999999999 0x0p+0
            1e999999999 infinity
            |}]
+
+(* hypot is implemented in the Wasm runtime. The operands go through
+   [Sys.opaque_identity] to prevent constant folding. *)
+let hypot x y = Float.hypot (Sys.opaque_identity x) (Sys.opaque_identity y)
+
+let%expect_test "hypot, special values" =
+  let l = [ 0.; -0.; 1.; -1.; 5e-324; max_float; infinity; neg_infinity; nan ] in
+  List.iter
+    (fun x ->
+      List.iter
+        (fun y ->
+          let r = hypot x y in
+          if Float.is_nan r then print_string " nan" else Printf.printf " %.12g" r)
+        l;
+      print_newline ())
+    l;
+  [%expect
+    {|
+           0 0 1 1 4.94065645841e-324 1.79769313486e+308 inf inf nan
+           0 0 1 1 4.94065645841e-324 1.79769313486e+308 inf inf nan
+           1 1 1.41421356237 1.41421356237 1 1.79769313486e+308 inf inf nan
+           1 1 1.41421356237 1.41421356237 1 1.79769313486e+308 inf inf nan
+           4.94065645841e-324 4.94065645841e-324 1 1 4.94065645841e-324 1.79769313486e+308 inf inf nan
+           1.79769313486e+308 1.79769313486e+308 1.79769313486e+308 1.79769313486e+308 1.79769313486e+308 inf inf inf nan
+           inf inf inf inf inf inf inf inf inf
+           inf inf inf inf inf inf inf inf inf
+           nan nan nan nan nan nan inf inf nan
+           |}]
+
+(* Pythagorean triples, scaled over the whole range: the result is exact,
+   except when it is subnormal. JavaScript's Math.hypot may be off by one or
+   two ulps, hence the tolerance. *)
+let%expect_test "hypot, scaled triples" =
+  let failures = ref 0 in
+  let check x y z =
+    let r = hypot x y in
+    if not (Float.abs (r -. z) <= z *. 0x1p-51)
+    then (
+      incr failures;
+      Printf.printf "hypot %h %h = %h instead of %h\n" x y r z)
+  in
+  List.iter
+    (fun (a, b, c) ->
+      for e = -1074 to 1000 do
+        let s x = ldexp x e in
+        check (s a) (s b) (s c);
+        check (s (-.b)) (s a) (s c)
+      done)
+    [ 3., 4., 5.; 5., 12., 13.; 20., 21., 29.; 1023., 64., 1025.; 693., 1924., 2045. ];
+  (* One operand much larger than the other *)
+  for e = -1074 to 1023 do
+    let x = ldexp 1. e in
+    check x 0. x;
+    check 0. x x;
+    if e > -1000 then check x (ldexp 1. (e - 70)) x;
+    if e > -1000 then check (ldexp 1. (e - 30)) x x
+  done;
+  Printf.printf "%d failures\n" !failures;
+  [%expect {| 0 failures |}]

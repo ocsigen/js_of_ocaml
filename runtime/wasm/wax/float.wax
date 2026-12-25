@@ -1292,6 +1292,63 @@ fn caml_fmod_f64(x: f64, y: f64) -> f64 {
     );
 }
 
+// sqrt(x^2 + y^2), with an error below 1 ulp. The squares are computed
+// with their rounding errors (Dekker's algorithm: each operand is split
+// into two halves of at most 27 bits), as in musl. This needs the
+// operands to be scaled when they are very large or very small.
+#[export]
+fn caml_hypot_f64(x: f64, y: f64) -> f64 {
+    x = x.abs();
+    y = y.abs();
+    let a = x.max(y);
+    let b = x.min(y);
+    let scale: f64 = 1;
+    // The condition is false when an operand is nan
+    if !((a < 0x1p510) & (b > 0x1p-450)) {
+        // The result is infinite even if the other operand is nan
+        if (x == inf) | (y == inf) {
+            return inf;
+        }
+        // b zero or negligible, or an operand is nan
+        if !(b > a * 0x1p-60) {
+            return a + b;
+        }
+        if a >= 0x1p510 {
+            a *= 0x1p-700;
+            b *= 0x1p-700;
+            scale = 0x1p700;
+        } else {
+            a *= 0x1p700;
+            b *= 0x1p700;
+            scale = 0x1p-700;
+        }
+    }
+    // a = ah + al, b = bh + bl (0x8000001 = 2^27 + 1)
+    let t = a * 0x8000001;
+    let ah = a - t + t;
+    let al = a - ah;
+    let a2 = a * a;
+    t = b * 0x8000001;
+    let bh = b - t + t;
+    let bl = b - bh;
+    let b2 = b * b;
+    // Sum from the smallest term to the largest:
+    // (b^2 - b2) + (a^2 - a2) + b2 + a2
+    scale
+        * (bh * bh - b2 + 2 * bh * bl + bl * bl + (ah * ah - a2 + 2 * ah * al + al * al) + b2
+               + a2).sqrt();
+}
+
+// Same as above, for x and y single-precision values: their squares are
+// exact and cannot overflow. The result remains to be rounded.
+#[export]
+fn caml_hypot_f32(x: f64, y: f64) -> f64 {
+    if (x.abs() == inf) | (y.abs() == inf) {
+        return inf;
+    }
+    (x * x + y * y).sqrt();
+}
+
 #[export = "caml_ldexp_float"]
 fn ldexp(x: f64, n: i32) -> f64 {
     if n >s 1023 {

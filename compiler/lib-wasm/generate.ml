@@ -1419,7 +1419,7 @@ module Generate (Target : Target_sig.S) = struct
       "caml_hypot_float32_bytecode"
       `Pure
       ~typ:float32_u
-      (lift_float_bin_op Math.hypot);
+      (lift_float_bin_op Math.hypot_float32);
     register_arith_bin_prim
       "caml_fmod_float32_bytecode"
       `Pure
