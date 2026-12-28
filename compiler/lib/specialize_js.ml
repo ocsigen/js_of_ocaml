@@ -296,14 +296,6 @@ let specialize_string_concat opt_count l =
          ; Let (bytes, Prim (Extern ("caml_bytes_of_string", None), [ Pv str ]))
          ])
 
-let idx_equal (v1, c1) (v2, c2) =
-  Code.Var.equal v1 v2
-  &&
-  match c1, c2 with
-  | `Cst a, `Cst b -> Targetint.equal a b
-  | `Var a, `Var b -> Code.Var.equal a b
-  | `Cst _, `Var _ | `Var _, `Cst _ -> false
-
 let indexing_primitives l =
   let h = String.Hashtbl.create 16 in
   List.iter l ~f:(fun prim ->
@@ -359,12 +351,13 @@ let make_vect x y constant acc =
   :: acc
 
 let specialize_instrs ~target ~named_value_lookups_known opt_count info l =
-  let rec aux info checks l acc =
+  let rec aux info l acc =
     match l with
     | [] -> List.rev acc
     | i :: r -> (
-        (* We make bound checking explicit. Then, we can remove duplicated
-           bound checks. Also, it appears to be more efficient to inline
+        (* We make bound checking explicit. Then, the range analysis can
+           remove the checks which are not needed, in particular duplicated
+           ones (see [Bound_checks]). Also, it appears to be more efficient to inline
            the array access. The bound checking function returns the array,
            which allows to produce more compact code. *)
         match i with
@@ -381,7 +374,7 @@ let specialize_instrs ~target ~named_value_lookups_known opt_count info l =
               :: Let (x, Prim (Extern (access, None), [ y; Pv z' ]))
               :: r
             in
-            aux info checks r acc
+            aux info r acc
         | Let
             ( x
             , Prim
@@ -392,14 +385,6 @@ let specialize_instrs ~target ~named_value_lookups_known opt_count info l =
                        | "caml_array_get_addr" ) as prim)
                     , hint )
                 , [ Pv y; z ] ) ) ->
-            let idx =
-              match the_int info z with
-              | Some idx -> `Cst idx
-              | None -> (
-                  match z with
-                  | Pv z -> `Var z
-                  | Pc _ -> assert false)
-            in
             let instr y =
               let prim =
                 match prim with
@@ -415,26 +400,19 @@ let specialize_instrs ~target ~named_value_lookups_known opt_count info l =
               in
               Let (x, Prim (prim, [ Pv y; z ]))
             in
-            if List.mem ~eq:idx_equal (y, idx) checks
-            then (
-              incr opt_count;
-              let acc = instr y :: acc in
-              aux info checks r acc)
-            else
-              let check =
-                match prim with
-                | "caml_array_get" -> "caml_check_bound_gen"
-                | "caml_array_get_float" | "caml_floatarray_get" ->
-                    "caml_check_bound_float"
-                | "caml_array_get_addr" -> "caml_check_bound"
-                | _ -> assert false
-              in
-              let y' = Code.Var.fresh () in
-              incr opt_count;
-              let acc =
-                instr y' :: Let (y', Prim (Extern (check, None), [ Pv y; z ])) :: acc
-              in
-              aux info ((y, idx) :: checks) r acc
+            let check =
+              match prim with
+              | "caml_array_get" -> "caml_check_bound_gen"
+              | "caml_array_get_float" | "caml_floatarray_get" -> "caml_check_bound_float"
+              | "caml_array_get_addr" -> "caml_check_bound"
+              | _ -> assert false
+            in
+            let y' = Code.Var.fresh () in
+            incr opt_count;
+            let acc =
+              instr y' :: Let (y', Prim (Extern (check, None), [ Pv y; z ])) :: acc
+            in
+            aux info r acc
         | Let (x, Prim (Extern (prim, _), [ y; z; w ]))
           when String.Hashtbl.mem setters prim ->
             incr opt_count;
@@ -448,7 +426,7 @@ let specialize_instrs ~target ~named_value_lookups_known opt_count info l =
               :: Let (x, Prim (Extern (setter, None), [ y; Pv z'; w ]))
               :: r
             in
-            aux info checks r acc
+            aux info r acc
         | Let
             ( x
             , Prim
@@ -459,14 +437,6 @@ let specialize_instrs ~target ~named_value_lookups_known opt_count info l =
                        | "caml_array_set_addr" ) as prim)
                     , _ )
                 , [ Pv y; z; t ] ) ) ->
-            let idx =
-              match the_int info z with
-              | Some idx -> `Cst idx
-              | None -> (
-                  match z with
-                  | Pv z -> `Var z
-                  | Pc _ -> assert false)
-            in
             let instr y =
               let prim =
                 match prim with
@@ -478,46 +448,39 @@ let specialize_instrs ~target ~named_value_lookups_known opt_count info l =
               in
               Let (x, Prim (Extern (prim, None), [ Pv y; z; t ]))
             in
-            if List.mem ~eq:idx_equal (y, idx) checks
-            then (
-              incr opt_count;
-              let acc = instr y :: acc in
-              aux info checks r acc)
-            else
-              let check =
-                match prim with
-                | "caml_array_set" -> "caml_check_bound_gen"
-                | "caml_array_set_float" | "caml_floatarray_set" ->
-                    "caml_check_bound_float"
-                | "caml_array_set_addr" -> "caml_check_bound"
-                | _ -> assert false
-              in
-              let y' = Code.Var.fresh () in
-              let acc =
-                instr y' :: Let (y', Prim (Extern (check, None), [ Pv y; z ])) :: acc
-              in
-              incr opt_count;
-              aux info ((y, idx) :: checks) r acc
+            let check =
+              match prim with
+              | "caml_array_set" -> "caml_check_bound_gen"
+              | "caml_array_set_float" | "caml_floatarray_set" -> "caml_check_bound_float"
+              | "caml_array_set_addr" -> "caml_check_bound"
+              | _ -> assert false
+            in
+            let y' = Code.Var.fresh () in
+            let acc =
+              instr y' :: Let (y', Prim (Extern (check, None), [ Pv y; z ])) :: acc
+            in
+            incr opt_count;
+            aux info r acc
         | Let (x, Prim (Extern ("caml_make_unboxed_int32_vect_bytecode", _), [ y ])) ->
             incr opt_count;
-            aux info checks r (make_vect x y (Int32 0l) acc)
+            aux info r (make_vect x y (Int32 0l) acc)
         | Let (x, Prim (Extern ("caml_make_unboxed_int64_vect_bytecode", _), [ y ])) ->
             incr opt_count;
-            aux info checks r (make_vect x y (Int64 0L) acc)
+            aux info r (make_vect x y (Int64 0L) acc)
         | Let (x, Prim (Extern ("caml_make_unboxed_nativeint_vect_bytecode", _), [ y ]))
           ->
             incr opt_count;
-            aux info checks r (make_vect x y (NativeInt 0l) acc)
+            aux info r (make_vect x y (NativeInt 0l) acc)
         | Let (x, Prim (Extern ("caml_make_unboxed_float32_vect_bytecode", _), [ y ])) ->
             incr opt_count;
-            aux info checks r (make_vect x y (Float32 0L) acc)
+            aux info r (make_vect x y (Float32 0L) acc)
         | _ ->
             let i =
               specialize_instr ~target ~named_value_lookups_known opt_count info i
             in
-            aux info checks r (i :: acc))
+            aux info r (i :: acc))
   in
-  aux info [] l []
+  aux info l []
 
 let specialize_all_instrs ~target ~named_value_lookups_known opt_count info p =
   let blocks =
