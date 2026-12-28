@@ -112,6 +112,14 @@ type t =
   ; fast : bool
         (** A single pass over the variables, without fixpoint: the range of
             a variable which is read before being computed is unknown *)
+  ; wild : bool
+        (** In JavaScript, a value of type [int] which was not computed by
+            the generated code (the result of an external function, a
+            field of a value coming from JavaScript) is a number which may
+            be outside the range of integers; see [normalized] *)
+  ; integer_params : BitSet.t
+        (** The block parameters which only receive integers computed by
+            the generated code, see [normalized] *)
   ; incremented : BitSet.t
         (** The blocks whose first field may be modified by an [Offset_ref]:
             the global flow analysis does not consider this as a mutation,
@@ -240,6 +248,95 @@ let gf_approx st x : Global_flow.approx =
       Var.Tbl.get info.info_approximation x
   | Some _ | None -> Top
 
+(* The arithmetic operations which may overflow: [arith_prim] only returns
+   a range for them when they do not ([norm], or an exact result) *)
+let may_overflow_prim name =
+  match name with
+  | "%int_add"
+  | "%int_sub"
+  | "%int_neg"
+  | "%int_mul"
+  | "%direct_int_mul"
+  | "%int_div"
+  | "%direct_int_div"
+  | "%int_lsl" -> true
+  | _ -> false
+
+let is_arith_prim name =
+  may_overflow_prim name
+  ||
+  match name with
+  | "%int_mod"
+  | "%direct_int_mod"
+  | "%int_and"
+  | "%int_or"
+  | "%int_xor"
+  | "%int_lsr"
+  | "%int_asr" -> true
+  | _ -> false
+
+(* The other primitives whose result is an integer within a known range
+   (see [extern_range]) *)
+let int_result_prim name =
+  match name with
+  | "caml_string_get"
+  | "caml_string_unsafe_get"
+  | "caml_bytes_get"
+  | "caml_bytes_unsafe_get"
+  | "caml_int_compare"
+  | "caml_float_compare"
+  | "caml_int32_compare"
+  | "caml_int64_compare"
+  | "caml_nativeint_compare"
+  | "caml_equal"
+  | "caml_notequal"
+  | "caml_lessthan"
+  | "caml_lessequal"
+  | "caml_greaterthan"
+  | "caml_greaterequal"
+  | "caml_string_equal"
+  | "caml_string_notequal"
+  | "caml_ml_string_length"
+  | "caml_ml_bytes_length" -> true
+  | _ -> false
+
+(* Whether the value of [x] is known to be an integer within the range of
+   integers: either its range is known, or it is computed by the generated
+   code, which normalizes the result of arithmetic operations. This always
+   holds in Wasm. In JavaScript, any other value of type [int] may be any
+   number ([st.wild]): an external function can return a length or an
+   offset of [2^31] or more. Then, we cannot assume that such a value is
+   between [min_int] and [max_int], and the operations which convert their
+   operands to 32-bit integers (shifts, bitwise operations, unsigned
+   comparisons) do not see its actual value. Comparisons still hold for the
+   actual value: a fact gives a bound on its side only. *)
+let integer_def st x =
+  Var.idx x < Array.length st.defs
+  &&
+  match st.defs.(Var.idx x) with
+  | Expr_def (Constant (Int _), _) -> true
+  | Expr_def (Prim (Extern (name, _), _), _) -> is_arith_prim name || int_result_prim name
+  | Expr_def (Prim ((Vectlength _ | Not | IsInt _ | Eq _ | Neq _ | Lt | Le | Ult), _), _)
+    -> true
+  | Param_def _ -> BitSet.mem st.integer_params (Var.idx x)
+  | Expr_def _ | Other -> false
+
+let normalized st x =
+  (not st.wild)
+  ||
+  match Var.Tbl.get st.ranges x with
+  | Bot | Range _ -> true
+  | Top | Tuple _ -> integer_def st x
+
+(* No bound is known on a value which is not normalized *)
+let unbounded = Range (Int64.min_int, Int64.max_int)
+
+(* Whether a range can be the range of an integer *)
+let in_target st r =
+  match r with
+  | Range (l, h) -> Int64.(l >= st.min_t && h <= st.max_t)
+  | Bot | Top | Tuple _ -> true
+
 let bound_range st b =
   match b with
   | B_const c -> Range (c, c)
@@ -253,22 +350,39 @@ let apply_constr st r c =
       (* Comparisons are between integers: a bound of unknown range is
          still within the range of integers, so that [x < b] implies
          [x < max_int] *)
+      (* A fact only bounds one side of a range. When no range is known
+         for [x] ([Top]), it is an integer, see [refine_raw]. *)
+      let lo, hi =
+        match r with
+        | Range _ -> Int64.min_int, Int64.max_int
+        | Bot | Top | Tuple _ -> st.min_t, st.max_t
+      in
+      (* A bound of unknown range is an integer when it is normalized *)
+      let integer b =
+        match b with
+        | B_const _ -> true
+        | B_var z -> normalized st z
+      in
       let upper b f =
         match bound_range st b with
         | Bot -> Bot
         | Tuple _ -> r
-        | Top -> meet r (Range (st.min_t, f st.min_t st.max_t))
-        | Range (l, h) -> meet r (Range (st.min_t, f l h))
+        | Top -> if integer b then meet r (Range (lo, f st.min_t st.max_t)) else r
+        | Range (l, h) -> meet r (Range (lo, f l h))
       in
       let lower b f =
         match bound_range st b with
         | Bot -> Bot
         | Tuple _ -> r
-        | Top -> meet r (Range (f st.min_t st.max_t, st.max_t))
-        | Range (l, h) -> meet r (Range (f l h, st.max_t))
+        | Top -> if integer b then meet r (Range (f st.min_t st.max_t, hi)) else r
+        | Range (l, h) -> meet r (Range (f l h, hi))
       in
       match c with
-      | Within (l, h) -> meet r (Range (l, h))
+      | Within (l, h) ->
+          (* A bound check converts the index to an unsigned 32-bit
+             integer: it tells nothing about a number which may be outside
+             the range of integers *)
+          if in_target st r then meet r (Range (l, h)) else r
       | In_bounds _ | Min_length _ -> r
       | Lt b -> upper b (fun _ h -> Int64.pred h)
       | Le b -> upper b (fun _ h -> h)
@@ -291,7 +405,10 @@ let apply_constr st r c =
           (* [x <u b] implies [0 <= x < b] when [b] is non-negative *)
           match bound_range st b with
           | Bot -> Bot
-          | Range (l, h) when Int64.(l >= 0L) -> meet r (Range (0L, Int64.pred h))
+          | Range (l, h) when Int64.(l >= 0L) && in_target st r ->
+              (* The comparison converts its operands to unsigned 32-bit
+                 integers *)
+              meet r (Range (0L, Int64.pred h))
           | Top | Range _ | Tuple _ -> r))
 
 let constrs env y = Var.Map.find_opt y env.facts |> Option.value ~default:[]
@@ -334,7 +451,7 @@ let shifted_facts st env z =
 (* Whether [z + k] does not wrap around when [z] is within range [r] *)
 let exact_offset st r k =
   match r with
-  | Range (l, h) -> Int64.(add l k >= st.min_t && add h k <= st.max_t)
+  | Range (l, h) -> in_target st r && Int64.(add l k >= st.min_t && add h k <= st.max_t)
   | Bot | Top | Tuple _ -> false
 
 (* The range of [y] where the facts [env] hold. We start from the range of
@@ -346,8 +463,13 @@ let exact_offset st r k =
    facts about [y] are applied first since they can narrow its range enough
    for this to hold. The bounds of the facts are taken with their own range
    ([get]), which is not refined. *)
-let refine st env y =
-  let r = List.fold_left ~f:(apply_constr st) ~init:(get st y) (constrs env y) in
+let refine_raw st env y =
+  let init =
+    match get st y with
+    | Top when not (normalized st y) -> unbounded
+    | r -> r
+  in
+  let r = List.fold_left ~f:(apply_constr st) ~init (constrs env y) in
   List.fold_left
     ~f:(fun r (_, k, cs) ->
       match r with
@@ -364,6 +486,13 @@ let refine st env y =
       | Bot | Range _ | Top | Tuple _ -> r)
     ~init:r
     (shifted_facts st env y)
+
+(* The range of [y] where the facts [env] hold, as an integer: unknown if
+   [y] is not normalized and the facts do not bound it on both sides (see
+   [refine_raw]). *)
+let refine st env y =
+  let r = refine_raw st env y in
+  if in_target st r then r else Top
 
 let arg_range st env a =
   match a with
@@ -468,33 +597,6 @@ let arith_prim st name rs =
         let k = Int64.to_int k in
         norm st (Int64.shift_left a k) (Int64.shift_left b k)
     | _ -> Top
-
-(* The arithmetic operations which may overflow: [arith_prim] only returns
-   a range for them when they do not ([norm], or an exact result) *)
-let may_overflow_prim name =
-  match name with
-  | "%int_add"
-  | "%int_sub"
-  | "%int_neg"
-  | "%int_mul"
-  | "%direct_int_mul"
-  | "%int_div"
-  | "%direct_int_div"
-  | "%int_lsl" -> true
-  | _ -> false
-
-let is_arith_prim name =
-  may_overflow_prim name
-  ||
-  match name with
-  | "%int_mod"
-  | "%direct_int_mod"
-  | "%int_and"
-  | "%int_or"
-  | "%int_xor"
-  | "%int_lsr"
-  | "%int_asr" -> true
-  | _ -> false
 
 let extern_range st name args =
   if is_arith_prim name
@@ -611,6 +713,22 @@ let eval_expr st env x e =
       match get st y with
       | Tuple (t, m) -> Tuple (Array.make (Array.length t) Top, m)
       | (Bot | Range _ | Top) as r -> r)
+  | Prim (Extern (("%int_div" | "%direct_int_div"), _), args)
+    when List.exists
+           ~f:(fun a ->
+             match a with
+             | Pv y -> (
+                 (not (normalized st y))
+                 &&
+                 match refine st env y with
+                 | Top -> true
+                 | Bot | Range _ | Tuple _ -> false)
+             | Pc _ -> false)
+           args ->
+      (* The operands are divided as numbers. The other operations either
+         convert their operands to 32-bit integers first, or may overflow
+         when the range of an operand is unknown. *)
+      Top
   | Prim (Extern _, args) -> operation_range st e (List.map ~f:(arg_range st env) args)
   | Prim ((Not | IsInt _ | Eq _ | Neq _ | Lt | Le | Ult), _) ->
       (* Booleans are the integers 0 and 1, and [Bool.to_int] is the identity,
@@ -960,16 +1078,54 @@ let compute st x =
   | Expr_def (e, env) -> eval_expr st env x e
   | Param_def l -> (
       let bound = counter_bound st x l in
+      (* Whether all the values of [x] are integers: its arguments are
+         normalized, or bounded on both sides *)
+      let integer_bound =
+        match bound with
+        | Some (hi, _, _, _) -> normalized st hi
+        | None -> false
+      in
+      (* The range of an argument. An initial value [y] of a counter going
+         up is at most its bound [hi] (see [counter_bound]), which is at
+         most [max_int] when it is an integer: [y] is then within the range
+         of integers as soon as a fact bounds it from below. Similarly for a
+         counter going down. *)
+      let arg_range (y, env) =
+        match edge_arg_range st env y, bound with
+        | Top, Some (_, dir, _, _) when integer_bound && not (normalized st y) -> (
+            match dir, refine_raw st env y with
+            | `Up, Range (l, _) when Int64.(l >= st.min_t) -> Range (l, st.max_t)
+            | `Down, Range (_, h) when Int64.(h <= st.max_t) -> Range (st.min_t, h)
+            | _ -> Top)
+        | r, _ -> r
+      in
+      (* Whether all the values of [x] are integers: its arguments are
+         normalized, or bounded on both sides *)
+      let integer_args =
+        (not st.wild)
+        || List.for_all
+             ~f:(fun ((y, _) as e) ->
+               normalized st y
+               ||
+               match arg_range e with
+               | Bot | Range _ -> true
+               | Top | Tuple _ -> false)
+             l
+      in
+      (* The steps of the counter only stay clear of [max_int] and
+         [min_int] when the counter and its bound are integers *)
+      let tame = integer_args && (integer_bound || Option.is_none bound) in
       let arg (y, env) =
         match bound with
-        | Some (_, dir, 0L, _) when st.fast && Poly.equal (counter_step st x y) (Some dir)
-          ->
+        | Some (_, dir, 0L, _)
+          when tame && st.fast && Poly.equal (counter_step st x y) (Some dir) ->
             (* Without fixpoint, the range of [x] is not known yet. The
                counter moves from its initial values towards [hi] without
                going past it, so its steps only extend its range up to
                [hi] (see below). *)
             Bot
-        | Some (_, dir, 0L, _) when Poly.equal (counter_step st x y) (Some dir) -> (
+        | Some (_, dir, 0L, _) when tame && Poly.equal (counter_step st x y) (Some dir)
+          -> (
             (* The counter remains at most [hi], and differs from [hi]
                when it is incremented: it is less than [max_int] there,
                so that [x + 1] does not overflow, even when the range of
@@ -984,11 +1140,11 @@ let compute st x =
                 meet (refine st env y) (Range (Int64.add l step, Int64.add h step))
             | Bot -> Bot
             | Top | Tuple _ -> edge_arg_range st env y)
-        | Some _ | None -> edge_arg_range st env y
+        | Some _ | None -> arg_range (y, env)
       in
       let r = List.fold_left ~f:(fun acc e -> join acc (arg e)) ~init:Bot l in
       let r =
-        if st.fast
+        if st.fast && tame
         then
           match bound, r with
           | Some (_, `Up, 0L, _), Range (l, _) -> Range (l, st.max_t)
@@ -998,6 +1154,9 @@ let compute st x =
       in
       match bound with
       | None -> r
+      | Some _ when not integer_args ->
+          (* The counter is at most [hi + c], but it may not be an integer *)
+          r
       | Some (hi, dir, c, inv) -> (
           let hi_range =
             match inv with
@@ -1321,9 +1480,12 @@ let upper_bounds st ~nonneg ?range env z =
         | Lt (B_var v) -> Some (v, -1L)
         | Le (B_var v) | Eq (B_var v) -> Some (v, 0L)
         | Ult (B_var v) -> (
-            (* [z <u v] implies [z < v] when [v] is nonnegative *)
+            (* [z <u v] implies [z < v] when [v] is nonnegative, and [z] is
+               an integer: the comparison converts its operands to unsigned
+               32-bit integers *)
             match refine st env v with
-            | Range (l, _) when Int64.(l >= 0L) -> Some (v, -1L)
+            | Range (l, _) when Int64.(l >= 0L) && in_target st (refine_raw st env z) ->
+                Some (v, -1L)
             | Range _ | Bot | Top | Tuple _ -> None)
         | Lt (B_const _)
         | Le (B_const _)
@@ -1793,9 +1955,12 @@ let valid_index st ~at:x ~obj i =
         | Pv _ | Pc _ ->
             List.fold_left
               ~f:(fun (l, h) (z, k) ->
-                match refine st env z with
+                (* A fact may bound a single side of an index which is not
+                   normalized *)
+                match refine_raw st env z with
                 | Range (l', h') ->
-                    Int64.max l (Int64.add l' k), Int64.min h (Int64.add h' k)
+                    ( (if Int64.(l' < st.min_t) then l else Int64.max l (Int64.add l' k))
+                    , if Int64.(h' > st.max_t) then h else Int64.min h (Int64.add h' k) )
                 | Bot | Top | Tuple _ -> l, h)
               ~init:(Int64.min_int, Int64.max_int)
               terms
@@ -1866,6 +2031,11 @@ let analyse ~fast ~global_flow p =
     ; dom_intervals = Addr.Hashtbl.create 128
     ; global_flow
     ; fast
+    ; wild =
+        (match Config.target () with
+        | `JavaScript -> true
+        | `Wasm -> false)
+    ; integer_params = BitSet.create' n
     ; incremented = BitSet.create' n
     ; reps = Array.make n (-1)
     ; lengths = Var.Hashtbl.create 128
@@ -2092,6 +2262,39 @@ let analyse ~fast ~global_flow p =
   Array.iteri
     ~f:(fun i l -> if not (List.is_empty l) then st.defs.(i) <- Param_def l)
     param_defs;
+  if st.wild
+  then (
+    (* A block parameter is an integer when all its arguments are: we start
+       from all the parameters, and remove the ones with an argument which
+       is not an integer, until no more is found *)
+    let users = Array.make n [] in
+    let stack = ref [] in
+    let remove i =
+      if BitSet.mem st.integer_params i
+      then (
+        BitSet.unset st.integer_params i;
+        stack := i :: !stack)
+    in
+    Array.iteri
+      ~f:(fun i l -> if not (List.is_empty l) then BitSet.set st.integer_params i)
+      param_defs;
+    Array.iteri
+      ~f:(fun i l ->
+        List.iter
+          ~f:(fun (y, _) ->
+            match st.defs.(Var.idx y) with
+            | Param_def _ -> users.(Var.idx y) <- i :: users.(Var.idx y)
+            | Expr_def _ | Other -> if not (integer_def st y) then remove i)
+          l)
+      param_defs;
+    while
+      match !stack with
+      | [] -> false
+      | i :: rem ->
+          stack := rem;
+          List.iter ~f:remove users.(i);
+          true
+    do () done);
   let order = List.rev !order in
   if fast
   then (

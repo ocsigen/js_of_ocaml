@@ -428,7 +428,7 @@ let add_substitute =
     function add_substitute(b, f, s){
      var lim$1 = caml_ml_string_length(s), previous = 32, i$4 = 0;
      while(i$4 < lim$1){
-      var previous$0 = runtime.caml_string_get(s, i$4);
+      var previous$0 = caml_string_get(s, i$4);
       if(36 === previous$0)
        if(92 === previous){
         caml_call2(add_char, b, previous$0);
@@ -439,7 +439,7 @@ let add_substitute =
        else{
         var start$0 = i$4 + 1 | 0;
         if(lim$1 <= start$0) caml_raise_exn(Stdlib[8]);
-        var opening = caml_string_unsafe_get(s, start$0);
+        var opening = caml_string_get(s, start$0);
         a:
         {
          if(40 !== opening && 123 !== opening){

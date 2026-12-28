@@ -657,30 +657,35 @@ one, which removes fewer checks, is used with `--opt 1`.
   $ wasm_of_ocaml compile --debug stats removed.cmo -o removed.wasmo 2>&1 | grep 'bound checks'
   Stats - bound checks removed: 69 arrays, 8 strings, 1 bigarrays
 
-The JavaScript backend removes the same checks. Bigarray accesses are only
-specialized with the bytecode hints of OCaml 5.6, so that their number
-depends on the OCaml version (see `bound_checks_hints.t`).
+The JavaScript backend removes the same checks, except for two of them. In
+JavaScript, an integer which is not computed by the generated code (here, a
+function parameter) may be any number, so that a fact only bounds it on one
+side: the analysis does not track such a bound through a loop whose bound
+is a parameter (`bound_below_length`) or through an assignment
+(`assigned_index`). Bigarray accesses are only specialized with the
+bytecode hints of OCaml 5.6, so that their number depends on the OCaml
+version (see `bound_checks_hints.t`).
 
-  $ js_of_ocaml compile --opt 2 --debug stats --debug bound-checks removed.cmo -o removed.js 2>&1 | grep ': kept'
-  [1]
+  $ js_of_ocaml compile --opt 2 --debug stats --debug bound-checks removed.cmo -o removed.js 2>&1 | grep -c ': kept'
+  2
   $ js_of_ocaml compile --opt 2 --debug stats removed.cmo -o removed.js 2>&1 | grep 'bound checks' | sed 's/, [0-9]* bigarrays//'
-  Stats - bound checks removed: 75 arrays, 8 strings
+  Stats - bound checks removed: 73 arrays, 8 strings
   $ js_of_ocaml compile --opt 2 --debug bound-checks kept.cmo -o kept.js 2>&1 | grep -c ': removed'
   0
   [1]
   $ js_of_ocaml compile --debug stats removed.cmo -o removed.js 2>&1 | grep 'bound checks'
-  Stats - bound checks removed: 69 arrays, 8 strings, 0 bigarrays
+  Stats - bound checks removed: 67 arrays, 8 strings, 0 bigarrays
 
 With effect handlers, the analysis runs on the program after the CPS
 transformation. Still, no check of `kept.ml` is removed.
 
   $ js_of_ocaml compile --opt 2 --effects=cps --debug stats removed.cmo -o removed.js 2>&1 | grep 'bound checks' | sed 's/, [0-9]* bigarrays//'
-  Stats - bound checks removed: 72 arrays, 8 strings
+  Stats - bound checks removed: 71 arrays, 8 strings
   $ js_of_ocaml compile --opt 2 --effects=cps --debug bound-checks kept.cmo -o kept.js 2>&1 | grep -c ': removed'
   0
   [1]
   $ js_of_ocaml compile --opt 2 --effects=double-translation --debug stats removed.cmo -o removed.js 2>&1 | grep 'bound checks' | sed 's/, [0-9]* bigarrays//'
-  Stats - bound checks removed: 75 arrays, 8 strings
+  Stats - bound checks removed: 73 arrays, 8 strings
   $ js_of_ocaml compile --opt 2 --effects=double-translation --debug bound-checks kept.cmo -o kept.js 2>&1 | grep -c ': removed'
   0
   [1]

@@ -2,3 +2,7 @@ character above 255: Invalid_argument index out of bounds
 table size: 256
 large bytes: Invalid_argument Bytes.create
 large bigarray: Invalid_argument Bigarray.create: dimension too large
+shift of a large integer: Invalid_argument index out of bounds
+division of a large integer: Invalid_argument index out of bounds
+sign of a small integer: Invalid_argument index out of bounds
+large index: Invalid_argument index out of bounds
