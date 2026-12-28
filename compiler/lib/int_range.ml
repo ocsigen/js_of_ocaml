@@ -71,6 +71,9 @@ type constr =
   | Ult of bound
   | Within of int64 * int64
   | In_bounds of Var.t  (** A valid index of this array or string *)
+  | Min_length of int64
+      (** An array or string of at least this length: an access with a
+          constant index was checked *)
 
 (* The facts known at a program point *)
 type env =
@@ -262,7 +265,7 @@ let apply_constr st r c =
       in
       match c with
       | Within (l, h) -> meet r (Range (l, h))
-      | In_bounds _ -> r
+      | In_bounds _ | Min_length _ -> r
       | Lt b -> upper b (fun _ h -> Int64.pred h)
       | Le b -> upper b (fun _ h -> h)
       | Gt b -> lower b (fun l _ -> Int64.succ l)
@@ -654,7 +657,7 @@ let guard_bounds env x =
       | Le (B_const _)
       | Gt (B_const _)
       | Ge (B_const _)
-      | Eq _ | Ult _ | Within _ | In_bounds _ -> None)
+      | Eq _ | Ult _ | Within _ | In_bounds _ | Min_length _ -> None)
     (constrs env x)
 
 (* The step of the argument [y] of a loop counter [x], if [y] is [x + 1] or
@@ -900,7 +903,8 @@ let decreasing_counter_candidates st x l =
                | Le (B_var _) | Lt (B_var _) -> true
                | Le (B_const _)
                | Lt (B_const _)
-               | Gt _ | Ge _ | Eq _ | Ne _ | Ult _ | Within _ | In_bounds _ -> false)
+               | Gt _ | Ge _ | Eq _ | Ne _ | Ult _ | Within _ | In_bounds _ | Min_length _
+                 -> false)
              (constrs env y)
       in
       (* [c] implies [c'] *)
@@ -1304,7 +1308,7 @@ let upper_bounds st ~nonneg ?range env z =
         | Le (B_const _)
         | Eq (B_const _)
         | Ult (B_const _)
-        | Gt _ | Ge _ | Ne _ | Within _ | In_bounds _ -> None)
+        | Gt _ | Ge _ | Ne _ | Within _ | In_bounds _ | Min_length _ -> None)
       cs
   in
   let direct cs = List.map ~f:(fun (v, c) -> v, c, None) (direct cs) in
@@ -1399,7 +1403,7 @@ let dependencies st x =
         | Eq (B_const _)
         | Ne (B_const _)
         | Ult (B_const _)
-        | Within _ | In_bounds _ -> acc)
+        | Within _ | In_bounds _ | Min_length _ -> acc)
       ~init:acc
       cs
   in
@@ -1600,7 +1604,7 @@ let thresholds st x =
         let l =
           match c with
           | Within (l, h) -> [ l; h ]
-          | In_bounds _ -> []
+          | In_bounds _ | Min_length _ -> []
           | Lt b | Le b | Gt b | Ge b | Eq b | Ne b | Ult b -> (
               match bound_range st b with
               | Range (l, h) ->
@@ -1787,6 +1791,15 @@ let valid_index st ~at:x ~obj i =
           ~init:(min_length st ~accessed obj |> Option.value ~default:0L)
           (length_vars st env obj)
       in
+      let min_length =
+        List.fold_left
+          ~f:(fun m c ->
+            match c with
+            | Min_length n -> Int64.max m n
+            | _ -> m)
+          ~init:min_length
+          (constrs env obj)
+      in
       let upper_bounds ?range z =
         upper_bounds st ~nonneg:(fun w -> is_length st ~obj w) ?range env z
       in
@@ -1911,14 +1924,39 @@ let f ~global_flow_state ~global_flow_info p =
                       i
                       (In_bounds (rep st a))
                   in
+                  (* A checked access with the constant index [c]: the
+                     length is at least [c + 1] *)
+                  let longer a c env =
+                    let c = int_constant c in
+                    if Int64.(c >= 0L)
+                    then add_constr st env (rep st a) (Min_length (Int64.succ c))
+                    else env
+                  in
+                  let constant_index a i env =
+                    match i with
+                    | Pc (Int c) -> longer a c env
+                    | Pv i -> (
+                        match st.defs.(Var.idx i) with
+                        | Expr_def (Constant (Int c), _) -> longer a c env
+                        | Expr_def _ | Param_def _ | Other -> env)
+                    | Pc _ -> env
+                  in
                   match e with
-                  | Prim (Extern (name, _), Pv a :: Pv i :: _) -> (
+                  | Prim (Extern (name, _), Pv a :: i :: _) -> (
+                      let checked max =
+                        constant_index
+                          a
+                          i
+                          (match i with
+                          | Pv i -> checked max a i
+                          | Pc _ -> env)
+                      in
                       match access name with
-                      | Some Array_access -> checked (max_array_length st) a i
-                      | Some (String_access _) -> checked (max_length st) a i
+                      | Some Array_access -> checked (max_array_length st)
+                      | Some (String_access _) -> checked (max_length st)
                       | Some (C_bigarray_access _) ->
                           (* The dimension of a bigarray is not bounded *)
-                          checked (Int64.succ st.max_t) a i
+                          checked (Int64.succ st.max_t)
                       | Some Bigarray_access | None -> env)
                   | _ -> env)
               | Assign (x, y) ->
