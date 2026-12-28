@@ -1059,9 +1059,11 @@ let eval_instr update_count inline_constant st i =
                 , _ )
             | Array_get _ )
           , _ ) ) ->
-      (* Fresh parameters can be introduced for these primitives
-           in Specialize_js, which would make the call to [the_const_of]
-           below fail. *)
+      (* These primitives are produced by [Specialize_js], which passes
+         them fresh variables (the result of a bound check or of a
+         conversion). The flow analysis knows nothing about these
+         variables (see [Flow.get_approx]) and these primitives are
+         never folded, so we leave them alone. *)
       [ i ]
   | Let (x, Prim (Extern ("caml_atomic_load_field", _), [ Pv o; f ])) -> (
       match the_int info f with
