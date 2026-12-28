@@ -27,6 +27,13 @@ val f :
   -> t
 (** Compute a range for each integer variable of the program *)
 
+val fast : Code.program -> t
+(** A cheaper and less precise analysis, to remove bound checks
+    ({!valid_index}): it does not use the global flow analysis, only looks
+    at the functions which access an array or a string, and computes the
+    ranges in a single pass, without fixpoint. {!cannot_overflow} should not
+    be used on the result. *)
+
 val cannot_overflow : t -> Code.Var.t -> bool
 (** Whether the value of this variable is computed without overflow. For a
     logical shift right, whether the result is a valid integer, which is not

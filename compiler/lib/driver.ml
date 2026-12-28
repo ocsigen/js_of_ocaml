@@ -760,17 +760,27 @@ let link_and_pack ?(standalone = true) ?(wrap_with_fun = `Iife) ?(link = `No) p 
   |> pack ~wrap_with_fun ~standalone
   |> check_js
 
-(* Remove the bound checks the range analysis proves unnecessary. As for
-   Wasm, the analysis only runs from [--opt 2]. *)
+(* Remove the bound checks the range analysis proves unnecessary. The full
+   analysis only runs from [--opt 2], as for Wasm; a cheaper one, which does
+   not need the flow information, is used with [--opt 1]. *)
 let int_range_js profile =
-  Config.Flag.int_range ()
-  && (match Config.target () with
+  if
+    Config.Flag.int_range ()
+    &&
+    match Config.target () with
     | `JavaScript -> true
-    | `Wasm -> false)
-  &&
-  match (profile : Profile.t) with
-  | O1 -> false
-  | O2 | O3 -> true
+    | `Wasm -> false
+  then
+    match (profile : Profile.t) with
+    | O1 -> `Fast
+    | O2 | O3 -> `Full
+  else `No
+
+let remove_bound_checks_fast p =
+  let t = Timer.make () in
+  let p = Bound_checks.f ~ranges:(Int_range.fast p) p in
+  if times () then Format.eprintf "  range analysis: %a@." Timer.print t;
+  p
 
 (* The flow information of the program after the CPS transformation (see
    [optimize]) *)
@@ -799,7 +809,12 @@ let remove_bound_checks (global_flow_state, global_flow_info) p =
 
 let optimize ~shapes ~profile ~keep_flow_data ~named_value_lookups_known p =
   let exn_sentinel = Raising_calls.enabled () in
-  let int_range_js = int_range_js profile in
+  let int_range_fast, int_range_js =
+    match int_range_js profile with
+    | `No -> false, false
+    | `Fast -> true, false
+    | `Full -> false, true
+  in
   let deadcode_sentinel =
     (* If deadcode is disabled, this field is just fresh variable *)
     Code.Var.fresh_n "dummy"
@@ -839,6 +854,7 @@ let optimize ~shapes ~profile ~keep_flow_data ~named_value_lookups_known p =
            the check: the flow information remains valid for
            [Raising_calls] *)
         remove_bound_checks data p
+    | `Disabled, _ when int_range_fast -> remove_bound_checks_fast p
     | (`Disabled | `Cps | `Double_translation | `Jspi | `Native), _ ->
         (* With effects, the bound checks are removed below, with the flow
            information of the transformed program *)
@@ -893,7 +909,7 @@ let optimize ~shapes ~profile ~keep_flow_data ~named_value_lookups_known p =
         let p =
           match global_flow_data with
           | Some data when int_range_js -> remove_bound_checks data p
-          | Some _ | None -> p
+          | Some _ | None -> if int_range_fast then remove_bound_checks_fast p else p
         in
         let p, raising =
           match global_flow_data with

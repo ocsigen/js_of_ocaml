@@ -3,7 +3,8 @@ known to be valid, and only those. The accesses of `bound_checks.ml` are
 checked at run time; here we check which checks are removed: all the checks
 of `removed.ml`, and none of `kept.ml`. Only a single compilation unit is
 compiled at a time, so that the result does not depend on the standard
-library. The analysis is only performed from `--opt 2`.
+library. The full analysis is only performed from `--opt 2`; a cheaper
+one, which removes fewer checks, is used with `--opt 1`.
 
   $ cat > removed.ml <<'EOF2'
   > let sum a =
@@ -654,7 +655,7 @@ library. The analysis is only performed from `--opt 2`.
   51
 
   $ wasm_of_ocaml compile --debug stats removed.cmo -o removed.wasmo 2>&1 | grep 'bound checks'
-  [1]
+  Stats - bound checks removed: 69 arrays, 8 strings, 1 bigarrays
 
 The JavaScript backend removes the same checks. Bigarray accesses are only
 specialized with the bytecode hints of OCaml 5.6, so that their number
@@ -668,7 +669,7 @@ depends on the OCaml version (see `bound_checks_hints.t`).
   0
   [1]
   $ js_of_ocaml compile --debug stats removed.cmo -o removed.js 2>&1 | grep 'bound checks'
-  [1]
+  Stats - bound checks removed: 69 arrays, 8 strings, 0 bigarrays
 
 With effect handlers, the analysis runs on the program after the CPS
 transformation. Still, no check of `kept.ml` is removed.

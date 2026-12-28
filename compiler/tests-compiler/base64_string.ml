@@ -61,8 +61,7 @@ let () = print_string big; print_string small; print_string tables.(0)
        var cst = "\xc3\xa9";
        caml_call1(Stdlib[42], cst);
        _a_ = [0, _a_, _a_];
-       var _c_ = runtime.caml_check_bound(_a_, 0)[1];
-       caml_call1(Stdlib[42], _c_);
+       caml_call1(Stdlib[42], _a_[1]);
        runtime.caml_register_global([0, _b_, cst, _a_], "Test");
        return;
       }
@@ -110,8 +109,7 @@ let () = print_string big; print_string small; print_string tables.(0)
        caml_call1(Stdlib[42], _b_);
        caml_call1(Stdlib[42], cst);
        _a_ = [0, _a_, _a_];
-       var _c_ = runtime.caml_check_bound(_a_, 0)[1];
-       caml_call1(Stdlib[42], _c_);
+       caml_call1(Stdlib[42], _a_[1]);
        runtime.caml_register_global([0, _b_, cst, _a_], "Test");
        return;
       }

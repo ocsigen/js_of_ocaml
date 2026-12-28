@@ -107,8 +107,11 @@ type t =
   ; dom_intervals : (Addr.t * int * int) Addr.Hashtbl.t
         (** For each block, its closure and its preorder and postorder numbers in
             the dominator tree of the closure *)
-  ; global_flow_state : Global_flow.state
-  ; global_flow_info : Global_flow.info
+  ; global_flow : (Global_flow.state * Global_flow.info) option
+        (** No flow information in fast mode *)
+  ; fast : bool
+        (** A single pass over the variables, without fixpoint: the range of
+            a variable which is read before being computed is unknown *)
   ; incremented : BitSet.t
         (** The blocks whose first field may be modified by an [Offset_ref]:
             the global flow analysis does not consider this as a mutation,
@@ -226,15 +229,16 @@ let cannot_overflow st x =
 
 (* Some variables are created after the global flow analysis *)
 let gf_def st x =
-  let defs = st.global_flow_state.defs in
-  if Var.idx x < Array.length defs
-  then defs.(Var.idx x)
-  else Global_flow.Phi { known = Var.Set.empty; others = true; unit = false }
+  match st.global_flow with
+  | Some (state, _) when Var.idx x < Array.length state.defs -> state.defs.(Var.idx x)
+  | Some _ | None ->
+      Global_flow.Phi { known = Var.Set.empty; others = true; unit = false }
 
 let gf_approx st x : Global_flow.approx =
-  if Var.idx x < Var.Tbl.length st.global_flow_info.info_approximation
-  then Var.Tbl.get st.global_flow_info.info_approximation x
-  else Top
+  match st.global_flow with
+  | Some (_, info) when Var.idx x < Var.Tbl.length info.info_approximation ->
+      Var.Tbl.get info.info_approximation x
+  | Some _ | None -> Top
 
 let bound_range st b =
   match b with
@@ -526,13 +530,16 @@ let extern_range st name args =
     | _ -> Top
 
 let is_mutable_field st z n =
-  Var.idx z >= Array.length st.global_flow_state.mutable_fields
-  || (n = 0 && BitSet.mem st.incremented (Var.idx z))
-  ||
-  match st.global_flow_state.mutable_fields.(Var.idx z) with
-  | All_fields -> true
-  | Some_fields s -> IntSet.mem n s
-  | No_field -> false
+  match st.global_flow with
+  | None -> true
+  | Some (state, _) -> (
+      Var.idx z >= Array.length state.mutable_fields
+      || (n = 0 && BitSet.mem st.incremented (Var.idx z))
+      ||
+      match state.mutable_fields.(Var.idx z) with
+      | All_fields -> true
+      | Some_fields s -> IntSet.mem n s
+      | No_field -> false)
 
 (* Nested blocks are only tracked up to this depth, to ensure termination *)
 let depth_threshold = 2
@@ -582,12 +589,10 @@ let operation_range st e rs =
 (* As in [Typing], the result of a call is the result of one of the
    functions possibly called, when they are known *)
 let call_results st ~call f args =
-  Global_flow.call_results
-    st.global_flow_state
-    st.global_flow_info
-    ~call
-    f
-    ~nargs:(List.length args)
+  match st.global_flow with
+  | None -> None
+  | Some (state, info) ->
+      Global_flow.call_results state info ~call f ~nargs:(List.length args)
 
 let eval_expr st env x e =
   match e with
@@ -677,7 +682,7 @@ let immutable_field st y n =
   | Values { known; others = false } when not (Var.Set.is_empty known) ->
       Var.Set.for_all
         (fun z ->
-          match st.global_flow_state.defs.(Var.idx z) with
+          match gf_def st z with
           | Expr (Block (_, a, _, _, _)) ->
               n < Array.length a && not (is_mutable_field st z n)
           | Expr _ | Phi _ -> false)
@@ -957,6 +962,13 @@ let compute st x =
       let bound = counter_bound st x l in
       let arg (y, env) =
         match bound with
+        | Some (_, dir, 0L, _) when st.fast && Poly.equal (counter_step st x y) (Some dir)
+          ->
+            (* Without fixpoint, the range of [x] is not known yet. The
+               counter moves from its initial values towards [hi] without
+               going past it, so its steps only extend its range up to
+               [hi] (see below). *)
+            Bot
         | Some (_, dir, 0L, _) when Poly.equal (counter_step st x y) (Some dir) -> (
             (* The counter remains at most [hi], and differs from [hi]
                when it is incremented: it is less than [max_int] there,
@@ -975,6 +987,15 @@ let compute st x =
         | Some _ | None -> edge_arg_range st env y
       in
       let r = List.fold_left ~f:(fun acc e -> join acc (arg e)) ~init:Bot l in
+      let r =
+        if st.fast
+        then
+          match bound, r with
+          | Some (_, `Up, 0L, _), Range (l, _) -> Range (l, st.max_t)
+          | Some (_, `Down, 0L, _), Range (_, h) -> Range (st.min_t, h)
+          | _ -> r
+        else r
+      in
       match bound with
       | None -> r
       | Some (hi, dir, c, inv) -> (
@@ -1831,7 +1852,7 @@ let is_root st x =
   | Expr_def (Prim (Extern (name, _), _), _) -> is_arith_prim name || is_access name
   | Expr_def _ | Param_def _ | Other -> false
 
-let f ~global_flow_state ~global_flow_info p =
+let analyse ~fast ~global_flow p =
   let t = Timer.make () in
   let max_t = Targetint.to_int64 (Targetint.max_int ()) in
   let min_t = Targetint.to_int64 (Targetint.min_int ()) in
@@ -1843,8 +1864,8 @@ let f ~global_flow_state ~global_flow_info p =
     ; defs = Array.make n Other
     ; def_block = Array.make n (-2)
     ; dom_intervals = Addr.Hashtbl.create 128
-    ; global_flow_state
-    ; global_flow_info
+    ; global_flow
+    ; fast
     ; incremented = BitSet.create' n
     ; reps = Array.make n (-1)
     ; lengths = Var.Hashtbl.create 128
@@ -1858,12 +1879,19 @@ let f ~global_flow_state ~global_flow_info p =
      definition of a condition, which may be bound in an enclosing closure
      not processed yet. The facts known where they are evaluated are filled
      in below. *)
+  (* In fast mode, the blocks which contain an access *)
+  let access_blocks = ref Addr.Set.empty in
   Addr.Map.iter
-    (fun _ block ->
+    (fun pc block ->
       List.iter
         ~f:(fun i ->
           match i with
-          | Let (x, e) -> st.defs.(Var.idx x) <- Expr_def (e, empty_env)
+          | Let (x, e) -> (
+              st.defs.(Var.idx x) <- Expr_def (e, empty_env);
+              match e with
+              | Prim (Extern (name, _), _) when fast && is_access name ->
+                  access_blocks := Addr.Set.add pc !access_blocks
+              | _ -> ())
           | Offset_ref (x, _) -> (
               (* A block not known to the global flow analysis has escaped:
                  all its fields are then considered as mutable *)
@@ -1889,291 +1917,328 @@ let f ~global_flow_state ~global_flow_info p =
     p
     (fun _ params ((pc, _) as cont) _ () ->
       let closure = pc in
-      List.iter
-        ~f:(fun x ->
-          set_def_block x (-1);
-          order := x :: !order)
-        params;
-      (* The arguments passed to the first block of the closure *)
-      edge empty_env cont;
-      (* Record the definitions of a block, and the arguments passed by its
+      List.iter ~f:(fun x -> set_def_block x (-1)) params;
+      (* In fast mode, we only look at the closures which contain an access.
+         We still record where the variables of the other closures are
+         defined, see [dominating]. *)
+      let relevant =
+        (not fast)
+        || Code.traverse
+             { fold = Code.fold_children }
+             (fun pc' relevant ->
+               let block = Addr.Map.find pc' p.blocks in
+               Addr.Hashtbl.replace st.dom_intervals pc' (closure, 0, 0);
+               List.iter ~f:(fun x -> set_def_block x pc') block.params;
+               List.iter
+                 ~f:(fun i ->
+                   match i with
+                   | Let (x, _) -> set_def_block x pc'
+                   | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> ())
+                 block.body;
+               relevant || Addr.Set.mem pc' !access_blocks)
+             pc
+             p.blocks
+             false
+      in
+      if relevant
+      then (
+        List.iter ~f:(fun x -> order := x :: !order) params;
+        (* The arguments passed to the first block of the closure *)
+        edge empty_env cont;
+        (* Record the definitions of a block, and the arguments passed by its
          branch, with the facts [env] known at its entry. Returns the facts
          known at its exit. *)
-      let process_block pc env =
-        let block = Addr.Map.find pc p.blocks in
-        List.iter
-          ~f:(fun x ->
-            set_def_block x pc;
-            order := x :: !order)
-          block.params;
-        let env =
-          List.fold_left
-            ~f:(fun env i ->
-              match i with
-              | Let (x, e) -> (
-                  st.defs.(Var.idx x) <- Expr_def (e, env);
-                  set_def_block x pc;
-                  order := x :: !order;
-                  (* The index is checked against the length of the array or
+        let process_block pc env =
+          let block = Addr.Map.find pc p.blocks in
+          List.iter
+            ~f:(fun x ->
+              set_def_block x pc;
+              order := x :: !order)
+            block.params;
+          let env =
+            List.fold_left
+              ~f:(fun env i ->
+                match i with
+                | Let (x, e) -> (
+                    st.defs.(Var.idx x) <- Expr_def (e, env);
+                    set_def_block x pc;
+                    order := x :: !order;
+                    (* The index is checked against the length of the array or
                      string. The check of a bigarray access depends on its
                      layout. *)
-                  let checked max a i =
-                    add_constr
-                      st
-                      (add_constr st env i (Within (0L, Int64.pred max)))
-                      i
-                      (In_bounds (rep st a))
-                  in
-                  (* A checked access with the constant index [c]: the
+                    let checked max a i =
+                      add_constr
+                        st
+                        (add_constr st env i (Within (0L, Int64.pred max)))
+                        i
+                        (In_bounds (rep st a))
+                    in
+                    (* A checked access with the constant index [c]: the
                      length is at least [c + 1] *)
-                  let longer a c env =
-                    let c = int_constant c in
-                    if Int64.(c >= 0L)
-                    then add_constr st env (rep st a) (Min_length (Int64.succ c))
-                    else env
-                  in
-                  let constant_index a i env =
-                    match i with
-                    | Pc (Int c) -> longer a c env
-                    | Pv i -> (
-                        match st.defs.(Var.idx i) with
-                        | Expr_def (Constant (Int c), _) -> longer a c env
-                        | Expr_def _ | Param_def _ | Other -> env)
-                    | Pc _ -> env
-                  in
-                  match e with
-                  | Prim (Extern (name, _), Pv a :: i :: _) -> (
-                      let checked max =
-                        constant_index
-                          a
-                          i
-                          (match i with
-                          | Pv i -> checked max a i
-                          | Pc _ -> env)
-                      in
-                      match access name with
-                      | Some Array_access -> checked (max_array_length st)
-                      | Some (String_access _) -> checked (max_length st)
-                      | Some (C_bigarray_access _) ->
-                          (* The dimension of a bigarray is not bounded *)
-                          checked (Int64.succ st.max_t)
-                      | Some Bigarray_access | None -> env)
-                  | _ -> env)
-              | Assign (x, y) ->
-                  (* [y] is a possible value of the parameter [x], as if
+                    let longer a c env =
+                      let c = int_constant c in
+                      if Int64.(c >= 0L)
+                      then add_constr st env (rep st a) (Min_length (Int64.succ c))
+                      else env
+                    in
+                    let constant_index a i env =
+                      match i with
+                      | Pc (Int c) -> longer a c env
+                      | Pv i -> (
+                          match st.defs.(Var.idx i) with
+                          | Expr_def (Constant (Int c), _) -> longer a c env
+                          | Expr_def _ | Param_def _ | Other -> env)
+                      | Pc _ -> env
+                    in
+                    match e with
+                    | Prim (Extern (name, _), Pv a :: i :: _) -> (
+                        let checked max =
+                          constant_index
+                            a
+                            i
+                            (match i with
+                            | Pv i -> checked max a i
+                            | Pc _ -> env)
+                        in
+                        match access name with
+                        | Some Array_access -> checked (max_array_length st)
+                        | Some (String_access _) -> checked (max_length st)
+                        | Some (C_bigarray_access _) ->
+                            (* The dimension of a bigarray is not bounded *)
+                            checked (Int64.succ st.max_t)
+                        | Some Bigarray_access | None -> env)
+                    | _ -> env)
+                | Assign (x, y) ->
+                    (* [y] is a possible value of the parameter [x], as if
                      passed by a branch: [x] is only read once the
                      exception handler is entered, and it is not assigned
                      anymore then (see [Code.invariant]) *)
-                  param_defs.(Var.idx x) <- (y, env) :: param_defs.(Var.idx x);
-                  env
-              | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> env)
-            ~init:env
-            block.body
+                    param_defs.(Var.idx x) <- (y, env) :: param_defs.(Var.idx x);
+                    env
+                | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> env)
+              ~init:env
+              block.body
+          in
+          (match block.branch with
+          | Branch cont | Poptrap cont -> edge env cont
+          | Cond (v, cont1, cont2) ->
+              edge (add_cond st env v true) cont1;
+              edge (add_cond st env v false) cont2
+          | Switch (_, a) -> Array.iter ~f:(fun cont -> edge env cont) a
+          | Pushtrap (cont1, x, ((pc2, _) as cont2)) ->
+              set_def_block x pc2;
+              order := x :: !order;
+              edge env cont1;
+              edge env cont2
+          | Return _ | Raise _ | Stop -> ());
+          block, env
         in
-        (match block.branch with
-        | Branch cont | Poptrap cont -> edge env cont
-        | Cond (v, cont1, cont2) ->
-            edge (add_cond st env v true) cont1;
-            edge (add_cond st env v false) cont2
-        | Switch (_, a) -> Array.iter ~f:(fun cont -> edge env cont) a
-        | Pushtrap (cont1, x, ((pc2, _) as cont2)) ->
-            set_def_block x pc2;
-            order := x :: !order;
-            edge env cont1;
-            edge env cont2
-        | Return _ | Raise _ | Stop -> ());
-        block, env
-      in
-      let g = Structure.control_flow_graph p.blocks pc in
-      let dom = Structure.dominator_tree g in
-      Addr.Set.iter
-        (fun pc ->
-          if Structure.is_loop_header g pc
-          then
-            List.iter
-              ~f:(fun x -> BitSet.set loop_params (Var.idx x))
-              (Addr.Map.find pc p.blocks).params)
-        (Structure.get_nodes g);
-      let preds = Addr.Hashtbl.create 16 in
-      Addr.Set.iter
-        (fun pc' ->
-          Code.fold_children
-            p.blocks
-            pc'
-            (fun pc'' () ->
-              Addr.Hashtbl.replace
-                preds
-                pc''
-                (1 + (Addr.Hashtbl.find_opt preds pc'' |> Option.value ~default:0)))
-            ())
-        (Structure.get_nodes g);
-      (* A preorder traversal of the dominator tree, with an explicit stack
+        let g = Structure.control_flow_graph p.blocks pc in
+        let dom = Structure.dominator_tree g in
+        Addr.Set.iter
+          (fun pc ->
+            if Structure.is_loop_header g pc
+            then
+              List.iter
+                ~f:(fun x -> BitSet.set loop_params (Var.idx x))
+                (Addr.Map.find pc p.blocks).params)
+          (Structure.get_nodes g);
+        let preds = Addr.Hashtbl.create 16 in
+        Addr.Set.iter
+          (fun pc' ->
+            Code.fold_children
+              p.blocks
+              pc'
+              (fun pc'' () ->
+                Addr.Hashtbl.replace
+                  preds
+                  pc''
+                  (1 + (Addr.Hashtbl.find_opt preds pc'' |> Option.value ~default:0)))
+              ())
+          (Structure.get_nodes g);
+        (* A preorder traversal of the dominator tree, with an explicit stack
          since the tree can be deep *)
-      let counter = ref 0 in
-      let stack = Stack.create () in
-      Stack.push (`Enter (pc, empty_env)) stack;
-      while not (Stack.is_empty stack) do
-        match Stack.pop stack with
-        | `Exit (pc, pre) ->
-            Addr.Hashtbl.replace st.dom_intervals pc (closure, pre, !counter)
-        | `Enter (pc, env) ->
-            let pre = !counter in
-            incr counter;
-            let block, env = process_block pc env in
-            Stack.push (`Exit (pc, pre)) stack;
-            (* The children are pushed in decreasing order, so as to be
+        let counter = ref 0 in
+        let stack = Stack.create () in
+        Stack.push (`Enter (pc, empty_env)) stack;
+        while not (Stack.is_empty stack) do
+          match Stack.pop stack with
+          | `Exit (pc, pre) ->
+              Addr.Hashtbl.replace st.dom_intervals pc (closure, pre, !counter)
+          | `Enter (pc, env) ->
+              let pre = !counter in
+              incr counter;
+              let block, env = process_block pc env in
+              Stack.push (`Exit (pc, pre)) stack;
+              (* The children are pushed in decreasing order, so as to be
                visited in increasing order *)
-            List.iter
-              ~f:(fun pc' ->
-                let env =
-                  match block.branch with
-                  | Cond (v, (pc1, _), (pc2, _))
-                    when pc1 <> pc2 && Addr.Hashtbl.find preds pc' = 1 ->
-                      if pc' = pc1
-                      then add_cond st env v true
-                      else if pc' = pc2
-                      then add_cond st env v false
-                      else env
-                  | _ -> env
-                in
-                Stack.push (`Enter (pc', env)) stack)
-              (List.rev (Addr.Set.elements (Structure.get_edges dom pc)))
-      done)
+              List.iter
+                ~f:(fun pc' ->
+                  let env =
+                    match block.branch with
+                    | Cond (v, (pc1, _), (pc2, _))
+                      when pc1 <> pc2 && Addr.Hashtbl.find preds pc' = 1 ->
+                        if pc' = pc1
+                        then add_cond st env v true
+                        else if pc' = pc2
+                        then add_cond st env v false
+                        else env
+                    | _ -> env
+                  in
+                  Stack.push (`Enter (pc', env)) stack)
+                (List.rev (Addr.Set.elements (Structure.get_edges dom pc)))
+        done))
     ();
   Array.iteri
     ~f:(fun i l -> if not (List.is_empty l) then st.defs.(i) <- Param_def l)
     param_defs;
   let order = List.rev !order in
-  (* We only compute the ranges of the roots and of the variables they
+  if fast
+  then (
+    (* The variables are processed once, in the order of their definitions.
+       The range of a variable not computed yet is unknown, which is sound:
+       a loop counter is bounded by [counter_bound], and the range of the
+       other block parameters with an argument defined later is unknown. *)
+    List.iter ~f:(fun x -> Var.Tbl.set st.ranges x (compute st x)) order;
+    if times () then Format.eprintf "  integer range analysis (fast): %a@." Timer.print t;
+    st)
+  else
+    (* We only compute the ranges of the roots and of the variables they
      depend on. [deps] records the reverse dependencies between these
      variables. *)
-  let needed = BitSet.create' n in
-  let stack = ref [] in
-  let push x =
-    if not (BitSet.mem needed (Var.idx x))
-    then (
-      BitSet.set needed (Var.idx x);
-      stack := x :: !stack)
-  in
-  List.iter ~f:(fun x -> if is_root st x then push x) order;
-  let deps = Array.make n [] in
-  (* The dependencies of the current variable already recorded *)
-  let seen = BitSet.create' n in
-  let rec visit () =
-    match !stack with
-    | [] -> ()
-    | x :: rem ->
-        stack := rem;
-        let l = dependencies st x in
-        List.iter
-          ~f:(fun y ->
-            if not (BitSet.mem seen (Var.idx y))
-            then (
-              BitSet.set seen (Var.idx y);
-              deps.(Var.idx y) <- x :: deps.(Var.idx y);
-              push y))
-          l;
-        List.iter ~f:(fun y -> BitSet.unset seen (Var.idx y)) l;
-        visit ()
-  in
-  visit ();
-  let order = List.filter ~f:(fun x -> BitSet.mem needed (Var.idx x)) order in
-  (* The range of the other variables remains unknown: should the range of
+    let needed = BitSet.create' n in
+    let stack = ref [] in
+    let push x =
+      if not (BitSet.mem needed (Var.idx x))
+      then (
+        BitSet.set needed (Var.idx x);
+        stack := x :: !stack)
+    in
+    List.iter ~f:(fun x -> if is_root st x then push x) order;
+    let deps = Array.make n [] in
+    (* The dependencies of the current variable already recorded *)
+    let seen = BitSet.create' n in
+    let rec visit () =
+      match !stack with
+      | [] -> ()
+      | x :: rem ->
+          stack := rem;
+          let l = dependencies st x in
+          List.iter
+            ~f:(fun y ->
+              if not (BitSet.mem seen (Var.idx y))
+              then (
+                BitSet.set seen (Var.idx y);
+                deps.(Var.idx y) <- x :: deps.(Var.idx y);
+                push y))
+            l;
+          List.iter ~f:(fun y -> BitSet.unset seen (Var.idx y)) l;
+          visit ()
+    in
+    visit ();
+    let order = List.filter ~f:(fun x -> BitSet.mem needed (Var.idx x)) order in
+    (* The range of the other variables remains unknown: should the range of
      one of them be read although [dependencies] does not list it, this is
      sound *)
-  List.iter ~f:(fun x -> Var.Tbl.set st.ranges x Bot) order;
-  (* Every cycle of dependencies goes through a loop header, a function
+    List.iter ~f:(fun x -> Var.Tbl.set st.ranges x Bot) order;
+    (* Every cycle of dependencies goes through a loop header, a function
      parameter, or a value read from the heap or returned by a function *)
-  let widened x =
-    match st.defs.(Var.idx x) with
-    | Expr_def
-        ( ( Field _ | Apply _
-          | Prim ((Array_get _ | Extern ("caml_array_unsafe_get", _)), _) )
-        , _ ) -> true
-    | Expr_def _ -> false
-    | Param_def _ -> BitSet.mem loop_params (Var.idx x)
-    | Other -> true
-  in
-  (* We only widen after a range has grown twice, which is enough for
+    let widened x =
+      match st.defs.(Var.idx x) with
+      | Expr_def
+          ( ( Field _ | Apply _
+            | Prim ((Array_get _ | Extern ("caml_array_unsafe_get", _)), _) )
+          , _ ) -> true
+      | Expr_def _ -> false
+      | Param_def _ -> BitSet.mem loop_params (Var.idx x)
+      | Other -> true
+    in
+    (* We only widen after a range has grown twice, which is enough for
      short loops. After many steps, we only use coarse thresholds, to
      ensure termination: the bounds of the facts may grow as well. *)
-  let updates = Array.make n 0 in
-  (* The variables whose range was widened beyond the join of its values *)
-  let widened_vars = BitSet.create' n in
-  (* The variables are processed in the order of their definitions, each
+    let updates = Array.make n 0 in
+    (* The variables whose range was widened beyond the join of its values *)
+    let widened_vars = BitSet.create' n in
+    (* The variables are processed in the order of their definitions, each
      time taking the first one whose range has to be computed again: a
      variable is then usually processed after the variables it depends on.
      With a queue, a change would reach a variable once for each length of
      a path leading to it, which takes a quadratic time for a long sequence
      of conditional updates of a counter. *)
-  let vars = Array.of_list order in
-  let position = Array.make n (-1) in
-  Array.iteri ~f:(fun k x -> position.(Var.idx x) <- k) vars;
-  let worklist = Int_heap.create_full (Array.length vars) in
-  while not (Int_heap.is_empty worklist) do
-    let x = vars.(Int_heap.pop_min worklist) in
-    let old = get st x in
-    let r = join old (compute st x) in
-    let i = Var.idx x in
-    let r =
-      if widened x && updates.(i) >= 2
+    let vars = Array.of_list order in
+    let position = Array.make n (-1) in
+    Array.iteri ~f:(fun k x -> position.(Var.idx x) <- k) vars;
+    let worklist = Int_heap.create_full (Array.length vars) in
+    while not (Int_heap.is_empty worklist) do
+      let x = vars.(Int_heap.pop_min worklist) in
+      let old = get st x in
+      let r = join old (compute st x) in
+      let i = Var.idx x in
+      let r =
+        if widened x && updates.(i) >= 2
+        then (
+          let r' =
+            widen
+              st
+              (if updates.(i) < 20 then thresholds st x else coarse_thresholds st)
+              old
+              r
+          in
+          if not (range_equal r r') then BitSet.set widened_vars i;
+          r')
+        else r
+      in
+      if not (range_equal old r)
       then (
-        let r' =
-          widen
-            st
-            (if updates.(i) < 20 then thresholds st x else coarse_thresholds st)
-            old
-            r
-        in
-        if not (range_equal r r') then BitSet.set widened_vars i;
-        r')
-      else r
-    in
-    if not (range_equal old r)
-    then (
-      updates.(i) <- updates.(i) + 1;
-      Var.Tbl.set st.ranges x r;
-      List.iter
-        ~f:(fun y ->
-          let k = position.(Var.idx y) in
-          if k >= 0 then Int_heap.add worklist k)
-        deps.(i))
-  done;
-  (* Narrowing, starting from the variables whose range was widened, and
+        updates.(i) <- updates.(i) + 1;
+        Var.Tbl.set st.ranges x r;
+        List.iter
+          ~f:(fun y ->
+            let k = position.(Var.idx y) in
+            if k >= 0 then Int_heap.add worklist k)
+          deps.(i))
+    done;
+    (* Narrowing, starting from the variables whose range was widened, and
      propagating the changes. From a post-fixpoint, refining the range of a
      variable with the value it is computed from preserves the soundness of
      the result, whatever the order. Each variable is visited at most twice,
      which ensures termination. *)
-  let visits = Array.make n 0 in
-  let queue = Queue.create () in
-  let queued = BitSet.create' n in
-  let push x =
-    let i = Var.idx x in
-    if visits.(i) < 2 && not (BitSet.mem queued i)
-    then (
-      BitSet.set queued i;
-      Queue.push x queue)
-  in
-  List.iter ~f:(fun x -> if BitSet.mem widened_vars (Var.idx x) then push x) order;
-  while not (Queue.is_empty queue) do
-    let x = Queue.pop queue in
-    let i = Var.idx x in
-    BitSet.unset queued i;
-    visits.(i) <- visits.(i) + 1;
-    let old = get st x in
-    let r = meet old (compute st x) in
-    if not (range_equal old r)
-    then (
-      Var.Tbl.set st.ranges x r;
-      List.iter ~f:push deps.(i))
-  done;
-  if times () then Format.eprintf "  integer range analysis: %a@." Timer.print t;
-  if debug ()
-  then
-    List.iter
-      ~f:(fun x ->
-        match get st x with
-        | (Range _ | Tuple _) as r -> Format.eprintf "%a: %a@." Var.print x print_range r
-        | Bot | Top -> ())
-      order;
-  st
+    let visits = Array.make n 0 in
+    let queue = Queue.create () in
+    let queued = BitSet.create' n in
+    let push x =
+      let i = Var.idx x in
+      if visits.(i) < 2 && not (BitSet.mem queued i)
+      then (
+        BitSet.set queued i;
+        Queue.push x queue)
+    in
+    List.iter ~f:(fun x -> if BitSet.mem widened_vars (Var.idx x) then push x) order;
+    while not (Queue.is_empty queue) do
+      let x = Queue.pop queue in
+      let i = Var.idx x in
+      BitSet.unset queued i;
+      visits.(i) <- visits.(i) + 1;
+      let old = get st x in
+      let r = meet old (compute st x) in
+      if not (range_equal old r)
+      then (
+        Var.Tbl.set st.ranges x r;
+        List.iter ~f:push deps.(i))
+    done;
+    if times () then Format.eprintf "  integer range analysis: %a@." Timer.print t;
+    if debug ()
+    then
+      List.iter
+        ~f:(fun x ->
+          match get st x with
+          | (Range _ | Tuple _) as r ->
+              Format.eprintf "%a: %a@." Var.print x print_range r
+          | Bot | Top -> ())
+        order;
+    st
+
+let f ~global_flow_state ~global_flow_info p =
+  analyse ~fast:false ~global_flow:(Some (global_flow_state, global_flow_info)) p
+
+let fast p = analyse ~fast:true ~global_flow:None p
