@@ -1,0 +1,16 @@
+; Wasm engines limit [array.new_fixed] to 10,000 operands. The test has
+; blocks and arrays with more fields than that; its source is generated.
+
+(executable
+ (name gen)
+ (modules gen))
+
+(rule
+ (with-stdout-to
+  large_blocks.ml
+  (run ./gen.exe)))
+
+(tests
+ (names large_blocks)
+ (modules large_blocks)
+ (modes js wasm))
