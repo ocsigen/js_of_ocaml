@@ -2049,7 +2049,11 @@ let analyse ~fast ~global_flow p =
      definition of a condition, which may be bound in an enclosing closure
      not processed yet. The facts known where they are evaluated are filled
      in below. *)
-  (* In fast mode, the blocks which contain an access *)
+  (* In JavaScript, the ranges are only used to remove bound checks: we
+     only record the facts known in the closures which contain an access.
+     Wasm also needs to know which arithmetic operations may overflow. *)
+  let accesses_only = fast || st.wild in
+  (* The blocks which contain an access *)
   let access_blocks = ref Addr.Set.empty in
   Addr.Map.iter
     (fun pc block ->
@@ -2059,7 +2063,7 @@ let analyse ~fast ~global_flow p =
           | Let (x, e) -> (
               st.defs.(Var.idx x) <- Expr_def (e, empty_env);
               match e with
-              | Prim (Extern (name, _), _) when fast && is_access name ->
+              | Prim (Extern (name, _), _) when accesses_only && is_access name ->
                   access_blocks := Addr.Set.add pc !access_blocks
               | _ -> ())
           | Offset_ref (x, _) -> (
@@ -2088,11 +2092,11 @@ let analyse ~fast ~global_flow p =
     (fun _ params ((pc, _) as cont) _ () ->
       let closure = pc in
       List.iter ~f:(fun x -> set_def_block x (-1)) params;
-      (* In fast mode, we only look at the closures which contain an access.
-         We still record where the variables of the other closures are
-         defined, see [dominating]. *)
+      (* We may only look at the closures which contain an access
+         ([accesses_only]). We still record where the variables of the
+         other closures are defined, see [dominating]. *)
       let relevant =
-        (not fast)
+        (not accesses_only)
         || Code.traverse
              { fold = Code.fold_children }
              (fun pc' relevant ->
@@ -2311,11 +2315,28 @@ let analyse ~fast ~global_flow p =
      variables. *)
     let needed = BitSet.create' n in
     let stack = ref [] in
+    (* The variables of the closures we looked at. In the other closures,
+       we still compute the range of the variables defined by an expression,
+       with no fact known where they are defined: the initial value of the
+       index of a recursive function is often passed by such a closure. The
+       range of their block parameters remains unknown. *)
+    let listed = BitSet.create' n in
+    List.iter ~f:(fun x -> BitSet.set listed (Var.idx x)) order;
+    let others = ref [] in
     let push x =
       if not (BitSet.mem needed (Var.idx x))
-      then (
-        BitSet.set needed (Var.idx x);
-        stack := x :: !stack)
+      then
+        if BitSet.mem listed (Var.idx x)
+        then (
+          BitSet.set needed (Var.idx x);
+          stack := x :: !stack)
+        else
+          match st.defs.(Var.idx x) with
+          | Expr_def _ ->
+              BitSet.set needed (Var.idx x);
+              others := x :: !others;
+              stack := x :: !stack
+          | Param_def _ | Other -> ()
     in
     List.iter ~f:(fun x -> if is_root st x then push x) order;
     let deps = Array.make n [] in
@@ -2339,7 +2360,11 @@ let analyse ~fast ~global_flow p =
           visit ()
     in
     visit ();
-    let order = List.filter ~f:(fun x -> BitSet.mem needed (Var.idx x)) order in
+    let order =
+      List.rev_append
+        !others
+        (List.filter ~f:(fun x -> BitSet.mem needed (Var.idx x)) order)
+    in
     (* The range of the other variables remains unknown: should the range of
      one of them be read although [dependencies] does not list it, this is
      sound *)
