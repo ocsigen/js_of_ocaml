@@ -776,9 +776,28 @@ let int_range_js profile =
     | O2 | O3 -> `Full
   else `No
 
-let remove_bound_checks_fast p =
+(* The range analysis assumes that the length of an array never changes.
+   Before OCaml 5.0, [Obj.truncate] shrinks an array in place. The checks of
+   array accesses are then only removed when the whole program is known and
+   does not use it. *)
+let fixed_array_length ~whole_program p =
+  Ocaml_version.compare Ocaml_version.current [ 5; 0 ] >= 0
+  || whole_program
+     && not
+          (Code.Addr.Map.exists
+             (fun _ block ->
+               List.exists
+                 ~f:(fun i ->
+                   match i with
+                   | Code.Let (_, Prim (Extern ("caml_obj_truncate", _), _)) -> true
+                   | _ -> false)
+                 block.Code.body)
+             p.Code.blocks)
+
+let remove_bound_checks_fast ~whole_program p =
   let t = Timer.make () in
-  let p = Bound_checks.f ~ranges:(Int_range.fast p) p in
+  let arrays = fixed_array_length ~whole_program p in
+  let p = Bound_checks.f ~arrays ~ranges:(Int_range.fast p) p in
   if times () then Format.eprintf "  range analysis: %a@." Timer.print t;
   p
 
@@ -800,15 +819,19 @@ let cps_global_flow ~in_cps ~profile p =
   Global_flow.f ~cps_calls ~fast p
 
 (* The flow information must be the one of the program [p] *)
-let remove_bound_checks (global_flow_state, global_flow_info) p =
+let remove_bound_checks ~whole_program (global_flow_state, global_flow_info) p =
   let t = Timer.make () in
   let ranges = Int_range.f ~global_flow_state ~global_flow_info p in
-  let p = Bound_checks.f ~ranges p in
+  let arrays = fixed_array_length ~whole_program p in
+  let p = Bound_checks.f ~arrays ~ranges p in
   if times () then Format.eprintf "  range analysis: %a@." Timer.print t;
   p
 
 let optimize ~shapes ~profile ~keep_flow_data ~named_value_lookups_known p =
   let exn_sentinel = Raising_calls.enabled () in
+  (* All the names looked up are only known for a whole-program executable
+     which cannot load code later *)
+  let whole_program = named_value_lookups_known in
   let int_range_fast, int_range_js =
     match int_range_js profile with
     | `No -> false, false
@@ -853,8 +876,8 @@ let optimize ~shapes ~profile ~keep_flow_data ~named_value_lookups_known p =
         (* Removing a check only substitutes the array for the result of
            the check: the flow information remains valid for
            [Raising_calls] *)
-        remove_bound_checks data p
-    | `Disabled, _ when int_range_fast -> remove_bound_checks_fast p
+        remove_bound_checks ~whole_program data p
+    | `Disabled, _ when int_range_fast -> remove_bound_checks_fast ~whole_program p
     | (`Disabled | `Cps | `Double_translation | `Jspi | `Native), _ ->
         (* With effects, the bound checks are removed below, with the flow
            information of the transformed program *)
@@ -908,8 +931,9 @@ let optimize ~shapes ~profile ~keep_flow_data ~named_value_lookups_known p =
         in
         let p =
           match global_flow_data with
-          | Some data when int_range_js -> remove_bound_checks data p
-          | Some _ | None -> if int_range_fast then remove_bound_checks_fast p else p
+          | Some data when int_range_js -> remove_bound_checks ~whole_program data p
+          | Some _ | None ->
+              if int_range_fast then remove_bound_checks_fast ~whole_program p else p
         in
         let p, raising =
           match global_flow_data with
