@@ -738,6 +738,17 @@ let%expect_test "create_lazy_file: failure" =
     ok
     |}]
 
+(* Without a filesystem (quickjs), every path is in the pseudo filesystem *)
+let%expect_test ("create_lazy_file: outside of the pseudo filesystem" [@when not quickjs])
+    =
+  let name = "lazy_outside.txt" in
+  (try Sys_js.create_lazy_file ~name (fun () -> "") with Failure m -> print_endline m);
+  Printf.printf "%b\n" (Sys.file_exists name);
+  [%expect {|
+    cannot register file
+    false
+    |}]
+
 let%expect_test "globalThis.jsoo_create_file: lazy file" =
   let loader content =
     Js.Unsafe.inject

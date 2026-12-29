@@ -69,7 +69,9 @@ val create_lazy_file : name:string -> ?size:int -> (unit -> string) -> unit
       an exception, it is called again the next time the content is needed.
 
       [size] is the size of the file: when it is given, the size can be
-      queried (with [in_channel_length], for instance) without calling [f]. *)
+      queried (with [in_channel_length], for instance) without calling [f].
+
+      @raise Failure if [name] is not in a Pseudo Filesystem. *)
 
 val update_file : name:string -> content:string -> unit
 (** Update a file in the Pseudo Filesystem.
