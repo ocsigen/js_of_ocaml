@@ -26,6 +26,7 @@ let%expect_test _ =
   let program =
     compile_and_parse
       ~debug:false
+      ~flags:[ "--disable"; "int-range" ]
       ~use_js_string:true
       {|
 let big = "\000\001\002\003\004\005\006\007\008\009\010\011\012\013\014\015\016\017\018\019\020\021\022\023\024\025\026\027\028\029\030\031\032\033\034\035\036\037\038\039\040\041\042\043\044\045\046\047\048\049\050\051\052\053\054\055\056\057\058\059\060\061\062\063"
@@ -61,7 +62,8 @@ let () = print_string big; print_string small; print_string tables.(0)
        var cst = "\xc3\xa9";
        caml_call1(Stdlib[42], cst);
        _a_ = [0, _a_, _a_];
-       caml_call1(Stdlib[42], _a_[1]);
+       var _c_ = runtime.caml_check_bound(_a_, 0)[1];
+       caml_call1(Stdlib[42], _c_);
        runtime.caml_register_global([0, _b_, cst, _a_], "Test");
        return;
       }
@@ -73,6 +75,7 @@ let%expect_test _ =
   let program =
     compile_and_parse
       ~debug:false
+      ~flags:[ "--disable"; "int-range" ]
       ~use_js_string:false
       {|
 let big = "\000\001\002\003\004\005\006\007\008\009\010\011\012\013\014\015\016\017\018\019\020\021\022\023\024\025\026\027\028\029\030\031\032\033\034\035\036\037\038\039\040\041\042\043\044\045\046\047\048\049\050\051\052\053\054\055\056\057\058\059\060\061\062\063"
@@ -109,7 +112,8 @@ let () = print_string big; print_string small; print_string tables.(0)
        caml_call1(Stdlib[42], _b_);
        caml_call1(Stdlib[42], cst);
        _a_ = [0, _a_, _a_];
-       caml_call1(Stdlib[42], _a_[1]);
+       var _c_ = runtime.caml_check_bound(_a_, 0)[1];
+       caml_call1(Stdlib[42], _c_);
        runtime.caml_register_global([0, _b_, cst, _a_], "Test");
        return;
       }

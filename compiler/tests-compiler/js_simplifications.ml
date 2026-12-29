@@ -22,6 +22,10 @@
 open Util
 open Js_of_ocaml_compiler
 
+(* The bound checks are kept: whether they are removed depends on the
+   version of OCaml (see [Driver.fixed_array_length]) *)
+let no_int_range = [ "--disable"; "int-range" ]
+
 (* Labelled blocks exited by a single conditional [break] *)
 
 let%expect_test "labelled block, single break" =
@@ -32,20 +36,20 @@ let f a x =
   v * 2
 |}
   in
-  let p = compile_and_parse p in
+  let p = compile_and_parse ~flags:no_int_range p in
   print_fun_decl p (Some "f");
   [%expect
     {|
-    function f(a, x){
-     var
-      v =
-        0 < a.length - 1 && a[1] === x
-         ? a[1] + 1 | 0
-         : caml_call1(Stdlib[1], cst_f);
-     return v * 2 | 0;
-    }
-    //end
-    |}]
+           function f(a, x){
+            var
+             v =
+               0 < a.length - 1 && caml_check_bound(a, 0)[1] === x
+                ? caml_check_bound(a, 0)[1] + 1 | 0
+                : caml_call1(Stdlib[1], cst_f);
+            return v * 2 | 0;
+           }
+           //end
+           |}]
 
 let%expect_test "labelled block, several breaks" =
   let p =
@@ -59,19 +63,19 @@ let f a x y =
   v * 2
 |}
   in
-  let p = compile_and_parse p in
+  let p = compile_and_parse ~flags:no_int_range p in
   print_fun_decl p (Some "f");
   [%expect
     {|
     function f(a, x, y){
      var
       v =
-        0 < a.length - 1 && a[1] === x
-         ? a[1] + 1 | 0
+        0 < a.length - 1 && caml_check_bound(a, 0)[1] === x
+         ? caml_check_bound(a, 0)[1] + 1 | 0
          : 1
            < a.length - 1
-           && a[2] === y
-           ? a[2] + 2 | 0
+           && caml_check_bound(a, 1)[2] === y
+           ? caml_check_bound(a, 1)[2] + 2 | 0
            : caml_call1(Stdlib[1], cst_f);
      return v * 2 | 0;
     }

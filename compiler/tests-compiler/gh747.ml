@@ -209,7 +209,7 @@ end
         ocaml_file
         |> compile_ocaml_to_cmo ~debug:true
         |> compile_cmo_to_javascript
-             ~flags:[ "--debug-info" ]
+             ~flags:[ "--debug-info"; "--disable"; "int-range" ]
              ~pretty:true
              ~sourcemap:true
       in
@@ -515,52 +515,55 @@ end
      119:     if(_e_ >= 0){
      120:      var i = 0;
      121:      for(;;){
-     122:       var match =  /*<<test.ml:70:14>>*/ format_backtrace_slot(i, a[i + 1]);
-     123:        /*<<test.ml:70:43>>*/ if(match){
-     124:        var str = match[1];
-     125:         /*<<test.ml:72:24>>*/ caml_call3(Stdlib_Printf[1], outchan, _c_, str);
-     126:       }
-     127:        /*<<test.ml:70:43>>*/ if(_e_ === i) break;
-     128:       i = i + 1 | 0;
-     129:      }
-     130:     }
-     131:      /*<<test.ml:69:6>>*/ return 0;
-     132:     /*<<test.ml:73:10>>*/ }
-     133:    function compare(left, right, e1, e2){
-     134:      /*<<test.ml:77:35>>*/ if(! e1[0]){
-     135:      var v1 = e1[1];
-     136:      if(e2[0])  /*<<test.ml:80:23>>*/ return -1;
-     137:      var v2 =  /*<<test.ml:77:35>>*/ e2[1];
-     138:       /*<<test.ml:78:24>>*/ return caml_call2(left, v1, v2) /*<<test.ml:81:24>>*/ ;
-     139:     }
-     140:     var v1$0 =  /*<<test.ml:77:35>>*/ e1[1];
-     141:     if(! e2[0])  /*<<test.ml:81:23>>*/ return 1;
-     142:     var v2$0 =  /*<<test.ml:77:35>>*/ e2[1];
-     143:      /*<<test.ml:79:26>>*/ return caml_call2(right, v1$0, v2$0) /*<<test.ml:81:24>>*/ ;
-     144:    }
-     145:     /*<<test.ml:15:34>>*/ runtime.caml_register_global
-     146:     ([0,
-     147:       executable_name,
-     148:       os_type,
-     149:       backend_type,
-     150:       0,
-     151:       32,
-     152:       32,
-     153:       unix,
-     154:       win32,
-     155:       cygwin,
-     156:       max_array_length,
-     157:       max_floatarray_length,
-     158:       max_string_length,
-     159:       Unhandled,
-     160:       format_backtrace_slot,
-     161:       print_exception_backtrace,
-     162:       [0, compare]],
-     163:      "Test");
-     164:    return;
-     165:    /*<<?>>*/ }
-     166:   (globalThis));
-     167:
-     168: //# sourceMappingURL=test.map
+     122:       var
+     123:        match =
+     124:           /*<<test.ml:70:38>>*/  /*<<test.ml:70:14>>*/ format_backtrace_slot
+     125:           (i,  /*<<test.ml:70:38>>*/ runtime.caml_check_bound(a, i)[i + 1]);
+     126:        /*<<test.ml:70:43>>*/ if(match){
+     127:        var str = match[1];
+     128:         /*<<test.ml:72:24>>*/ caml_call3(Stdlib_Printf[1], outchan, _c_, str);
+     129:       }
+     130:        /*<<test.ml:70:43>>*/ if(_e_ === i) break;
+     131:       i = i + 1 | 0;
+     132:      }
+     133:     }
+     134:      /*<<test.ml:69:6>>*/ return 0;
+     135:     /*<<test.ml:73:10>>*/ }
+     136:    function compare(left, right, e1, e2){
+     137:      /*<<test.ml:77:35>>*/ if(! e1[0]){
+     138:      var v1 = e1[1];
+     139:      if(e2[0])  /*<<test.ml:80:23>>*/ return -1;
+     140:      var v2 =  /*<<test.ml:77:35>>*/ e2[1];
+     141:       /*<<test.ml:78:24>>*/ return caml_call2(left, v1, v2) /*<<test.ml:81:24>>*/ ;
+     142:     }
+     143:     var v1$0 =  /*<<test.ml:77:35>>*/ e1[1];
+     144:     if(! e2[0])  /*<<test.ml:81:23>>*/ return 1;
+     145:     var v2$0 =  /*<<test.ml:77:35>>*/ e2[1];
+     146:      /*<<test.ml:79:26>>*/ return caml_call2(right, v1$0, v2$0) /*<<test.ml:81:24>>*/ ;
+     147:    }
+     148:     /*<<test.ml:15:34>>*/ runtime.caml_register_global
+     149:     ([0,
+     150:       executable_name,
+     151:       os_type,
+     152:       backend_type,
+     153:       0,
+     154:       32,
+     155:       32,
+     156:       unix,
+     157:       win32,
+     158:       cygwin,
+     159:       max_array_length,
+     160:       max_floatarray_length,
+     161:       max_string_length,
+     162:       Unhandled,
+     163:       format_backtrace_slot,
+     164:       print_exception_backtrace,
+     165:       [0, compare]],
+     166:      "Test");
+     167:    return;
+     168:    /*<<?>>*/ }
+     169:   (globalThis));
+     170:
+     171: //# sourceMappingURL=test.map
      |}
     [@when ocaml_version < (5, 6, 0)])]
