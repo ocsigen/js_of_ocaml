@@ -209,7 +209,7 @@ end
         ocaml_file
         |> compile_ocaml_to_cmo ~debug:true
         |> compile_cmo_to_javascript
-             ~flags:[ "--debug-info" ]
+             ~flags:[ "--debug-info"; "--disable"; "int-range" ]
              ~pretty:true
              ~sourcemap:true
       in

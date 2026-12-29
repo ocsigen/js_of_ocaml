@@ -451,7 +451,7 @@ let add_substitute =
            b:
            {
             if(lim$0 > i$2){
-             var _b_ = caml_string_get(s, i$2);
+             var _b_ = caml_string_unsafe_get(s, i$2);
              if(91 <= _b_){
               if(97 <= _b_){
                if(123 <= _b_){var stop$0 = i$2; break b;}
@@ -483,12 +483,12 @@ let add_substitute =
          var lim = caml_ml_string_length(s), k = 0, stop = new_start;
          for(;;){
           if(lim <= stop) caml_raise_exn(Stdlib[8]);
-          if(caml_string_get(s, stop) === opening){
+          if(caml_string_unsafe_get(s, stop) === opening){
            var i = stop + 1 | 0, k$0 = k + 1 | 0;
            k = k$0;
            stop = i;
           }
-          else if(caml_string_get(s, stop) === closing){
+          else if(caml_string_unsafe_get(s, stop) === closing){
            if(0 === k){
             _b_ =
              [0,

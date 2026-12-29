@@ -42,3 +42,26 @@ let () =
       string_of_int
         (Bigarray.Array1.dim
            (ba_create Bigarray.Int8_unsigned Bigarray.C_layout [| len |])))
+
+(* A value of type [int] coming from JavaScript may be outside the range of
+   integers: the operations which convert their operands to 32-bit integers
+   do not see its actual value, and it cannot be assumed to lie between
+   [min_int] and [max_int] *)
+let table = Array.make 8 1
+
+let shift x = if x >= 0 then table.(x lsr 28) else 0
+
+let div x = if x >= 0 then table.(x / 0x10000000) else 0
+
+let sign x = if x < 0 then table.((x asr 31) + 8) else 0
+
+let direct x = if x >= 0 then table.(x) else 0
+
+let () =
+  let big : int = js_expr "0x80000005" in
+  let small : int = js_expr "-0x10000000000" in
+  let test name f x = test name (fun () -> string_of_int (f x)) in
+  test "shift of a large integer" shift big;
+  test "division of a large integer" div big;
+  test "sign of a small integer" sign small;
+  test "large index" direct big

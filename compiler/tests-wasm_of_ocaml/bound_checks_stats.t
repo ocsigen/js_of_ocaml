@@ -3,7 +3,8 @@ known to be valid, and only those. The accesses of `bound_checks.ml` are
 checked at run time; here we check which checks are removed: all the checks
 of `removed.ml`, and none of `kept.ml`. Only a single compilation unit is
 compiled at a time, so that the result does not depend on the standard
-library. The analysis is only performed from `--opt 2`.
+library. The full analysis is only performed from `--opt 2`; a cheaper
+one, which removes fewer checks, is used with `--opt 1`.
 
   $ cat > removed.ml <<'EOF2'
   > let sum a =
@@ -654,66 +655,4 @@ library. The analysis is only performed from `--opt 2`.
   51
 
   $ wasm_of_ocaml compile --debug stats removed.cmo -o removed.wasmo 2>&1 | grep 'bound checks'
-  [1]
-
-The JavaScript backend removes the same checks. Bigarray accesses are only
-specialized with the bytecode hints of OCaml 5.6, so that their number
-depends on the OCaml version (see `bound_checks_hints.t`).
-
-  $ js_of_ocaml compile --opt 2 --debug stats --debug bound-checks removed.cmo -o removed.js 2>&1 | grep ': kept'
-  [1]
-  $ js_of_ocaml compile --opt 2 --debug stats removed.cmo -o removed.js 2>&1 | grep 'bound checks' | sed 's/, [0-9]* bigarrays//'
-  Stats - bound checks removed: 75 arrays, 8 strings
-  $ js_of_ocaml compile --opt 2 --debug bound-checks kept.cmo -o kept.js 2>&1 | grep -c ': removed'
-  0
-  [1]
-  $ js_of_ocaml compile --debug stats removed.cmo -o removed.js 2>&1 | grep 'bound checks'
-  [1]
-
-With effect handlers, the analysis runs on the program after the CPS
-transformation. Still, no check of `kept.ml` is removed.
-
-  $ js_of_ocaml compile --opt 2 --effects=cps --debug stats removed.cmo -o removed.js 2>&1 | grep 'bound checks' | sed 's/, [0-9]* bigarrays//'
-  Stats - bound checks removed: 72 arrays, 8 strings
-  $ js_of_ocaml compile --opt 2 --effects=cps --debug bound-checks kept.cmo -o kept.js 2>&1 | grep -c ': removed'
-  0
-  [1]
-  $ js_of_ocaml compile --opt 2 --effects=double-translation --debug stats removed.cmo -o removed.js 2>&1 | grep 'bound checks' | sed 's/, [0-9]* bigarrays//'
-  Stats - bound checks removed: 75 arrays, 8 strings
-  $ js_of_ocaml compile --opt 2 --effects=double-translation --debug bound-checks kept.cmo -o kept.js 2>&1 | grep -c ': removed'
-  0
-  [1]
-
-An access whose check is removed is compiled to a plain array access.
-
-  $ cat > loop.ml <<'EOF2'
-  > let sum a =
-  >   let r = ref 0 in
-  >   for i = 0 to Array.length a - 1 do
-  >     r := !r + a.(i)
-  >   done;
-  >   !r
-  > EOF2
-  $ ocamlc -c loop.ml
-  $ js_of_ocaml compile --opt 2 --pretty loop.cmo -o loop.js
-  $ sed -n '/function(/,/return/p' loop.js
-         function(c){
-          var d = c.length - 2 | 0, b = 0;
-          if(d >= 0){
-           var a = 0;
-           for(;;){b = b + c[a + 1] | 0; if(d === a) break; a = a + 1 | 0;}
-          }
-          return b;
-  $ js_of_ocaml compile --opt 2 --pretty --disable int-range loop.cmo -o loop.js
-  $ sed -n '/function(/,/return/p' loop.js
-         function(c){
-          var d = c.length - 2 | 0, b = 0;
-          if(d >= 0){
-           var a = 0;
-           for(;;){
-            b = b + runtime.caml_check_bound(c, a)[a + 1] | 0;
-            if(d === a) break;
-            a = a + 1 | 0;
-           }
-          }
-          return b;
+  Stats - bound checks removed: 69 arrays, 8 strings, 1 bigarrays

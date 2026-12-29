@@ -28,7 +28,7 @@ let stats = Debug.find "stats"
 (* An access can be performed without checking its index when the range
    analysis proves that the index is nonnegative and less than the length of
    the array, string or bigarray (see [Int_range.valid_index]). *)
-let f ?bigarray_type ~ranges p =
+let f ?arrays:(remove_arrays = true) ?bigarray_type ~ranges p =
   let t = Timer.make () in
   let print_arg f a =
     match a with
@@ -72,7 +72,7 @@ let f ?bigarray_type ~ranges p =
               match ins with
               | Let (x, Prim (Extern (name, hint), (Pv a :: i :: _ as args))) -> (
                   match Int_range.access name with
-                  | Some Array_access when valid ~at:x ~obj:a i ->
+                  | Some Array_access when remove_arrays && valid ~at:x ~obj:a i ->
                       (* The check returns the array *)
                       incr arrays;
                       subst := Var.Map.add x a !subst;

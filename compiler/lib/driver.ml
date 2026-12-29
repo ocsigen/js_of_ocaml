@@ -760,17 +760,46 @@ let link_and_pack ?(standalone = true) ?(wrap_with_fun = `Iife) ?(link = `No) p 
   |> pack ~wrap_with_fun ~standalone
   |> check_js
 
-(* Remove the bound checks the range analysis proves unnecessary. As for
-   Wasm, the analysis only runs from [--opt 2]. *)
+(* Remove the bound checks the range analysis proves unnecessary. The full
+   analysis only runs from [--opt 2], as for Wasm; a cheaper one, which does
+   not need the flow information, is used with [--opt 1]. *)
 let int_range_js profile =
-  Config.Flag.int_range ()
-  && (match Config.target () with
+  if
+    Config.Flag.int_range ()
+    &&
+    match Config.target () with
     | `JavaScript -> true
-    | `Wasm -> false)
-  &&
-  match (profile : Profile.t) with
-  | O1 -> false
-  | O2 | O3 -> true
+    | `Wasm -> false
+  then
+    match (profile : Profile.t) with
+    | O1 -> `Fast
+    | O2 | O3 -> `Full
+  else `No
+
+(* The range analysis assumes that the length of an array never changes.
+   Before OCaml 5.0, [Obj.truncate] shrinks an array in place. The checks of
+   array accesses are then only removed when the whole program is known and
+   does not use it. *)
+let fixed_array_length ~whole_program p =
+  Ocaml_version.compare Ocaml_version.current [ 5; 0 ] >= 0
+  || whole_program
+     && not
+          (Code.Addr.Map.exists
+             (fun _ block ->
+               List.exists
+                 ~f:(fun i ->
+                   match i with
+                   | Code.Let (_, Prim (Extern ("caml_obj_truncate", _), _)) -> true
+                   | _ -> false)
+                 block.Code.body)
+             p.Code.blocks)
+
+let remove_bound_checks_fast ~whole_program p =
+  let t = Timer.make () in
+  let arrays = fixed_array_length ~whole_program p in
+  let p = Bound_checks.f ~arrays ~ranges:(Int_range.fast p) p in
+  if times () then Format.eprintf "  range analysis: %a@." Timer.print t;
+  p
 
 (* The flow information of the program after the CPS transformation (see
    [optimize]) *)
@@ -790,16 +819,25 @@ let cps_global_flow ~in_cps ~profile p =
   Global_flow.f ~cps_calls ~fast p
 
 (* The flow information must be the one of the program [p] *)
-let remove_bound_checks (global_flow_state, global_flow_info) p =
+let remove_bound_checks ~whole_program (global_flow_state, global_flow_info) p =
   let t = Timer.make () in
   let ranges = Int_range.f ~global_flow_state ~global_flow_info p in
-  let p = Bound_checks.f ~ranges p in
+  let arrays = fixed_array_length ~whole_program p in
+  let p = Bound_checks.f ~arrays ~ranges p in
   if times () then Format.eprintf "  range analysis: %a@." Timer.print t;
   p
 
 let optimize ~shapes ~profile ~keep_flow_data ~named_value_lookups_known p =
   let exn_sentinel = Raising_calls.enabled () in
-  let int_range_js = int_range_js profile in
+  (* All the names looked up are only known for a whole-program executable
+     which cannot load code later *)
+  let whole_program = named_value_lookups_known in
+  let int_range_fast, int_range_js =
+    match int_range_js profile with
+    | `No -> false, false
+    | `Fast -> true, false
+    | `Full -> false, true
+  in
   let deadcode_sentinel =
     (* If deadcode is disabled, this field is just fresh variable *)
     Code.Var.fresh_n "dummy"
@@ -838,7 +876,8 @@ let optimize ~shapes ~profile ~keep_flow_data ~named_value_lookups_known p =
         (* Removing a check only substitutes the array for the result of
            the check: the flow information remains valid for
            [Raising_calls] *)
-        remove_bound_checks data p
+        remove_bound_checks ~whole_program data p
+    | `Disabled, _ when int_range_fast -> remove_bound_checks_fast ~whole_program p
     | (`Disabled | `Cps | `Double_translation | `Jspi | `Native), _ ->
         (* With effects, the bound checks are removed below, with the flow
            information of the transformed program *)
@@ -892,8 +931,9 @@ let optimize ~shapes ~profile ~keep_flow_data ~named_value_lookups_known p =
         in
         let p =
           match global_flow_data with
-          | Some data when int_range_js -> remove_bound_checks data p
-          | Some _ | None -> p
+          | Some data when int_range_js -> remove_bound_checks ~whole_program data p
+          | Some _ | None ->
+              if int_range_fast then remove_bound_checks_fast ~whole_program p else p
         in
         let p, raising =
           match global_flow_data with

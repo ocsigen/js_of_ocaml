@@ -156,6 +156,16 @@
   (flags :standard --opt 2)))
 
 (tests
+ (names bound_checks_truncate)
+ ; Obj.truncate was removed in OCaml 5.0, and is not supported in Wasm
+ (build_if
+  (< %{ocaml_version} 5.0))
+ (modes js)
+ (js_of_ocaml
+  (compilation_mode whole_program)
+  (flags :standard --opt 2)))
+
+(tests
  (names bound_checks_iarray)
  ; The sums overflow 31-bit integers
  (modes wasm)
@@ -285,6 +295,13 @@
  ; The bytecode only carries the type checker's hints from OCaml 5.6
  (enabled_if
   (>= %{ocaml_version} 5.6)))
+
+(cram
+ (applies_to bound_checks_stats_js)
+ (deps bound_checks_stats.t)
+ ; Before OCaml 5.0, the checks of array accesses are kept (Obj.truncate)
+ (enabled_if
+  (>= %{ocaml_version} 5.0)))
 
 (cram
  (applies_to bound_checks_hints)
