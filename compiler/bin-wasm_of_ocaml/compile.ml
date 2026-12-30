@@ -179,7 +179,7 @@ let link_and_remove_dead_code
     ~runtime_inputs
     wat_files
     output_file =
-  let t = Timer.make () in
+  let t = Timer.make ~enabled:(binaryen_times ()) () in
   let tmp_buf = Buffer.create 10000 in
   let load_source_map =
     Option.map ~f:(fun _ -> Source_map.Standard.of_file ~tmp_buf) opt_sourcemap
@@ -264,7 +264,7 @@ let link_and_optimize
         (Option.map ~f:(fun _ -> Filename.temp_file "linked" ".wasm.map") opt_sourcemap)
       @@ fun linked_sourcemap ->
       let primitives = link ~opt_sourcemap:linked_sourcemap linked_file in
-      let t = Timer.make ~get_time:Unix.time () in
+      let t = Timer.make ~get_time:Unix.time ~enabled:(binaryen_times ()) () in
       Binaryen.optimize
         ~profile
         ~reorder_functions:true
@@ -781,7 +781,7 @@ let run
              ~opt_source_map_file
          in
          let tmp_wasm_file = Filename.concat tmp_dir "code.wasm" in
-         let t2 = Timer.make ~get_time:Unix.time () in
+         let t2 = Timer.make ~get_time:Unix.time ~enabled:(binaryen_times ()) () in
          let primitives =
            link_and_optimize
              ~profile
