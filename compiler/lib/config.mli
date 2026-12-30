@@ -128,6 +128,8 @@ module Param : sig
 
   val constant_max_depth : unit -> int
 
+  val expression_max_depth : unit -> int
+
   val labelled_block_max_depth : unit -> int
 
   val break_sinking_max_depth : unit -> int

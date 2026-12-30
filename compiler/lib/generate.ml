@@ -784,7 +784,16 @@ module Q : sig
   type queue
 
   val access_queue :
-    live:int array -> queue -> Var.t -> (prop * J.expression * J.location option) * queue
+       live:int array
+    -> queue
+    -> Var.t
+    -> (prop * J.expression * J.location option * int) * queue
+  (** Take the expression bound to a variable out of the queue, if it
+      is there. Also returns its depth: the length of the longest
+      chain of expressions inlined into one another it results from
+      (zero for a variable). This is not the syntactic nesting depth
+      of the JavaScript expression, but it bounds it: each inlined
+      expression adds a small number of levels. *)
 
   val access_queue_loc :
        ctx:Ctx.t
@@ -794,7 +803,8 @@ module Q : sig
     -> (prop * J.expression * J.location) * queue
 
   val enqueue :
-       queue
+       depth:int
+    -> queue
     -> prop
     -> Var.t
     -> J.expression
@@ -827,6 +837,7 @@ end = struct
     ; loc : J.location option
     ; deps : Code.Var.Set.t
     ; rank : int
+    ; depth : int
     }
 
   type queue =
@@ -855,9 +866,9 @@ end = struct
     if idx < Array.length live && Array.unsafe_get live idx = 1
     then
       match Var.Map.find_opt x queue.map with
-      | None -> ((Const, Code.Var.Set.singleton x), var x, None), queue
-      | Some { prop; deps; ce; loc; rank = _ } ->
-          ( ((prop, deps), ce, loc)
+      | None -> ((Const, Code.Var.Set.singleton x), var x, None, 0), queue
+      | Some { prop; deps; ce; loc; rank = _; depth } ->
+          ( ((prop, deps), ce, loc, depth)
           , { map = Var.Map.remove x queue.map
             ; muts =
                 (match prop with
@@ -865,10 +876,10 @@ end = struct
                 | _ -> Var.Set.remove x queue.muts)
             ; rank = queue.rank
             } )
-    else ((Const, Code.Var.Set.singleton x), var x, None), queue
+    else ((Const, Code.Var.Set.singleton x), var x, None, 0), queue
 
   let access_queue_loc ~ctx queue loc' x =
-    let (prop, c, loc), queue = access_queue ~live:ctx.Ctx.live queue x in
+    let (prop, c, loc, _), queue = access_queue ~live:ctx.Ctx.live queue x in
     (prop, c, Option.value ~default:loc' loc), queue
 
   let flush_queue queue prop loc (l : J.statement_list) =
@@ -929,7 +940,7 @@ end = struct
 
   let flush_all queue loc l = fst (flush_queue queue flush_p loc l)
 
-  let enqueue queue prop x ce flush_loc expr_loc acc =
+  let enqueue ~depth queue prop x ce flush_loc expr_loc acc =
     let instrs, queue =
       if Config.Flag.compact ()
       then
@@ -941,7 +952,7 @@ end = struct
     let rank = queue.rank in
     let prop, deps = prop in
     ( instrs
-    , { map = Var.Map.add x { prop; deps; ce; loc = expr_loc; rank } queue.map
+    , { map = Var.Map.add x { prop; deps; ce; loc = expr_loc; rank; depth } queue.map
       ; muts =
           (match prop with
           | Const -> queue.muts
@@ -990,6 +1001,9 @@ end = struct
     ; prop : prop
     ; need_loc : bool
     ; loc : J.location option
+    ; depth : int
+          (** Depth of the deepest expression taken from the queue (see
+              {!Q.access_queue}) *)
     }
 
   type 'a t = state -> 'a * state
@@ -1005,11 +1019,12 @@ end = struct
     (), { st with prop = or_p st.prop prop; need_loc = need_loc || st.need_loc }
 
   let access_with_prop ~ctx x st =
-    let (prop, c, loc), queue = Q.access_queue ~live:ctx.Ctx.live st.queue x in
+    let (prop, c, loc, depth), queue = Q.access_queue ~live:ctx.Ctx.live st.queue x in
     ( (c, fst prop)
     , { st with
         prop = or_p st.prop prop
       ; queue
+      ; depth = max st.depth depth
       ; loc =
           (match st.loc with
           | None -> loc
@@ -1043,7 +1058,8 @@ end = struct
       | Some loc -> loc)
     , st )
 
-  let initial_state queue = { queue; prop = const_p; loc = None; need_loc = false }
+  let initial_state queue =
+    { queue; prop = const_p; loc = None; need_loc = false; depth = 0 }
 
   let flush_queue queue loc instrs =
     let v, { queue; prop; _ } = instrs (initial_state queue) in
@@ -1054,13 +1070,31 @@ end = struct
     Q.flush_all queue loc v
 
   let enqueue queue x flush_loc expr =
-    let (ce, instrs), { queue; prop; loc; need_loc } = expr (initial_state queue) in
-    let expr_loc =
-      match loc with
-      | None when need_loc -> Some flush_loc
-      | _ -> loc
+    let (ce, instrs), { queue; prop; loc; need_loc; depth } =
+      expr (initial_state queue)
     in
-    Q.enqueue queue prop x ce flush_loc expr_loc instrs
+    let depth = depth + 1 in
+    if depth > Config.Param.expression_max_depth ()
+    then
+      (* Expressions inlined into one another make a deeply nested
+         expression (for instance, a list whose elements are not
+         constant is one nested array literal), which can overflow the
+         stack of JavaScript parsers. So, when the chain of inlined
+         expressions gets too long, we bind the expression to its
+         variable rather than putting it in the queue. *)
+      let loc = Option.value ~default:flush_loc loc in
+      Q.flush_queue
+        queue
+        prop
+        flush_loc
+        (instrs @ [ J.variable_declaration [ J.V x, (ce, loc) ], loc ])
+    else
+      let expr_loc =
+        match loc with
+        | None when need_loc -> Some flush_loc
+        | _ -> loc
+      in
+      Q.enqueue ~depth queue prop x ce flush_loc expr_loc instrs
 
   let get queue loc' x =
     let x, { queue; loc; _ } = x (initial_state queue) in
@@ -3000,7 +3034,7 @@ and compile_conditional st queue ~fall_through loc last scope_stack : _ * _ =
                   if List.mem ~eq:Var.equal x (snd e1)
                   then (
                     assert (n = 1);
-                    Q.enqueue Q.empty const_p x wrapped_exn J.U None [])
+                    Q.enqueue ~depth:1 Q.empty const_p x wrapped_exn J.U None [])
                   else
                     [ J.variable_declaration [ J.V x, (wrapped_exn, J.U) ], J.N ], Q.empty
                 in

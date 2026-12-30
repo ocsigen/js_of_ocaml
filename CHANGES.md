@@ -145,6 +145,11 @@
 ## Bug fixes
 
 ### Compiler
+* Compiler/JS: bound the number of expressions inlined into one another
+  (`--set expr_depth=N`, 100 by default). A long chain of expressions used
+  once, such as a long list whose elements are not constant, was emitted as
+  one deeply nested expression, which made JavaScript parsers overflow their
+  stack when loading the program (#2708)
 * Compiler: fix variable capture in loops that continue only after catching
   an exception. Closures created in the `try` body could all read the value
   from the last iteration instead of the one from their own iteration (#2693)
