@@ -20,11 +20,17 @@ open! Stdlib
 
 type t =
   { get_time : unit -> float
+  ; enabled : bool
   ; start : float
   }
 
-let make ?(get_time = Sys.time) () = { get_time; start = get_time () }
+let times = Debug.find "times"
 
-let get t = t.get_time () -. t.start
+(* Reading the clock is a system call, and some timers are created in
+   hot loops: only do it when the timings are going to be printed. *)
+let make ?(get_time = Sys.time) ?(enabled = times ()) () =
+  { get_time; enabled; start = (if enabled then get_time () else 0.) }
+
+let get t = if t.enabled then t.get_time () -. t.start else 0.
 
 let print f t = Format.fprintf f "%.2f" (get t)
