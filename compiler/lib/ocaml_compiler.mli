@@ -43,6 +43,10 @@ module Symtable : sig
     val fold : (Global_name.t -> int -> 'a -> 'a) -> t -> 'a -> 'a
 
     val enter : t ref -> Global_name.t -> int
+
+    val count : t -> int
+    (** The number of slots of the table of globals that are in use, whether
+        they have a name or hold a constant. *)
   end
 
   val reloc_ident : string -> int
@@ -50,6 +54,17 @@ module Symtable : sig
   val current_state : unit -> GlobalMap.t
 
   val all_primitives : unit -> string list
+
+  val constants : first:int -> int * (int * Obj.t) list
+  (** [constants ~first] is the number of slots of the table of globals that
+      are in use and the constants in the slots from [first] on, with their
+      slot. These
+      are the constants that the code compiled by the toplevel reads from the
+      table. *)
+
+  val set_constants : int -> (int * Obj.t) list -> unit
+  (** [set_constants size constants] makes the table of globals large enough
+      for [size] slots and stores [constants] in it. *)
 end
 
 module Import_info : sig

@@ -17,17 +17,28 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  *)
 
-type compiled = { source : string  (** Its JavaScript source. *) }
+type compiled =
+  { source : string  (** Its JavaScript source. *)
+  ; globals : int  (** The number of slots the table of globals must have. *)
+  ; constants : (int * Obj.t) list
+        (** The constants it reads from the table of globals, with their slot.
+            They can be marshalled. *)
+  }
 (** A phrase compiled by the toplevel. *)
 
 val run : compiled -> Jsoo_runtime.Js.t
-(** [run compiled] runs a phrase: it evaluates its source, which runs its code
-    and returns its result. *)
+(** [run compiled] runs a phrase: it stores its constants in the table of
+    globals, then evaluates its source, which runs its code and returns its result. *)
 
 val set_toplevel_hook : (compiled -> Jsoo_runtime.Js.t) -> unit
 (** [set_toplevel_hook f] makes the toplevel call [f], instead of [run], with
     each phrase it compiles, when it would run it. A program can then save the
-    phrases, to [run] them in another instance of the same program. *)
+    phrases, to [run] them in another instance of the same program.
+
+    A phrase reads the values that the phrases before it define, and each
+    constant is given once, with the first phrase compiled after it was
+    allocated. So the other instance must run all the phrases, in the order
+    they were compiled. *)
 
 (**/**)
 

@@ -32,7 +32,11 @@ external toplevel_init_compile :
 
 external toplevel_init_reloc : (Global_name.t -> int) -> unit = "jsoo_toplevel_init_reloc"
 
-type compiled = { source : string }
+type compiled =
+  { source : string
+  ; globals : int
+  ; constants : (int * Obj.t) list
+  }
 
 let eval (x : string) : unit -> J.t =
   let f : J.t = J.eval_string x in
@@ -46,7 +50,9 @@ let eval (x : string) : unit -> J.t =
 
 let eval_ref = ref eval
 
-let run { source } = !eval_ref source ()
+let run { source; globals; constants } =
+  Ocaml_compiler.Symtable.set_constants globals constants;
+  !eval_ref source ()
 
 let toplevel_hook = ref run
 
@@ -62,6 +68,7 @@ let () =
     (Build_info.parse_config_string (Jsoo_runtime.Sys.Config.build_config ()));
   Linker.reset ();
   List.iter aliases ~f:(fun (a, b) -> Primitive.alias a b);
+  let first_global = ref 0 in
   (* this needs to stay synchronized with toplevel.js *)
   let toplevel_compile (s : string) (debug : Instruct.debug_event list array) :
       unit -> J.t =
@@ -75,11 +82,14 @@ let () =
     Format.(pp_print_flush err_formatter ());
     flush stdout;
     flush stderr;
-    let compiled = { source = Buffer.contents b } in
+    let globals, constants = Ocaml_compiler.Symtable.constants ~first:!first_global in
+    first_global := globals;
+    let compiled = { source = Buffer.contents b; globals; constants } in
     fun () -> !toplevel_hook compiled
   in
   let toc = get_bytecode_sections () in
   let sym : Ocaml_compiler.Symtable.GlobalMap.t = toc.symb in
+  first_global := Ocaml_compiler.Symtable.GlobalMap.count sym;
   let toplevel_reloc (gn : Global_name.t) : int =
     match Ocaml_compiler.Symtable.GlobalMap.find gn sym with
     | i -> i

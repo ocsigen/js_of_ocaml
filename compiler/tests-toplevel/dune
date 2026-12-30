@@ -206,3 +206,95 @@
   (>= %{ocaml_version} 5.4))
  (action
   (diff test_toplevel_hook.expected test_toplevel_hook.actual)))
+
+; Phrases compiled in one instance of a program are run in another one
+
+(executable
+ (name test_toplevel_instances)
+ (modules test_toplevel_instances)
+ (libraries js_of_ocaml-compiler.dynlink compiler-libs.toplevel)
+ (flags
+  (:standard -linkall))
+ (js_of_ocaml
+  (flags :standard --toplevel))
+ (modes byte js))
+
+(rule
+ (target test_toplevel_instances.phrases)
+ (enabled_if
+  (>= %{ocaml_version} 5.4))
+ (action
+  (run node %{dep:test_toplevel_instances.bc.js} compile %{target})))
+
+(rule
+ (target test_toplevel_instances.actual)
+ (enabled_if
+  (>= %{ocaml_version} 5.4))
+ (action
+  (with-stdout-to
+   %{target}
+   (run
+    node
+    %{dep:test_toplevel_instances.bc.js}
+    run
+    %{dep:test_toplevel_instances.phrases}))))
+
+(rule
+ (alias runtest-js)
+ (enabled_if
+  (>= %{ocaml_version} 5.4))
+ (action
+  (diff test_toplevel_instances.expected test_toplevel_instances.actual)))
+
+(executable
+ (name test_toplevel_instances_wasm)
+ (modules test_toplevel_instances_wasm)
+ (libraries wasm_of_ocaml-compiler.dynlink compiler-libs.toplevel)
+ (flags
+  (:standard -linkall))
+ (wasm_of_ocaml
+  (flags :standard --toplevel))
+ (modes byte wasm))
+
+(rule
+ (target test_toplevel_instances_wasm.ml)
+ (action
+  (with-stdout-to
+   %{target}
+   (progn
+    (echo
+     "module Js_of_ocaml_compiler_dynlink = Wasm_of_ocaml_compiler_dynlink\n")
+    (cat %{dep:test_toplevel_instances.ml})))))
+
+(rule
+ (target test_toplevel_instances_wasm.phrases)
+ (enabled_if
+  (and
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)
+   (>= %{ocaml_version} 5.4)))
+ (action
+  (run node %{dep:test_toplevel_instances_wasm.bc.wasm.js} compile %{target})))
+
+(rule
+ (target test_toplevel_instances_wasm.actual)
+ (enabled_if
+  (and
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)
+   (>= %{ocaml_version} 5.4)))
+ (action
+  (with-stdout-to
+   %{target}
+   (run
+    node
+    %{dep:test_toplevel_instances_wasm.bc.wasm.js}
+    run
+    %{dep:test_toplevel_instances_wasm.phrases}))))
+
+(rule
+ (alias runtest-wasm)
+ (enabled_if
+  (and
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)
+   (>= %{ocaml_version} 5.4)))
+ (action
+  (diff test_toplevel_instances.expected test_toplevel_instances_wasm.actual)))

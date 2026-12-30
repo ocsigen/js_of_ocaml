@@ -61,9 +61,12 @@ let fragments_to_js_source fragments =
 type compiled =
   { binary : string
   ; fragments : string option
+  ; globals : int
+  ; constants : (int * Obj.t) list
   }
 
-let run { binary; fragments } =
+let run { binary; fragments; globals; constants } =
+  Ocaml_compiler.Symtable.set_constants globals constants;
   (match fragments with
   | None -> ()
   | Some source -> wasm_register_fragments "_dynlink" source);
@@ -83,6 +86,7 @@ let () =
   let toc = get_bytecode_sections () in
   let prims = Array.of_list toc.prim in
   let sym : Ocaml_compiler.Symtable.GlobalMap.t = toc.symb in
+  let first_global = ref (Ocaml_compiler.Symtable.GlobalMap.count sym) in
   let toplevel_reloc (gn : Global_name.t) : int =
     match Ocaml_compiler.Symtable.GlobalMap.find gn sym with
     | i -> i
@@ -98,12 +102,16 @@ let () =
         ~unit_name:(Some "_dynlink")
         s
     in
+    let globals, constants = Ocaml_compiler.Symtable.constants ~first:!first_global in
+    first_global := globals;
     let compiled =
       { binary = wasm_binary
       ; fragments =
           (match fragments with
           | [] -> None
           | fragments -> Some (fragments_to_js_source fragments))
+      ; globals
+      ; constants
       }
     in
     fun () -> !toplevel_hook compiled
