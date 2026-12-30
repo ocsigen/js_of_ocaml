@@ -217,6 +217,9 @@
   (`caml_sys_const_big_endian`, `caml_sys_const_backend_type`, ...) (#2601)
 
 ### Runtime
+* Runtime/Wasm: do not perform tail calls to JavaScript functions. This
+  works around a crash of Safari on iOS 27.2
+  (https://bugs.webkit.org/show_bug.cgi?id=325447) (#2707)
 * Runtime: when a path is mounted several times with `Sys_js.mount`, the
   most recent mount is used, and `Sys_js.unmount` reveals the previous one
   (#2658)

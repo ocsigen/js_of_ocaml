@@ -888,7 +888,7 @@ fn caml_ba_create_buffer(kind: i32, sz: i32) -> &extern {
     if l != l as i32 as i64_s {
         caml_raise_out_of_memory();
     }
-    become ta_create(kind, l as i32);
+    return ta_create(kind, l as i32);
 }
 
 const CAML_BA_MAX_NUM_DIMS = 16;
@@ -1984,7 +1984,7 @@ fn caml_ba_uint8_get16(vba: &eq, i: i32) -> i32 {
 fn caml_ba_uint8_get16u(vba: &eq, i: i32) -> i32 {
     let ba = vba as &bigarray;
     let view = ba.ba_view;
-    become dv_get_ui16_unaligned(view, i, 1);
+    return dv_get_ui16_unaligned(view, i, 1);
 }
 
 #[export]
@@ -2004,7 +2004,7 @@ fn caml_ba_uint8_get32(vba: &eq, i: i32) -> i32 {
 fn caml_ba_uint8_get32u(vba: &eq, i: i32) -> i32 {
     let ba = vba as &bigarray;
     let view = ba.ba_view;
-    become dv_get_i32_unaligned(view, i, 1);
+    return dv_get_i32_unaligned(view, i, 1);
 }
 
 #[export]

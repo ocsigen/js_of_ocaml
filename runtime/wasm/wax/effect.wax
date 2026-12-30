@@ -161,7 +161,8 @@ fn caml_is_continuation(v: &eq) -> i32 {
     type cont_resume: continuation = { .., cont_resolver: &?extern };
 
     fn invoke_promise_resolver(p: &pair, k: &eq) {
-        become resume_fiber((k as &cont_resume).cont_resolver, p);
+        resume_fiber((k as &cont_resume).cont_resolver, p);
+        return;
     }
 
     fn apply_continuation(cont_resolver: &extern, v: &eq) {
@@ -189,7 +190,8 @@ fn caml_is_continuation(v: &eq) -> i32 {
     type fiber: generic_fiber = { .., continuation: mut &continuation, next: mut &?fiber };
 
     fn initial_cont(p: &pair, &eq) {
-        become start_fiber(p);
+        start_fiber(p);
+        return;
     }
 
     const initial_cont_closure = { cont_func: initial_cont };

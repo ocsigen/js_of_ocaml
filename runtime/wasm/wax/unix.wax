@@ -867,13 +867,13 @@ const no_arg = "";
     #[export]
     #[export = "caml_unix_stat"]
     fn unix_stat(path: &eq) -> &eq {
-        become stat(path, 0, 1, stat_str);
+        return stat(path, 0, 1, stat_str);
     }
 
     #[export]
     #[export = "caml_unix_stat_64"]
     fn unix_stat_64(path: &eq) -> &eq {
-        become stat(path, 1, 1, stat_str);
+        return stat(path, 1, 1, stat_str);
     }
 
     const lstat_str = "lstat";
@@ -881,13 +881,13 @@ const no_arg = "";
     #[export]
     #[export = "caml_unix_lstat"]
     fn unix_lstat(path: &eq) -> &eq {
-        become stat(path, 0, 0, lstat_str);
+        return stat(path, 0, 0, lstat_str);
     }
 
     #[export]
     #[export = "caml_unix_lstat_64"]
     fn unix_lstat_64(path: &eq) -> &eq {
-        become stat(path, 1, 0, lstat_str);
+        return stat(path, 1, 0, lstat_str);
     }
 
     fn fstat(fd: &eq, large: i32) -> &eq {
@@ -900,13 +900,13 @@ const no_arg = "";
     #[export]
     #[export = "caml_unix_fstat"]
     fn unix_fstat(fd: &eq) -> &eq {
-        become fstat(fd, 0);
+        return fstat(fd, 0);
     }
 
     #[export]
     #[export = "caml_unix_fstat_64"]
     fn unix_fstat_64(fd: &eq) -> &eq {
-        become fstat(fd, 1);
+        return fstat(fd, 1);
     }
 }
 #[else]
@@ -1725,13 +1725,13 @@ fn unix_has_symlink(&eq) -> &eq {
     #[export]
     #[export = "caml_unix_ftruncate"]
     fn unix_ftruncate(fd: &eq, len: &eq) -> &eq {
-        become ftruncate(fd, len as i64_s);
+        return ftruncate(fd, len as i64_s);
     }
 
     #[export]
     #[export = "caml_unix_ftruncate_64"]
     fn unix_ftruncate_64(fd: &eq, len: &eq) -> &eq {
-        become ftruncate(fd, Int64_val(len));
+        return ftruncate(fd, Int64_val(len));
     }
 }
 #[else]

@@ -325,7 +325,7 @@ const bad_file_descriptor = "Bad file descriptor";
 
 #[export]
 fn get_fd_offset_unchecked(fd: i32) -> &?fd_offset {
-    become map_get(get_fd_offsets(), fd);
+    return map_get(get_fd_offsets(), fd);
 }
 
 fn get_fd_offset(fd: i32) -> &fd_offset {
@@ -836,7 +836,7 @@ fn caml_getch(ch: &channel) -> i32 {
         become caml_refill(ch);
     }
     ch.curr = curr + 1;
-    become dv_get_ui8(ch.buffer_view, curr);
+    return dv_get_ui8(ch.buffer_view, curr);
 }
 
 #[export]
