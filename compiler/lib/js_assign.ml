@@ -609,15 +609,26 @@ let program' (module Strategy : Strategy) p =
           let name = Printf.sprintf "v%d" (Code.Var.idx v) in
           ident ~var:v (Utf8_string.of_string_exn name)
     else
+      (* All the occurrences of a variable share the same identifier:
+         we validate its name and allocate it only once. An entry is
+         [S _] once the identifier is built, and [V _] until then. *)
+      let idents = Array.make nv (V (Var.of_idx 0)) in
       function
       | S _ as x -> x
       | V v as x -> (
-          let name = names.(Var.idx v) in
-          match name with
-          | "" ->
-              unallocated_names := Var.Set.add v !unallocated_names;
-              x
-          | _ -> ident ~var:v (Utf8_string.of_string_exn name))
+          let idx = Var.idx v in
+          match idents.(idx) with
+          | S _ as id -> id
+          | V _ -> (
+              let name = names.(idx) in
+              match name with
+              | "" ->
+                  unallocated_names := Var.Set.add v !unallocated_names;
+                  x
+              | _ ->
+                  let id = ident ~var:v (Utf8_string.of_string_exn name) in
+                  idents.(idx) <- id;
+                  id))
   in
   let p = (new name ident ~source_labels:!source_labels)#program p in
   let unnamed = Var.Set.diff !unallocated_names freevar in
