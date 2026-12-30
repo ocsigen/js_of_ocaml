@@ -2049,40 +2049,58 @@ class clean =
 
     method statements l =
       let l = super#statements l in
-      List.filter l ~f:(function
-        | (Empty_statement | Expression_statement (EVar _)), _ -> false
-        | _ -> true)
-      |> List.group ~f:(fun (x, _) (prev, _) ->
-          match prev, x with
-          | Variable_statement (k1, _), Variable_statement (k2, _) -> (
-              match k1, k2 with
-              | Let, Let -> true
-              | Var, Var -> true
-              | Const, Const -> true
-              | Using, Using -> true
-              | AwaitUsing, AwaitUsing -> true
-              | (Let | Var | Const | Using | AwaitUsing), _ -> false)
-          | _, _ -> false)
-      |> List.map ~f:(function
-        | (Variable_statement (k1, _), _) :: _ as l ->
-            let loc =
-              List.find_map l ~f:(fun (_, loc) ->
-                  match loc with
-                  | N | U -> None
-                  | Pi _ -> Some loc)
-              |> function
-              | None -> N
-              | Some x -> x
-            in
+      (* Whether the code below would leave the list unchanged: we
+         then return it as is, to avoid allocating a copy *)
+      let rec unchanged l =
+        match l with
+        | [] -> true
+        | ((Empty_statement | Expression_statement (EVar _)), _) :: _ -> false
+        | (Variable_statement _, U) :: _ -> false
+        | (Variable_statement (k1, _), _) :: ((Variable_statement (k2, _), _) :: _ as r)
+          -> (
+            match k1, k2 with
+            | Let, Let | Var, Var | Const, Const | Using, Using | AwaitUsing, AwaitUsing
+              -> false
+            | (Let | Var | Const | Using | AwaitUsing), _ -> unchanged r)
+        | _ :: r -> unchanged r
+      in
+      if unchanged l
+      then l
+      else
+        List.filter l ~f:(function
+          | (Empty_statement | Expression_statement (EVar _)), _ -> false
+          | _ -> true)
+        |> List.group ~f:(fun (x, _) (prev, _) ->
+            match prev, x with
+            | Variable_statement (k1, _), Variable_statement (k2, _) -> (
+                match k1, k2 with
+                | Let, Let -> true
+                | Var, Var -> true
+                | Const, Const -> true
+                | Using, Using -> true
+                | AwaitUsing, AwaitUsing -> true
+                | (Let | Var | Const | Using | AwaitUsing), _ -> false)
+            | _, _ -> false)
+        |> List.map ~f:(function
+          | (Variable_statement (k1, _), _) :: _ as l ->
+              let loc =
+                List.find_map l ~f:(fun (_, loc) ->
+                    match loc with
+                    | N | U -> None
+                    | Pi _ -> Some loc)
+                |> function
+                | None -> N
+                | Some x -> x
+              in
 
-            ( Variable_statement
-                ( k1
-                , List.concat_map l ~f:(function
-                    | Variable_statement (_, l), _ -> l
-                    | _ -> assert false) )
-            , loc )
-        | [ x ] -> x
-        | [] | _ :: _ :: _ -> assert false)
+              ( Variable_statement
+                  ( k1
+                  , List.concat_map l ~f:(function
+                      | Variable_statement (_, l), _ -> l
+                      | _ -> assert false) )
+              , loc )
+          | [ x ] -> x
+          | [] | _ :: _ :: _ -> assert false)
 
     method statement s =
       let s = super#statement s in
@@ -2095,7 +2113,7 @@ class clean =
         | Some (Block [], _) -> None
         | Some (Block [ x ], _) when not (is_declaration x) -> Some x
         | Some (Empty_statement, _) -> None
-        | Some b -> Some b
+        | Some _ as b -> b
         | None -> None
       in
       match s with
@@ -2105,13 +2123,28 @@ class clean =
           | (Empty_statement, _), None -> Expression_statement if'
           | (Empty_statement, _), Some else' ->
               If_statement (Js_simpl.enot if', else', None)
-          | then', else' -> If_statement (if', then', else'))
-      | Do_while_statement (do', while') -> Do_while_statement (b do', while')
-      | While_statement (cond, st) -> While_statement (cond, b st)
-      | For_statement (p1, p2, p3, st) -> For_statement (p1, p2, p3, b st)
-      | ForIn_statement (param, e, st) -> ForIn_statement (param, e, b st)
-      | ForOf_statement (param, e, st) -> ForOf_statement (param, e, b st)
-      | ForAwaitOf_statement (param, e, st) -> ForAwaitOf_statement (param, e, b st)
+          | then'', else'' ->
+              if phys_equal then'' then' && phys_equal else'' else'
+              then s
+              else If_statement (if', then'', else''))
+      | Do_while_statement (do', while') ->
+          let do'' = b do' in
+          if phys_equal do'' do' then s else Do_while_statement (do'', while')
+      | While_statement (cond, st) ->
+          let st' = b st in
+          if phys_equal st' st then s else While_statement (cond, st')
+      | For_statement (p1, p2, p3, st) ->
+          let st' = b st in
+          if phys_equal st' st then s else For_statement (p1, p2, p3, st')
+      | ForIn_statement (param, e, st) ->
+          let st' = b st in
+          if phys_equal st' st then s else ForIn_statement (param, e, st')
+      | ForOf_statement (param, e, st) ->
+          let st' = b st in
+          if phys_equal st' st then s else ForOf_statement (param, e, st')
+      | ForAwaitOf_statement (param, e, st) ->
+          let st' = b st in
+          if phys_equal st' st then s else ForAwaitOf_statement (param, e, st')
       | Switch_statement (e, l, Some [], []) -> Switch_statement (e, l, None, [])
       | s -> s
   end
