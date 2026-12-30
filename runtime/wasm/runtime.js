@@ -115,6 +115,8 @@
     // Lets the pseudo filesystem (runtime/js/wasm.js) call into OCaml to
     // load a missing file (Sys_js.mount).
     fs_autoload: (f, prefix, name) => caml_fs_autoload(f, prefix, name),
+    // ... and to get the content of a lazy file (Sys_js.create_lazy_file).
+    fs_load: (f) => caml_fs_load(f),
     start_fiber: (x) => start_fiber(x),
     suspend_fiber: make_suspending((f, env) => new Promise((k) => f(k, env))),
     resume_fiber: (k, v) => k(v),
@@ -255,6 +257,7 @@
     caml_callback,
     effect_allowed,
     caml_fs_autoload,
+    caml_fs_load,
     caml_start_fiber,
     caml_handle_uncaught_exception,
     caml_buffer,

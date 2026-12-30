@@ -101,8 +101,14 @@
         fn fs_init();
     }
     // A JavaScript function calling [caml_fs_autoload]
-    import "bindings" const fs_autoload: &extern;
+    import "bindings" {
+        const fs_autoload: &extern;
+        const fs_load: &extern;
+    }
+    // A JavaScript function calling [caml_fs_load]
     import "js" {
+        #[import = "wasm_register_lazy_file"]
+        fn register_lazy_file(&extern, &?extern, i32, &eq) -> i32;
         #[import = "wasm_mount_autoload"]
         fn mount_autoload(&extern, &?extern, &eq);
         #[import = "wasm_unmount"]
@@ -773,6 +779,47 @@ const cannot_register_file = "cannot register file";
             caml_failwith(cannot_register_file);
         }
         0 as &i31;
+    }
+}
+
+#[if(wasi)]
+{
+    #[export]
+    fn caml_create_lazy_file(name: &eq, size: &eq, f: &eq) -> &eq {
+        0 as &i31;
+    }
+}
+#[else]
+{
+    #[export]
+    fn caml_create_lazy_file(name: &eq, size: &eq, f: &eq) -> &eq {
+        let registered: i32;
+        try_legacy {
+            registered =
+                // [$size] is negative when the size is not known
+                register_lazy_file(
+                    fs_load,
+                    js_of_value(caml_jsstring_of_string(name)),
+                    size as i32_s,
+                    f,
+                );
+        } catch {
+            javascript_exception => {
+                caml_handle_sys_error(_);
+            }
+        }
+        if !registered {
+            caml_failwith(cannot_register_file);
+        }
+        0 as &i31;
+    }
+
+    // Called by the in-memory device to get the content of a lazy file.
+    // [$f] is the callback given to [caml_create_lazy_file]: a JavaScript
+    // function wrapping an OCaml function of type [unit -> string].
+    #[export]
+    fn caml_fs_load(f: &eq) -> &?extern {
+        js_of_value(caml_uint8_array_of_string(caml_js_fun_call(f, [block|0 as &i31, 0 as &i31])));
     }
 }
 

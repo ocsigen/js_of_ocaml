@@ -110,6 +110,11 @@
   filesystem (#2658)
 * Compiler/Wasm: embedded files are part of the Wasm code, rather than
   encoded in base64 in the JavaScript loader (#2658)
+* Lib/Runtime: lazy files in the pseudo filesystem, with
+  `Sys_js.create_lazy_file` and `globalThis.jsoo_create_file(name, {load, size})`:
+  the file exists and is listed in its directory, but its content is only
+  loaded when it is first needed; an optional size can be reported before that
+  (#2702)
 
 ### Runtime
 * Runtime: int64, bigarray and nat values are one field smaller:

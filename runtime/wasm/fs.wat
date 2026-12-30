@@ -99,6 +99,11 @@
    (import "js" "wasm_fs_init" (func $fs_init))
    ;; A JavaScript function calling [caml_fs_autoload]
    (import "bindings" "fs_autoload" (global $fs_autoload (ref extern)))
+   ;; A JavaScript function calling [caml_fs_load]
+   (import "bindings" "fs_load" (global $fs_load (ref extern)))
+   (import "js" "wasm_register_lazy_file"
+      (func $register_lazy_file
+         (param (ref extern) externref i32 (ref eq)) (result i32)))
    (import "js" "wasm_mount_autoload"
       (func $mount_autoload (param (ref extern) externref (ref eq))))
    (import "js" "wasm_unmount" (func $unmount (param externref)))
@@ -876,6 +881,44 @@
       (if (i32.eqz (local.get $registered))
          (then (call $caml_failwith (global.get $cannot_register_file))))
       (ref.i31 (i32.const 0)))
+))
+
+(@if $wasi
+(@then
+   (func (export "caml_create_lazy_file")
+      (param $name (ref eq)) (param $size (ref eq)) (param $f (ref eq))
+      (result (ref eq))
+      (ref.i31 (i32.const 0)))
+)
+(@else
+   (func (export "caml_create_lazy_file")
+      (param $name (ref eq)) (param $size (ref eq)) (param $f (ref eq))
+      (result (ref eq))
+      (local $registered i32)
+      (try
+         (do
+            (local.set $registered
+               ;; [$size] is negative when the size is not known
+               (call $register_lazy_file (global.get $fs_load)
+                  (call $js_of_value
+                     (call $caml_jsstring_of_string (local.get $name)))
+                  (i31.get_s (ref.cast (ref i31) (local.get $size)))
+                  (local.get $f))))
+         (catch $javascript_exception
+            (call $caml_handle_sys_error)))
+      (if (i32.eqz (local.get $registered))
+         (then (call $caml_failwith (global.get $cannot_register_file))))
+      (ref.i31 (i32.const 0)))
+
+   ;; Called by the in-memory device to get the content of a lazy file.
+   ;; [$f] is the callback given to [caml_create_lazy_file]: a JavaScript
+   ;; function wrapping an OCaml function of type [unit -> string].
+   (func (export "caml_fs_load") (param $f (ref eq)) (result externref)
+      (call $js_of_value
+         (call $caml_uint8_array_of_string
+            (call $caml_js_fun_call (local.get $f)
+               (array.new_fixed $block 2 (ref.i31 (i32.const 0))
+                  (ref.i31 (i32.const 0)))))))
 ))
 
    ;; Called when the program starts: [caml_fs_embed_file] for each embedded
