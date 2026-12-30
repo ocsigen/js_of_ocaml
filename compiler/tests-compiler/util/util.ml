@@ -73,8 +73,17 @@ let remove_dir =
 let with_temp_dir ~f =
   let old_cwd = Sys.getcwd () in
   let temp = Filename.get_temp_dir_name () in
-  let dir = temp_file_name temp "jsoo-test" "" in
-  Unix.mkdir dir 0o700;
+  (* The name is one of 2^24, and the tests of other files run at the same
+     time in processes of their own: one of them can have made a directory of
+     this name. *)
+  let rec make_dir attempts =
+    let dir = temp_file_name temp "jsoo-test" "" in
+    match Unix.mkdir dir 0o700 with
+    | () -> dir
+    | exception Unix.Unix_error (Unix.EEXIST, _, _) when attempts > 1 ->
+        make_dir (attempts - 1)
+  in
+  let dir = make_dir 100 in
   Sys.chdir dir;
   (* Restore the working directory even when [f] fails (a failing
      compilation, say): the expect runner resolves the source files it
