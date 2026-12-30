@@ -160,16 +160,6 @@ let sign l =
 let%expect_test ("sign" [@when not bun]) =
   sign quiet;
   [%expect
-    ({|
-            7ff8000000000000: sign_bit false, neg fff8000000000000, abs 7ff8000000000000, copy_sign fff8000000000000 1
-            fff8000000000000: sign_bit false, neg 7ff8000000000000, abs 7ff8000000000000, copy_sign fff8000000000000 1
-            7ff8000000000001: sign_bit false, neg fff8000000000001, abs 7ff8000000000001, copy_sign fff8000000000001 1
-            7ff800000000beef: sign_bit false, neg fff800000000beef, abs 7ff800000000beef, copy_sign fff800000000beef 1
-            7fffffffffffffff: sign_bit false, neg ffffffffffffffff, abs 7fffffffffffffff, copy_sign ffffffffffffffff 1
-            ffffffffffffffff: sign_bit false, neg 7fffffffffffffff, abs 7fffffffffffffff, copy_sign ffffffffffffffff 1
-            |}
-    [@when js])];
-  [%expect
     {|
            7ff8000000000000: sign_bit false, neg fff8000000000000, abs 7ff8000000000000, copy_sign fff8000000000000 1
            fff8000000000000: sign_bit true, neg 7ff8000000000000, abs 7ff8000000000000, copy_sign fff8000000000000 -1
@@ -181,12 +171,12 @@ let%expect_test ("sign" [@when not bun]) =
   sign signaling;
   [%expect
     ({|
-            7ff0000000000001: sign_bit false, neg fff8000000000001, abs 7ff8000000000001, copy_sign fff8000000000001 1
-            7ff4000000000000: sign_bit false, neg fffc000000000000, abs 7ffc000000000000, copy_sign fffc000000000000 1
-            7ff7ffffffffffff: sign_bit false, neg ffffffffffffffff, abs 7fffffffffffffff, copy_sign ffffffffffffffff 1
-            fff0000000000001: sign_bit false, neg 7ff8000000000001, abs 7ff8000000000001, copy_sign fff8000000000001 1
-            fff7ffffffffffff: sign_bit false, neg 7fffffffffffffff, abs 7fffffffffffffff, copy_sign ffffffffffffffff 1
-            |}
+     7ff0000000000001: sign_bit false, neg fff8000000000001, abs 7ff8000000000001, copy_sign fff8000000000001 1
+     7ff4000000000000: sign_bit false, neg fffc000000000000, abs 7ffc000000000000, copy_sign fffc000000000000 1
+     7ff7ffffffffffff: sign_bit false, neg ffffffffffffffff, abs 7fffffffffffffff, copy_sign ffffffffffffffff 1
+     fff0000000000001: sign_bit true, neg 7ff8000000000001, abs 7ff8000000000001, copy_sign fff8000000000001 -1
+     fff7ffffffffffff: sign_bit true, neg 7fffffffffffffff, abs 7fffffffffffffff, copy_sign ffffffffffffffff -1
+     |}
     [@when js])];
   [%expect
     {|
