@@ -221,6 +221,15 @@ module Param = struct
       ~desc:"set the maximum depth of generated literal JavaScript values"
       (int 10)
 
+  let expression_max_depth =
+    p
+      ~name:"expr_depth"
+      ~desc:
+        "set the length of a chain of expressions inlined into one another past which \
+         the result is bound to a variable in the generated JavaScript (deeply nested \
+         expressions overflow the stack of JavaScript parsers)"
+      (int 100)
+
   let labelled_block_max_depth =
     (* Above this many sibling merge-node branch targets, emit a flat
        selector-driven dispatch loop instead of a tower of nested labelled
