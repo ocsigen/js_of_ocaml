@@ -1291,9 +1291,13 @@ let get_global state instrs i =
                 , state
                 , Let (x, Prim (Extern (prim, None), [ Pc (String name) ])) :: instrs )))
 
-let tagged_blocks = ref Addr.Map.empty
+(* These tables are filled incrementally, one block at a time: we use
+   hash tables rather than persistent maps, which would be costly to
+   update. *)
+let tagged_blocks : State.t Addr.Hashtbl.t = Addr.Hashtbl.create 1024
 
-let compiled_blocks : (_ * instr list * last) Addr.Map.t ref = ref Addr.Map.empty
+let compiled_blocks : (State.t option * instr list * last) Addr.Hashtbl.t =
+  Addr.Hashtbl.create 1024
 
 let clo_offset_3 = 3
 
@@ -1369,7 +1373,7 @@ let read_resume_args state =
 [@@if not oxcaml]
 
 let rec compile_block blocks joins hints debug_data code pc state : unit =
-  match Addr.Map.find_opt pc !tagged_blocks with
+  match Addr.Hashtbl.find_opt tagged_blocks pc with
   | Some old_state -> (
       (* Check that the shape of the stack is compatible with the one used to compile the block *)
       let rec check (xs : State.elt list) (ys : State.elt list) =
@@ -1398,16 +1402,16 @@ let rec compile_block blocks joins hints debug_data code pc state : unit =
       assert (limit > pc);
       if debug_parser () then Format.eprintf "Compiling from %d to %d@." pc (limit - 1);
       let state = if Addr.Set.mem pc joins then State.start_block pc state else state in
-      tagged_blocks := Addr.Map.add pc state !tagged_blocks;
+      Addr.Hashtbl.replace tagged_blocks pc state;
       let instr, last, state' =
         compile { blocks; joins; code; limit; debug = debug_data; hints } pc state []
       in
-      assert (not (Addr.Map.mem pc !compiled_blocks));
+      assert (not (Addr.Hashtbl.mem compiled_blocks pc));
       (* When jumping to a block that was already visited and the
          [accu] was [Unset] for that block, we make the current accu
          [Unset] *)
       let adjust_state pc =
-        match state', Addr.Map.find_opt pc !tagged_blocks with
+        match state', Addr.Hashtbl.find_opt tagged_blocks pc with
         | _, None -> state'
         | { State.accu = Var _; _ }, Some { State.accu = Unset; _ } ->
             State.clear_accu state'
@@ -1432,11 +1436,10 @@ let rec compile_block blocks joins hints debug_data code pc state : unit =
         | Raise _ | Return _ | Stop -> last
         | Pushtrap _ -> assert false
       in
-      compiled_blocks :=
-        Addr.Map.add
-          pc
-          ((if Addr.Set.mem pc joins then Some state else None), List.rev instr, last)
-          !compiled_blocks;
+      Addr.Hashtbl.replace
+        compiled_blocks
+        pc
+        ((if Addr.Set.mem pc joins then Some state else None), List.rev instr, last);
       match last with
       | Branch (pc', _) ->
           compile_block blocks joins hints debug_data code pc' (adjust_state pc')
@@ -2333,36 +2336,34 @@ and compile infos pc state (instrs : instr list) =
             let isint_branch = pc + 1 in
             let isblock_branch = pc + 2 in
             let () =
-              tagged_blocks := Addr.Map.add isint_branch state !tagged_blocks;
+              Addr.Hashtbl.replace tagged_blocks isint_branch state;
               let i_args = State.stack_vars state in
-              compiled_blocks :=
-                Addr.Map.add
-                  isint_branch
-                  ( None
-                  , []
-                  , Switch
-                      ( x
-                      , Array.map it ~f:(fun pc ->
-                            pc, if Addr.Set.mem pc infos.joins then i_args else []) ) )
-                  !compiled_blocks
+              Addr.Hashtbl.replace
+                compiled_blocks
+                isint_branch
+                ( None
+                , []
+                , Switch
+                    ( x
+                    , Array.map it ~f:(fun pc ->
+                          pc, if Addr.Set.mem pc infos.joins then i_args else []) ) )
             in
             let () =
-              tagged_blocks := Addr.Map.add isblock_branch state !tagged_blocks;
+              Addr.Hashtbl.replace tagged_blocks isblock_branch state;
               let x_tag = Var.fresh () in
               let b_args = State.stack_vars state in
               let instrs =
                 [ Let (x_tag, Prim (Extern ("%direct_obj_tag", None), [ Pv x ])) ]
               in
-              compiled_blocks :=
-                Addr.Map.add
-                  isblock_branch
-                  ( None
-                  , instrs
-                  , Switch
-                      ( x_tag
-                      , Array.map bt ~f:(fun pc ->
-                            pc, if Addr.Set.mem pc infos.joins then b_args else []) ) )
-                  !compiled_blocks
+              Addr.Hashtbl.replace
+                compiled_blocks
+                isblock_branch
+                ( None
+                , instrs
+                , Switch
+                    ( x_tag
+                    , Array.map bt ~f:(fun pc ->
+                          pc, if Addr.Set.mem pc infos.joins then b_args else []) ) )
             in
             let isint_var = Var.fresh () in
             (* A switch on both constant and non-constant constructors
@@ -2387,12 +2388,11 @@ and compile infos pc state (instrs : instr list) =
         let handler_addr = pc + 1 + gets code (pc + 1) in
         let x, handler_state = State.fresh_var handler_ctx_state in
 
-        tagged_blocks := Addr.Map.add interm_addr state !tagged_blocks;
-        compiled_blocks :=
-          Addr.Map.add
-            interm_addr
-            (Some handler_ctx_state, [], Pushtrap ((body_addr, []), x, (handler_addr, [])))
-            !compiled_blocks;
+        Addr.Hashtbl.replace tagged_blocks interm_addr state;
+        Addr.Hashtbl.replace
+          compiled_blocks
+          interm_addr
+          (Some handler_ctx_state, [], Pushtrap ((body_addr, []), x, (handler_addr, [])));
         compile_block
           infos.blocks
           infos.joins
@@ -3229,30 +3229,32 @@ let parse_bytecode code globals hints debug_data =
 
       compile_block blocks' joins hints debug_data code start state;
       let blocks =
-        Addr.Map.mapi
-          (fun _ (state, instr, last) ->
-            let instr =
-              List.map instr ~f:(function
-                | Let (x, Block (tag, args, k, Maybe_mutable, d))
-                  when Code.Var.Hashtbl.mem immutable x ->
-                    Let (x, Block (tag, args, k, Immutable, d))
-                | x -> x)
-            in
-            { params =
-                (match state with
-                | Some state -> State.stack_vars state
-                | None -> [])
-            ; body = instr
-            ; branch = last
-            })
-          !compiled_blocks
+        Addr.Map.of_seq
+          (Seq.map
+             (fun (pc, (state, instr, last)) ->
+               let instr =
+                 List.map_sharing instr ~f:(function
+                   | Let (x, Block (tag, args, k, Maybe_mutable, d))
+                     when Code.Var.Hashtbl.mem immutable x ->
+                       Let (x, Block (tag, args, k, Immutable, d))
+                   | x -> x)
+               in
+               ( pc
+               , { params =
+                     (match state with
+                     | Some state -> State.stack_vars state
+                     | None -> [])
+                 ; body = instr
+                 ; branch = last
+                 } ))
+             (Addr.Hashtbl.to_seq compiled_blocks))
       in
       let free_pc = (Addr.Map.max_binding blocks |> fst) + 1 in
       { start; blocks; free_pc })
     else Code.empty
   in
-  compiled_blocks := Addr.Map.empty;
-  tagged_blocks := Addr.Map.empty;
+  Addr.Hashtbl.reset compiled_blocks;
+  Addr.Hashtbl.reset tagged_blocks;
   let p = Code.compact p in
   let body =
     List.fold_left globals.cache_ids ~init:[] ~f:(fun body cache_id ->
