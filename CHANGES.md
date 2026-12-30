@@ -13,6 +13,8 @@
   `EINVAL` like native OCaml on Windows
 
 ### Compiler
+* Compiler: faster variable naming, the identifier of each renamed variable
+  is built only once (#2715)
 * Compiler: split switches with more than 256 cases (instead of 60), or whose
   case values span more than 1000, which the JavaScriptCore interpreter
   compiles to a sequence of tests (#2612)
