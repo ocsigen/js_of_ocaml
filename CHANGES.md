@@ -13,6 +13,8 @@
   `EINVAL` like native OCaml on Windows
 
 ### Compiler
+* Compiler: faster compilation, with fewer updates of the block map in the
+  optcall and closure generation passes (#2713)
 * Compiler: split switches with more than 256 cases (instead of 60), or whose
   case values span more than 1000, which the JavaScriptCore interpreter
   compiles to a sequence of tests (#2612)

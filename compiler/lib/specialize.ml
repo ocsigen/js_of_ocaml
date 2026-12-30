@@ -86,16 +86,21 @@ let specialize_apply opt_count shape set_shape update_def =
     | _ -> i :: body_rev, free_pc, extra
 
 let specialize_instrs ~shape ~set_shape ~update_def opt_count p =
-  let blocks, free_pc =
-    let specialize_instrs = specialize_apply opt_count shape set_shape update_def in
-    Addr.Map.fold
-      (fun pc block (blocks, free_pc) ->
+  let specialize_instrs = specialize_apply opt_count shape set_shape update_def in
+  let free_pc = ref p.free_pc in
+  let extra_blocks = ref [] in
+  (* We use [Addr.Map.map] rather than adding the updated blocks one by
+     one, which is more costly when many blocks are updated. The
+     blocks are visited in the same (increasing) order. *)
+  let blocks =
+    Addr.Map.map
+      (fun block ->
         if List.exists ~f:unknown_apply block.body
-        then
-          let (body_rev, free_pc, extra), _ =
+        then (
+          let (body_rev, free_pc', extra), _ =
             List.fold_left
               block.body
-              ~init:(([], free_pc, []), None)
+              ~init:(([], !free_pc, []), None)
               ~f:(fun acc i ->
                 match i with
                 | Event loc ->
@@ -103,15 +108,18 @@ let specialize_instrs ~shape ~set_shape ~update_def opt_count p =
                     (i :: body_rev, free_pc, extra), Some loc
                 | _ -> specialize_instrs i acc, None)
           in
-          let blocks =
-            List.fold_left extra ~init:blocks ~f:(fun blocks (pc, b) ->
-                Addr.Map.add pc b blocks)
-          in
-          Addr.Map.add pc { block with Code.body = List.rev body_rev } blocks, free_pc
-        else blocks, free_pc)
+          free_pc := free_pc';
+          if not (List.is_empty extra) then extra_blocks := extra :: !extra_blocks;
+          { block with Code.body = List.rev body_rev })
+        else block)
       p.blocks
-      (p.blocks, p.free_pc)
   in
+  let blocks =
+    List.fold_left !extra_blocks ~init:blocks ~f:(fun blocks extra ->
+        List.fold_left extra ~init:blocks ~f:(fun blocks (pc, b) ->
+            Addr.Map.add pc b blocks))
+  in
+  let free_pc = !free_pc in
   { p with blocks; free_pc }
 
 let f ~shape ~set_shape ~update_def p =
