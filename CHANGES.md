@@ -59,6 +59,9 @@
 * Compiler/Wasm: skip wasm-opt at --opt 1 (#2238)
 * Compiler/Wasm: `wasm_of_ocaml link` accepts `--file`, so that files can be
   embedded in programs built with separate compilation (#2653)
+* Toplevel/Wasm: `Wasm_of_ocaml_compiler_dynlink.set_toplevel_hook` lets a
+  program intercept the phrases compiled by the toplevel, to run them in
+  another instance of the same program (#2705)
 * Compiler/Wasm: functions called under an exception handler signal an
   exception by returning null rather than throwing, which is much cheaper (#2098)
 * Compiler/Wasm: at -O2 and -O3, clone higher-order functions for each

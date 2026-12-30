@@ -148,3 +148,33 @@
    (diff test_toplevel-5.2.expected test_toplevel.bc.js.actual)
    (diff test_toplevel-5.2.expected test_toplevel.js.actual)
    (diff test_toplevel-5.2.expected test_toplevel_no_js_string.js.actual))))
+
+(executable
+ (name test_toplevel_hook_wasm)
+ (modules test_toplevel_hook_wasm)
+ (libraries wasm_of_ocaml-compiler.dynlink compiler-libs.toplevel)
+ (flags
+  (:standard -linkall))
+ (wasm_of_ocaml
+  (flags :standard --toplevel))
+ (modes byte wasm))
+
+(rule
+ (target test_toplevel_hook_wasm.actual)
+ (enabled_if
+  (and
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)
+   (>= %{ocaml_version} 5.4)))
+ (action
+  (with-stdout-to
+   %{target}
+   (run node %{dep:test_toplevel_hook_wasm.bc.wasm.js}))))
+
+(rule
+ (alias runtest-wasm)
+ (enabled_if
+  (and
+   (<> %{env:JSOO_TEST_ENGINE=node} wasi)
+   (>= %{ocaml_version} 5.4)))
+ (action
+  (diff test_toplevel_hook_wasm.expected test_toplevel_hook_wasm.actual)))

@@ -58,11 +58,20 @@ let fragments_to_js_source fragments =
   let prog = [ Expression_statement expr, N ] in
   Wasm_of_ocaml_compiler.Link.output_js prog
 
-let register_fragments unit_name fragments =
-  if fragments <> []
-  then
-    let source = fragments_to_js_source fragments in
-    wasm_register_fragments unit_name source
+type compiled =
+  { binary : string
+  ; fragments : string option
+  }
+
+let run { binary; fragments } =
+  (match fragments with
+  | None -> ()
+  | Some source -> wasm_register_fragments "_dynlink" source);
+  wasm_load_module binary
+
+let toplevel_hook = ref run
+
+let set_toplevel_hook f = toplevel_hook := f
 
 let () =
   Config.set_target `Wasm;
@@ -89,9 +98,15 @@ let () =
         ~unit_name:(Some "_dynlink")
         s
     in
-    fun () ->
-      register_fragments "_dynlink" fragments;
-      wasm_load_module wasm_binary
+    let compiled =
+      { binary = wasm_binary
+      ; fragments =
+          (match fragments with
+          | [] -> None
+          | fragments -> Some (fragments_to_js_source fragments))
+      }
+    in
+    fun () -> !toplevel_hook compiled
   in
   toplevel_init_compile toplevel_compile;
   toplevel_init_reloc toplevel_reloc
