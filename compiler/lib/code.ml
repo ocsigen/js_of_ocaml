@@ -1185,18 +1185,31 @@ let compact p =
 
 let used_blocks p =
   let visited = BitSet.create' p.free_pc in
+  (* This function is called after many passes: we avoid looking up
+     each block twice, as [fold_children] would do. *)
   let rec mark_used pc =
     if not (BitSet.mem visited pc)
     then (
       BitSet.set visited pc;
       let block = Addr.Map.find pc p.blocks in
-      List.iter
-        ~f:(fun i ->
-          match i with
-          | Let (_, Closure (_, (pc', _), _)) -> mark_used pc'
-          | _ -> ())
-        block.body;
-      fold_children p.blocks pc (fun pc' () -> mark_used pc') ())
+      mark_closures block.body;
+      match block.branch with
+      | Return _ | Raise _ | Stop -> ()
+      | Branch (pc', _) | Poptrap (pc', _) -> mark_used pc'
+      | Pushtrap ((pc', _), _, (pc_h, _)) ->
+          mark_used pc';
+          mark_used pc_h
+      | Cond (_, (pc1, _), (pc2, _)) ->
+          mark_used pc1;
+          mark_used pc2
+      | Switch (_, a1) -> Array.iter a1 ~f:(fun (pc', _) -> mark_used pc'))
+  and mark_closures body =
+    match body with
+    | [] -> ()
+    | Let (_, Closure (_, (pc', _), _)) :: rem ->
+        mark_used pc';
+        mark_closures rem
+    | _ :: rem -> mark_closures rem
   in
   mark_used p.start;
   visited
