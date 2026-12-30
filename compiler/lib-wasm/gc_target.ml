@@ -669,6 +669,37 @@ module Value = struct
   let int_asr = Arith.( asr )
 end
 
+(* Wasm engines limit [array.new_fixed] to 10,000 operands. A larger
+   array is allocated with [array.new], then filled by copying chunks
+   built with [array.new_fixed]. *)
+let max_array_new_fixed_length = 10_000
+
+let fits_array_new_fixed l =
+  List.compare_length_with l ~len:max_array_new_fixed_length <= 0
+
+let array_new ty ~init l =
+  W.ArrayNew (ty, init, Const (I32 (Int32.of_int (List.length l))))
+
+(* Copy the elements [l] into the array [a] *)
+let rec copy_chunks ?(pos = 0) ty a l =
+  if List.is_empty l
+  then return ()
+  else
+    let chunk, rem = List.take max_array_new_fixed_length l in
+    let len = List.length chunk in
+    let* () =
+      instr
+        (W.ArrayCopy
+           ( ty
+           , ty
+           , a
+           , Const (I32 (Int32.of_int pos))
+           , ArrayNewFixed (ty, chunk)
+           , Const (I32 0l)
+           , Const (I32 (Int32.of_int len)) ))
+    in
+    copy_chunks ~pos:(pos + len) ty a rem
+
 module Memory = struct
   let wasm_cast ty e =
     let* e = e in
@@ -718,16 +749,29 @@ module Memory = struct
     let* ty = Type.float_type in
     wasm_struct_get ty (wasm_cast ty e) 0
 
+  let array_new_fixed ty ~init l =
+    if fits_array_new_fixed l
+    then return (W.ArrayNewFixed (ty, l))
+    else
+      let* x =
+        add_var ~typ:(W.Ref { nullable = false; typ = Type ty }) (Code.Var.fresh ())
+      in
+      seq
+        (let* () = instr (W.LocalSet (x, array_new ty ~init l)) in
+         copy_chunks ty (W.LocalGet x) l)
+        (return (W.LocalGet x))
+
   let allocate ~tag l =
     assert (tag <> 254);
     let* l = l in
     let* ty = Type.block_type in
-    return (W.ArrayNewFixed (ty, RefI31 (Const (I32 (Int32.of_int tag))) :: l))
+    let tag = W.RefI31 (Const (I32 (Int32.of_int tag))) in
+    array_new_fixed ty ~init:tag (tag :: l)
 
   let allocate_float_array l =
     let* l = l in
     let* ty = Type.float_array_type in
-    return (W.ArrayNewFixed (ty, l))
+    array_new_fixed ty ~init:(Const (F64 0.)) l
 
   let tag e = wasm_array_get e (Arith.const 0l)
 
@@ -1060,6 +1104,21 @@ module Constant = struct
     | Const_named of string
     | Mutated
 
+  (* A large array is held in a global and filled by initialization code *)
+  let array_new_fixed ty ~init l =
+    if fits_array_new_fixed l
+    then return (W.ArrayNewFixed (ty, l))
+    else
+      let name = Code.Var.fresh_n "const" in
+      let* () =
+        register_global
+          name
+          { mut = false; typ = Ref { nullable = false; typ = Type ty } }
+          (array_new ty ~init l)
+      in
+      let* () = register_init_code (copy_chunks ty (W.GlobalGet name) l) in
+      return (W.GlobalGet name)
+
   let rec translate_rec c =
     match c with
     | Code.Int i -> return (Const, W.RefI31 (Const (I32 (Targetint.to_int32 i))))
@@ -1083,7 +1142,8 @@ module Constant = struct
               | Mutated -> W.RefI31 (Const (I32 0l)))
             l
         in
-        let c = W.ArrayNewFixed (ty, RefI31 (Const (I32 (Int32.of_int tag))) :: l') in
+        let tag = W.RefI31 (Const (I32 (Int32.of_int tag))) in
+        let* c = array_new_fixed ty ~init:tag (tag :: l') in
         if
           List.exists
             ~f:(fun (const, _) ->
@@ -1092,7 +1152,11 @@ module Constant = struct
               | Mutated -> true)
             l
         then
-          let* c = store_in_global c in
+          let* c =
+            match c with
+            | W.GlobalGet _ -> return c
+            | _ -> store_in_global c
+          in
           let* () =
             register_init_code
               (snd
@@ -1181,10 +1245,13 @@ module Constant = struct
         let l = Array.to_list l in
         let* ty = Type.float_array_type in
         (*ZZZ Boxed array? *)
-        return
-          ( Const
-          , W.ArrayNewFixed
-              (ty, List.map ~f:(fun f -> W.Const (F64 (Int64.float_of_bits f))) l) )
+        let* c =
+          array_new_fixed
+            ty
+            ~init:(Const (F64 0.))
+            (List.map ~f:(fun f -> W.Const (F64 (Int64.float_of_bits f))) l)
+        in
+        return (Const, c)
     | Int64 i ->
         let* e = Memory.make_int64 (return (W.Const (I64 i))) in
         return (Const, e)
