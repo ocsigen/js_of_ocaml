@@ -151,6 +151,8 @@ and count_instruction counts i =
       count_expression counts e1;
       count_expression counts e2;
       count_expression counts e3
+  | ArrayCopy (_, _, e1, e2, e3, e4, e5) ->
+      count_expressions counts [ e1; e2; e3; e4; e5 ]
   | StructSet (_, _, e1, e2) ->
       count_expression counts e1;
       count_expression counts e2
@@ -301,6 +303,7 @@ let is_stack_neutral i =
   | Throw _
   | Rethrow _
   | ArraySet _
+  | ArrayCopy _
   | StructSet _
   | Return_call _
   | Return_call_ref _
@@ -458,6 +461,12 @@ and collect_instruction c depth i =
       let e1 = collect_expression c depth e1 in
       let e2 = collect_expression c depth e2 in
       ArraySet (ty, e1, e2, collect_expression c depth e3)
+  | ArrayCopy (ty, ty', e1, e2, e3, e4, e5) ->
+      let e1 = collect_expression c depth e1 in
+      let e2 = collect_expression c depth e2 in
+      let e3 = collect_expression c depth e3 in
+      let e4 = collect_expression c depth e4 in
+      ArrayCopy (ty, ty', e1, e2, e3, e4, collect_expression c depth e5)
   | StructSet (ty, i, e1, e2) ->
       let e1 = collect_expression c depth e1 in
       StructSet (ty, i, e1, collect_expression c depth e2)
@@ -857,6 +866,15 @@ and instruction st env i live =
         let live, e2, i2 = expression st env e2 live in
         let live, e1, i1 = expression st env e1 live in
         live, ArraySet (ty, e1, e2, e3), node (merge i1 (merge i2 i3))
+    | ArrayCopy (ty, ty', e1, e2, e3, e4, e5) ->
+        let live, e5, i5 = expression st env e5 live in
+        let live, e4, i4 = expression st env e4 live in
+        let live, e3, i3 = expression st env e3 live in
+        let live, e2, i2 = expression st env e2 live in
+        let live, e1, i1 = expression st env e1 live in
+        ( live
+        , ArrayCopy (ty, ty', e1, e2, e3, e4, e5)
+        , node (merge i1 (merge i2 (merge i3 (merge i4 i5)))) )
     | StructSet (ty, idx, e1, e2) ->
         let live, e2, i2 = expression st env e2 live in
         let live, e1, i1 = expression st env e1 live in

@@ -122,6 +122,13 @@ let fold_map_instruction ~expression:f ~instructions:g acc i =
       let e2, acc = f acc e2 in
       let e3, acc = f acc e3 in
       ArraySet (ty, e1, e2, e3), acc
+  | ArrayCopy (ty, ty', e1, e2, e3, e4, e5) ->
+      let e1, acc = f acc e1 in
+      let e2, acc = f acc e2 in
+      let e3, acc = f acc e3 in
+      let e4, acc = f acc e4 in
+      let e5, acc = f acc e5 in
+      ArrayCopy (ty, ty', e1, e2, e3, e4, e5), acc
   | CallInstr (fn, l) ->
       let l, acc = fold_map_list f acc l in
       CallInstr (fn, l), acc
@@ -216,6 +223,12 @@ let map_instruction ~expression:f ~instructions:g i =
       let e1 = f e1 in
       let e2 = f e2 in
       ArraySet (ty, e1, e2, f e3)
+  | ArrayCopy (ty, ty', e1, e2, e3, e4, e5) ->
+      let e1 = f e1 in
+      let e2 = f e2 in
+      let e3 = f e3 in
+      let e4 = f e4 in
+      ArrayCopy (ty, ty', e1, e2, e3, e4, f e5)
   | CallInstr (fn, l) -> CallInstr (fn, map_list f l)
   | Return_call (fn, l) -> Return_call (fn, map_list f l)
   | Return_call_ref (ty, fn, l) ->
@@ -287,6 +300,7 @@ let iter_instruction ~expression:f ~instructions:g i =
       f e1;
       f e2;
       f e3
+  | ArrayCopy (_, _, e1, e2, e3, e4, e5) -> List.iter ~f [ e1; e2; e3; e4; e5 ]
   | CallInstr (_, l) | Return_call (_, l) -> List.iter ~f l
   | Return_call_ref (_, fn, l) ->
       List.iter ~f l;
