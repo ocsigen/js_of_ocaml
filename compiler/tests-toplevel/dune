@@ -1,5 +1,6 @@
 (executables
  (names test_toplevel)
+ (modules test_toplevel)
  (libraries js_of_ocaml-compiler.dynlink compiler-libs.toplevel)
  (flags
   (:standard -linkall))
@@ -75,6 +76,7 @@
 
 (executables
  (names test_toplevel_wasm)
+ (modules test_toplevel_wasm)
  (libraries wasm_of_ocaml-compiler.dynlink compiler-libs.toplevel)
  (flags
   (:standard -linkall))
@@ -178,3 +180,29 @@
    (>= %{ocaml_version} 5.4)))
  (action
   (diff test_toplevel_hook_wasm.expected test_toplevel_hook_wasm.actual)))
+
+(executable
+ (name test_toplevel_hook)
+ (modules test_toplevel_hook)
+ (libraries js_of_ocaml-compiler.dynlink compiler-libs.toplevel)
+ (flags
+  (:standard -linkall))
+ (js_of_ocaml
+  (flags :standard --toplevel))
+ (modes byte js))
+
+(rule
+ (target test_toplevel_hook.actual)
+ (enabled_if
+  (>= %{ocaml_version} 5.4))
+ (action
+  (with-stdout-to
+   %{target}
+   (run node %{dep:test_toplevel_hook.bc.js}))))
+
+(rule
+ (alias runtest-js)
+ (enabled_if
+  (>= %{ocaml_version} 5.4))
+ (action
+  (diff test_toplevel_hook.expected test_toplevel_hook.actual)))

@@ -22,10 +22,8 @@ open Js_of_ocaml
 
 let setup_js_preview () =
   let ph = Dom_html.getElementById "last-js" in
-  let runcode : string -> 'a = !Js_of_ocaml_compiler_dynlink.eval_ref in
-  Js_of_ocaml_compiler_dynlink.eval_ref :=
-    fun bc ->
-      ph##.innerHTML := Js.string bc;
-      runcode bc
+  Js_of_ocaml_compiler_dynlink.set_toplevel_hook (fun compiled ->
+      ph##.innerHTML := Js.string compiled.source;
+      Js_of_ocaml_compiler_dynlink.run compiled)
 
 let _ = Dom_html.onload (fun () -> Toplevel_main.run ~setup_preview:setup_js_preview ())

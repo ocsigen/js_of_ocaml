@@ -17,6 +17,19 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  *)
 
-(*/*)
+type compiled = { source : string  (** Its JavaScript source. *) }
+(** A phrase compiled by the toplevel. *)
+
+val run : compiled -> Jsoo_runtime.Js.t
+(** [run compiled] runs a phrase: it evaluates its source, which runs its code
+    and returns its result. *)
+
+val set_toplevel_hook : (compiled -> Jsoo_runtime.Js.t) -> unit
+(** [set_toplevel_hook f] makes the toplevel call [f], instead of [run], with
+    each phrase it compiles, when it would run it. A program can then save the
+    phrases, to [run] them in another instance of the same program. *)
+
+(**/**)
 
 val eval_ref : (string -> unit -> Jsoo_runtime.Js.t) ref
+[@@ocaml.deprecated "Use [set_toplevel_hook] instead."]
