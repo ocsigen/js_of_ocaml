@@ -15,6 +15,8 @@
 ### Compiler
 * Compiler: faster variable naming, the identifier of each renamed variable
   is built only once (#2715)
+* Compiler: allocate less when parsing bytecode, and look up each block only
+  once when computing the set of used blocks (#2711)
 * Compiler: split switches with more than 256 cases (instead of 60), or whose
   case values span more than 1000, which the JavaScriptCore interpreter
   compiles to a sequence of tests (#2612)
