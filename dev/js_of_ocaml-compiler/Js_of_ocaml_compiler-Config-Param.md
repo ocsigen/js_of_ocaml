@@ -23,7 +23,10 @@ val functor_inlining_limit : unit -> int
 val tailcall_max_depth : unit -> int
 ```
 ```ocaml
-val constant_max_depth : unit -> int
+val constant_list_max_length : unit -> int
+```
+```ocaml
+val expression_max_depth : unit -> int
 ```
 ```ocaml
 val labelled_block_max_depth : unit -> int
