@@ -154,6 +154,8 @@ module Symtable = struct
       let n = !nt.cnt in
       nt := { cnt = n + 1; tbl = !nt.tbl };
       n
+
+    let count nt = nt.cnt
   end
 
   module GlobalMap = struct
@@ -280,6 +282,25 @@ module Symtable = struct
   let current_state () : GlobalMap.t =
     let x : Symtable.global_map = Symtable.current_state () in
     Obj.magic x
+
+  let constants ~first =
+    let state = current_state () in
+    let size = GlobalMap.count state in
+    let named = Int.Hashtbl.create 17 in
+    GlobalMap.iter
+      ~f:(fun _ pos -> if pos >= first then Int.Hashtbl.replace named pos ())
+      state;
+    let globals = Meta.global_data () in
+    let constants = ref [] in
+    for i = size - 1 downto first do
+      if not (Int.Hashtbl.mem named i) then constants := (i, globals.(i)) :: !constants
+    done;
+    size, !constants
+
+  let set_constants size constants =
+    if size > Array.length (Meta.global_data ()) then Meta.realloc_global_data size;
+    let globals = Meta.global_data () in
+    List.iter constants ~f:(fun (i, v) -> globals.(i) <- v)
 
   let all_primitives () : string list =
     let split_primitives p =

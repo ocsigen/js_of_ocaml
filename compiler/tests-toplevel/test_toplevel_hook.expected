@@ -1,0 +1,5 @@
+phrase 1 (source: true)
+val x : int = 2
+phrase 2 (source: true)
+42
+- : unit = ()

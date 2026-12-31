@@ -1,0 +1,5 @@
+phrase 1 (wasm module: true)
+val x : int = 2
+phrase 2 (wasm module: true)
+42
+- : unit = ()
