@@ -126,7 +126,7 @@ module Param : sig
 
   val tailcall_max_depth : unit -> int
 
-  val constant_max_depth : unit -> int
+  val constant_list_max_length : unit -> int
 
   val expression_max_depth : unit -> int
 

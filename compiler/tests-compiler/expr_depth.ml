@@ -251,7 +251,7 @@ let c = 1, (2, (3, (4, (5, (6, (7, (8, 9)))))))
 let print_small_constant flags =
   Util.print_program (Util.compile_and_parse ~flags small_constant)
 
-let%expect_test "constant, default bounds" =
+let%expect_test "constant, default bound" =
   print_small_constant [];
   [%expect
     {|
@@ -268,7 +268,7 @@ let%expect_test "constant, default bounds" =
     |}]
 
 let%expect_test "constant, split by the code generator" =
-  print_small_constant [ "--set"; "cst_depth=2"; "--disable"; "constant-sinking" ];
+  print_small_constant [ "--set"; "expr_depth=2"; "--disable"; "constant-sinking" ];
   [%expect
     {|
     (function(globalThis){
@@ -286,26 +286,9 @@ let%expect_test "constant, split by the code generator" =
     //end
     |}]
 
-(* The constant sinking pass puts the pieces back together... *)
-let%expect_test "constant, pieces put back together" =
-  print_small_constant [ "--set"; "cst_depth=2" ];
-  [%expect
-    {|
-    (function(globalThis){
-       "use strict";
-       var runtime = globalThis.jsoo_runtime;
-       runtime.caml_register_global
-        ([0, [0, 1, [0, 2, [0, 3, [0, 4, [0, 5, [0, 6, [0, 7, [0, 8, 9]]]]]]]]],
-         "Test");
-       return;
-      }
-      (globalThis));
-    //end
-    |}]
-
-(* ... but not past the bound on the nesting of expressions *)
-let%expect_test "constant, pieces kept apart by the bound" =
-  print_small_constant [ "--set"; "cst_depth=2"; "--set"; "expr_depth=5" ];
+(* The constant sinking pass does not put the pieces back together *)
+let%expect_test "constant, pieces kept apart" =
+  print_small_constant [ "--set"; "expr_depth=2" ];
   [%expect
     {|
     (function(globalThis){
@@ -314,8 +297,50 @@ let%expect_test "constant, pieces kept apart by the bound" =
         runtime = globalThis.jsoo_runtime,
         _a_ = [0, 7, [0, 8, 9]],
         _a_ = [0, 4, [0, 5, [0, 6, _a_]]],
-        c = [0, 1, [0, 2, [0, 3, _a_]]];
-       runtime.caml_register_global([0, c], "Test");
+        c = [0, 1, [0, 2, [0, 3, _a_]]],
+        Test = [0, c];
+       runtime.caml_register_global(Test, "Test");
+       return;
+      }
+      (globalThis));
+    //end
+    |}]
+
+(* The nesting of a constant list is not bounded this way: past some
+   length, it is built from a flat array. *)
+
+let small_list = {|
+let l = [ 1; 2; 3; 4 ]
+|}
+
+let print_small_list flags = Util.print_program (Util.compile_and_parse ~flags small_list)
+
+let%expect_test "constant list, default length" =
+  print_small_list [];
+  [%expect
+    {|
+    (function(globalThis){
+       "use strict";
+       var runtime = globalThis.jsoo_runtime;
+       runtime.caml_register_global
+        ([0, [0, 1, [0, 2, [0, 3, [0, 4, 0]]]]], "Test");
+       return;
+      }
+      (globalThis));
+    //end
+    |}]
+
+let%expect_test "constant list, small length" =
+  print_small_list [ "--set"; "cst_list_size=3" ];
+  [%expect
+    {|
+    (function(globalThis){
+       "use strict";
+       var
+        runtime = globalThis.jsoo_runtime,
+        caml_list_of_js_array = runtime.caml_list_of_js_array,
+        l = caml_list_of_js_array([1, 2, 3, 4]);
+       runtime.caml_register_global([0, l], "Test");
        return;
       }
       (globalThis));

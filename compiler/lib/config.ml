@@ -215,10 +215,14 @@ module Param = struct
       ~desc:"set the maximum number of recursive tailcalls defore returning a trampoline"
       (int 50)
 
-  let constant_max_depth =
+  let constant_list_max_length =
+    (* This parameter was named [cst_depth], and was also bounding the
+       nesting depth of constants, which is now bounded by [expr_depth]
+       below. *)
     p
-      ~name:"cst_depth"
-      ~desc:"set the maximum depth of generated literal JavaScript values"
+      ~name:"cst_list_size"
+      ~desc:
+        "set the length above which a constant list is built from a flat JavaScript array"
       (int 10)
 
   let expression_max_depth =
