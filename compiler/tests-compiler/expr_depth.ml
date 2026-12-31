@@ -160,3 +160,164 @@ let%expect_test "small bound" =
     }
     //end
     |}]
+
+(* Blocks whose fields are variables or constants are considered as
+   constants by the constant sinking pass, which inlines them at their
+   use when they are used once: it should not undo the bound. *)
+
+let max_array_nesting p =
+  let open Js_of_ocaml_compiler in
+  let depth = ref 0 in
+  let max_depth = ref 0 in
+  let o =
+    object
+      inherit Js_traverse.iter as super
+
+      method! expression e =
+        match e with
+        | Javascript.EArr _ ->
+            incr depth;
+            max_depth := max !max_depth !depth;
+            super#expression e;
+            decr depth
+        | _ -> super#expression e
+    end
+  in
+  o#program p;
+  !max_depth
+
+let%expect_test "list of variables" =
+  let prog =
+    Printf.sprintf
+      {|
+let x = Sys.argv
+let l = [ %s ]
+let () = Printf.printf "%%d\n" (List.length l)
+|}
+      (String.concat "; " (List.init n (fun _ -> "x")))
+  in
+  let p = Util.compile_and_parse_whole_program prog in
+  Printf.printf "bounded: %b\n" (max_array_nesting p < 200);
+  [%expect {| bounded: true |}];
+  Util.compile_and_run prog;
+  [%expect {| 3000 |}]
+
+(* Constants are a single expression: the code generator splits the
+   deep ones into pieces bound to variables, and the constant sinking
+   pass should not put all the pieces back together. *)
+
+let%expect_test "deeply nested constant" =
+  let prog =
+    Printf.sprintf
+      {|
+(* Not the shape of a list, which would be built from a flat array *)
+type t = Leaf | Node of t * int
+
+let rec size = function Leaf -> 0 | Node (t, _) -> 1 + size t
+
+let t = %s
+
+let () = Printf.printf "%%d\n" (size (Sys.opaque_identity t))
+|}
+      (chain ~init:"Leaf" (fun i t -> Printf.sprintf "Node (%s, %d)" t i))
+  in
+  let p = Util.compile_and_parse_whole_program prog in
+  Printf.printf "bounded: %b\n" (max_array_nesting p < 200);
+  [%expect {| bounded: true |}];
+  Util.compile_and_run prog;
+  [%expect {| 3000 |}]
+
+(* A long constant list is built from a flat array *)
+let%expect_test "long constant list" =
+  let prog =
+    Printf.sprintf
+      {|
+let l = [ %s ]
+
+let () = Printf.printf "%%d\n" (List.fold_left (+) 0 (Sys.opaque_identity l))
+|}
+      (String.concat "; " (List.init n string_of_int))
+  in
+  let p = Util.compile_and_parse_whole_program prog in
+  Printf.printf "bounded: %b\n" (max_array_nesting p < 10);
+  [%expect {| bounded: true |}];
+  Util.compile_and_run prog;
+  [%expect {| 4498500 |}]
+
+let small_constant = {|
+let c = 1, (2, (3, (4, (5, (6, (7, (8, 9)))))))
+|}
+
+let print_small_constant flags =
+  Util.print_program (Util.compile_and_parse ~flags small_constant)
+
+let%expect_test "constant, default bounds" =
+  print_small_constant [];
+  [%expect
+    {|
+    (function(globalThis){
+       "use strict";
+       var runtime = globalThis.jsoo_runtime;
+       runtime.caml_register_global
+        ([0, [0, 1, [0, 2, [0, 3, [0, 4, [0, 5, [0, 6, [0, 7, [0, 8, 9]]]]]]]]],
+         "Test");
+       return;
+      }
+      (globalThis));
+    //end
+    |}]
+
+let%expect_test "constant, split by the code generator" =
+  print_small_constant [ "--set"; "cst_depth=2"; "--disable"; "constant-sinking" ];
+  [%expect
+    {|
+    (function(globalThis){
+       "use strict";
+       var
+        runtime = globalThis.jsoo_runtime,
+        _a_ = [0, 7, [0, 8, 9]],
+        _a_ = [0, 4, [0, 5, [0, 6, _a_]]],
+        c = [0, 1, [0, 2, [0, 3, _a_]]],
+        Test = [0, c];
+       runtime.caml_register_global(Test, "Test");
+       return;
+      }
+      (globalThis));
+    //end
+    |}]
+
+(* The constant sinking pass puts the pieces back together... *)
+let%expect_test "constant, pieces put back together" =
+  print_small_constant [ "--set"; "cst_depth=2" ];
+  [%expect
+    {|
+    (function(globalThis){
+       "use strict";
+       var runtime = globalThis.jsoo_runtime;
+       runtime.caml_register_global
+        ([0, [0, 1, [0, 2, [0, 3, [0, 4, [0, 5, [0, 6, [0, 7, [0, 8, 9]]]]]]]]],
+         "Test");
+       return;
+      }
+      (globalThis));
+    //end
+    |}]
+
+(* ... but not past the bound on the nesting of expressions *)
+let%expect_test "constant, pieces kept apart by the bound" =
+  print_small_constant [ "--set"; "cst_depth=2"; "--set"; "expr_depth=5" ];
+  [%expect
+    {|
+    (function(globalThis){
+       "use strict";
+       var
+        runtime = globalThis.jsoo_runtime,
+        _a_ = [0, 7, [0, 8, 9]],
+        _a_ = [0, 4, [0, 5, [0, 6, _a_]]],
+        c = [0, 1, [0, 2, [0, 3, _a_]]];
+       runtime.caml_register_global([0, c], "Test");
+       return;
+      }
+      (globalThis));
+    //end
+    |}]

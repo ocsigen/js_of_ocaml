@@ -225,8 +225,8 @@ module Param = struct
     p
       ~name:"expr_depth"
       ~desc:
-        "set the length of a chain of expressions inlined into one another past which \
-         the result is bound to a variable in the generated JavaScript (deeply nested \
+        "set the approximate maximum nesting depth of the generated JavaScript \
+         expressions: past it, a subexpression is bound to a variable (deeply nested \
          expressions overflow the stack of JavaScript parsers)"
       (int 100)
 

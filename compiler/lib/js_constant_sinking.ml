@@ -108,6 +108,13 @@ and constant_info =
   ; kind : constant_kind
   ; init : expression * location
   ; mutable usages : usage_site list
+  ; mutable use_depth : int
+        (** Nesting depth of the last usage: within the initializer of
+            the constant it is used in, or else within the enclosing
+            expressions *)
+  ; mutable root_depth : int
+        (** Nesting depth at which the initializer ends up, when the
+            constant is inlined (computed during sinking) *)
   ; mutable target_scope : scope_stack option  (** Computed during sinking *)
   }
 
@@ -171,6 +178,28 @@ and has_constant_args assignments args =
 and is_constant_expr assignments e =
   is_primitive_expr assignments e || is_allocation_expr assignments e
 
+(* Nesting depth of the initializer of a constant *)
+let rec constant_depth expr =
+  match expr with
+  | EArr lst ->
+      1
+      + List.fold_left lst ~init:0 ~f:(fun d elt ->
+          match elt with
+          | ElementHole -> d
+          | Element e | ElementSpread e -> max d (constant_depth e))
+  | EObj lst ->
+      1
+      + List.fold_left lst ~init:0 ~f:(fun d prop ->
+          match prop with
+          | Property (_, e) | PropertySpread e -> max d (constant_depth e)
+          | PropertyMethod _ | CoverInitializedName _ -> d)
+  | ECall (_, _, args, _) ->
+      1
+      + List.fold_left args ~init:0 ~f:(fun d a ->
+          match a with
+          | Arg e | ArgSpread e -> max d (constant_depth e))
+  | _ -> 1
+
 let get_constant_kind assignments expr =
   if is_primitive_expr assignments expr
   then Some Primitive
@@ -226,6 +255,10 @@ class analysis =
 
     val assignments = Var.Tbl.make () 0
 
+    (* Number of expressions enclosing the current one, up to the
+       initializer of the current constant if there is one *)
+    val mutable depth = 0
+
     method get_constants = constants
 
     method get_ordered_constants =
@@ -276,14 +309,19 @@ class analysis =
                 ; kind = k
                 ; init
                 ; usages = []
+                ; use_depth = 1
+                ; root_depth = 1
                 ; target_scope = None
                 }
               in
               Var.Hashtbl.replace constants var info;
               ordered_constants <- info :: ordered_constants;
               let prev_ctx = current_init_constant in
+              let prev_depth = depth in
               current_init_constant <- Some info;
+              depth <- 0;
               self#expression e;
+              depth <- prev_depth;
               current_init_constant <- prev_ctx
           | None -> self#expression e)
       | _ -> self#expression e
@@ -351,7 +389,8 @@ class analysis =
                   var
                   print_usage_site
                   u;
-              info.usages <- u :: info.usages
+              info.usages <- u :: info.usages;
+              info.use_depth <- depth
           | None -> ())
       | S _ -> ()
 
@@ -359,6 +398,7 @@ class analysis =
       self#note_assignments (bound_idents_of_binding binding)
 
     method! expression expr =
+      depth <- depth + 1;
       (match expr with
       | EBin (op, lhs, _rhs) -> (
           (* Track assignments via assignment operators *)
@@ -393,7 +433,8 @@ class analysis =
               | _ -> ())
           | _ -> ())
       | _ -> ());
-      super#expression expr
+      super#expression expr;
+      depth <- depth - 1
 
     (* Manual Loop Logic *)
     method! statement stmt =
@@ -927,13 +968,31 @@ let f program =
   let inlinings = Var.Hashtbl.create 128 in
   let moved_count = ref 0 in
   let inlined_count = ref 0 in
+  let max_depth = Config.Param.expression_max_depth () in
   (* Check if inlining is safe: single usage and constraints pass *)
   let can_inline info =
     match info.usages with
     | [ u ] ->
         (* Single direct usage - check constraints *)
         let stack = usage_site_stack u in
-        if can_sink_to info stack then Some stack else None
+        (* Constants inlined into one another make a deeply nested
+           expression, which can overflow the stack of JavaScript
+           parsers (see [Generate.Expr_builder.enqueue]). So we do
+           not inline a constant when it would end up too deep. The
+           constants it is used in are processed first, so we know at
+           which depth they are. *)
+        let root_depth =
+          match u with
+          | Direct _ -> info.use_depth
+          | In_init owner -> owner.root_depth + info.use_depth - 1
+        in
+        if
+          root_depth + constant_depth (fst info.init) - 1 <= max_depth
+          && can_sink_to info stack
+        then (
+          info.root_depth <- root_depth;
+          Some stack)
+        else None
     | [] | _ :: _ -> None
   in
   List.iter
