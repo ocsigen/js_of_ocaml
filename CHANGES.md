@@ -150,6 +150,10 @@
   once, such as a long list whose elements are not constant, was emitted as
   one deeply nested expression, which made JavaScript parsers overflow their
   stack when loading the program (#2708)
+* Compiler/JS: the nesting of constants is bounded by `--set expr_depth=N` as
+  well. `--set cst_depth=N` is renamed to `--set cst_list_size=N`: it now only
+  sets the length above which a constant list is built from a flat array
+  (#2708)
 * Compiler: fix variable capture in loops that continue only after catching
   an exception. Closures created in the `try` body could all read the value
   from the last iteration instead of the one from their own iteration (#2693)

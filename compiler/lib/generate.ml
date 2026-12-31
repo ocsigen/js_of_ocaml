@@ -731,11 +731,11 @@ let rec constant_rec ~ctx x level instrs =
       and hi = int (Int64.to_int (Int64.logand (Int64.shift_right i 48) 0xffffL)) in
       J.call p [ lo; mi; hi ] J.N, instrs
   | Tuple (tag, a, _, desc) -> (
-      let constant_max_depth = Config.Param.constant_max_depth () in
+      let list_max_length = Config.Param.constant_list_max_length () in
       let rec detect_list n acc = function
         | Tuple (0, [| x; l |], _, _) -> detect_list (succ n) (x :: acc) l
         | Int maybe_zero when Targetint.is_zero maybe_zero ->
-            if n > constant_max_depth then Some acc else None
+            if n > list_max_length then Some acc else None
         | _ -> None
       in
       match detect_list 0 [] x with
@@ -750,7 +750,11 @@ let rec constant_rec ~ctx x level instrs =
           in
           J.call p [ J.array elements ] J.N, instrs
       | None ->
-          let split = level = constant_max_depth in
+          (* A constant is a single expression: we split it into
+             pieces bound to variables so that its nesting depth is
+             bounded, like for other expressions (see
+             [Expr_builder.enqueue]). *)
+          let split = level = Config.Param.expression_max_depth () in
           let level = if split then 0 else level + 1 in
           let l, instrs =
             List.fold_left (Array.to_list a) ~init:([], instrs) ~f:(fun (l, instrs) cc ->
@@ -1046,7 +1050,7 @@ end = struct
   let access' ~ctx x =
     match x with
     | Pc c ->
-        let js, instrs = constant ~ctx c (Config.Param.constant_max_depth ()) in
+        let js, instrs = constant ~ctx c (Config.Param.expression_max_depth ()) in
         assert (List.is_empty instrs);
         (* We only have simple constants here *)
         fun st -> js, st
