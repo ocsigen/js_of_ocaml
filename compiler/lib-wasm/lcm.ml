@@ -117,6 +117,7 @@ type lcm_stats =
   ; mutable boxes_merged : int
   ; mutable dead_conversions_removed : int
   ; mutable dead_params_removed : int
+  ; timer : Timer.t
   ; mutable time_lowering : float
   ; mutable time_dataflow : float
   ; mutable time_rewrite : float
@@ -144,6 +145,7 @@ let make_stats () =
   ; boxes_merged = 0
   ; dead_conversions_removed = 0
   ; dead_params_removed = 0
+  ; timer = Timer.make ()
   ; time_lowering = 0.
   ; time_dataflow = 0.
   ; time_rewrite = 0.
@@ -154,7 +156,9 @@ let make_stats () =
   ; time_cleanup = 0.
   }
 
-let tick () = Sys.time ()
+(* Time elapsed since the start of the pass. This is zero unless the
+   timings are printed (see [Timer]). *)
+let tick st = Timer.get st.timer
 
 type conversion_kind = wasm_conversion
 
@@ -1933,7 +1937,7 @@ let process_function types entry fun_blocks ~assigned ~global_flow_info ~(st : l
   else (
     st.functions_with_conversions <- st.functions_with_conversions + 1;
     st.conversions_tracked <- st.conversions_tracked + ConvSet.cardinal all_convs;
-    let t0 = tick () in
+    let t0 = tick st in
     let is_safe (kind, var) = is_safe_input kind (Typing.var_type types var) in
     (* The rank of each conversion, for its bit vector representation *)
     let ranks = Ranks.create all_convs in
@@ -2271,7 +2275,7 @@ let process_function types entry fun_blocks ~assigned ~global_flow_info ~(st : l
     in
     let avin = to_map avin in
     let insert_at_end = to_map insert_at_end in
-    let t1 = tick () in
+    let t1 = tick st in
     st.time_dataflow <- st.time_dataflow +. (t1 -. t0);
 
     (* Rewrite phase: walk blocks in reverse post-order and apply the LCM results.
@@ -2538,15 +2542,15 @@ let process_function types entry fun_blocks ~assigned ~global_flow_info ~(st : l
      then
        let subst_var x = apply_subst !all_substs x in
        result := Addr.Map.map (fun b -> Subst.Excluding_Binders.block subst_var b) !result);
-    let t2 = tick () in
+    let t2 = tick st in
     st.time_rewrite <- st.time_rewrite +. (t2 -. t1);
     let result = optimize_peephole_conversions !result types preds ~assigned ~st in
-    let t3 = tick () in
+    let t3 = tick st in
     st.time_peephole <- st.time_peephole +. (t3 -. t2);
     let result =
       eliminate_param_conversions result types preds ~assigned ~global_flow_info ~st
     in
-    st.time_widening <- st.time_widening +. (tick () -. t3);
+    st.time_widening <- st.time_widening +. (tick st -. t3);
     result)
 
 (* Placement of boxing conversions.
@@ -3461,7 +3465,7 @@ let f
     in
     fun g -> live_vars.(Var.idx g) > 0 && Var.Set.mem g closures
   in
-  let ts = tick () in
+  let ts = tick st in
   (* Collect reachable function entry points (recording the defining block PC
      for closures) and precompute per-function block submaps via DFS.
      Each function's blocks are disjoint, so total work is O(N log N). *)
@@ -3498,7 +3502,7 @@ let f
   (* Process each function independently to avoid cross-function variable leakage
      in the data flow analysis. *)
   let assigned = assigned_vars p.blocks in
-  st.time_setup <- st.time_setup +. (tick () -. ts);
+  st.time_setup <- st.time_setup +. (tick st -. ts);
   let blocks = ref p.blocks in
   let free_pc = ref p.free_pc in
   let start = ref p.start in
@@ -3540,14 +3544,14 @@ let f
   in
   List.iter
     ~f:(fun (name_opt, entry, def_pc_opt, params, entry_args) ->
-      let ts = tick () in
+      let ts = tick st in
       let return_type =
         match name_opt with
         | Some f -> Typing.return_type types f
         | None -> Typing.Top
       in
       let fun_blocks = Addr.Hashtbl.find fun_block_tbl entry in
-      let t0 = tick () in
+      let t0 = tick st in
       st.time_setup <- st.time_setup +. (t0 -. ts);
       let fun_blocks =
         lower_conversions
@@ -3565,7 +3569,7 @@ let f
          predecessors *)
       let preds = CFG.predecessors fun_blocks in
       let fun_blocks = split_critical_edges ~preds fun_blocks free_pc in
-      st.time_lowering <- st.time_lowering +. (tick () -. t0);
+      st.time_lowering <- st.time_lowering +. (tick st -. t0);
       (* If the entry block has CFG predecessors (e.g. it's a loop header),
          split the entry edge: insert a forwarding block so that the implicit
          Closure→entry edge doesn't conflict with parameter widening. The
@@ -3573,7 +3577,7 @@ let f
          of the function, and the conversions to the types of the parameters
          of the entry block, which may differ when the entry block is a loop
          header, are performed explicitly there. *)
-      let ts2 = tick () in
+      let ts2 = tick st in
       let fun_blocks, entry =
         match Addr.Map.find_opt entry preds with
         | Some (_ :: _) ->
@@ -3629,15 +3633,15 @@ let f
       let fun_blocks =
         hoist_boxes_out_of_loops ~types ~free_pc ~params ~st fun_blocks entry
       in
-      st.time_setup <- st.time_setup +. (tick () -. ts2);
+      st.time_setup <- st.time_setup +. (tick st -. ts2);
       let result =
         process_function types entry fun_blocks ~assigned ~global_flow_info ~st
       in
-      let ts3 = tick () in
+      let ts3 = tick st in
       Addr.Map.iter (fun pc block -> blocks := Addr.Map.add pc block !blocks) result;
-      st.time_setup <- st.time_setup +. (tick () -. ts3))
+      st.time_setup <- st.time_setup +. (tick st -. ts3))
     !fun_entries;
-  let ts = tick () in
+  let ts = tick st in
   Addr.Set.iter
     (fun def_pc ->
       let def_block = Addr.Map.find def_pc !blocks in
@@ -3680,14 +3684,14 @@ let f
           else b)
         !blocks;
   let p = { start = !start; blocks = !blocks; free_pc = !free_pc } in
-  let ts' = tick () in
+  let ts' = tick st in
   st.time_cleanup <- st.time_cleanup +. (ts' -. ts);
   let p, fns = hoist_boxes_out_of_closures ~types ~st p in
   let p = merge_repeated_boxes ~types ~st p fns in
-  let ts = tick () in
+  let ts = tick st in
   st.time_boxes <- st.time_boxes +. (ts -. ts');
   let p = remove_dead_conversions ~st p in
-  st.time_cleanup <- st.time_cleanup +. (tick () -. ts);
+  st.time_cleanup <- st.time_cleanup +. (tick st -. ts);
   let misplaced_boxes = if check () || stats () then check_box_placement p fns else 0 in
   if times ()
   then (
