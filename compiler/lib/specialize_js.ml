@@ -523,15 +523,18 @@ let specialize_all_instrs ~target ~named_value_lookups_known opt_count info p =
   let blocks =
     Addr.Map.map
       (fun block ->
-        { block with
-          Code.body =
-            specialize_instrs
-              ~target
-              ~named_value_lookups_known
-              opt_count
-              info
-              (specialize_string_concat opt_count block.body)
-        })
+        let body =
+          specialize_instrs
+            ~target
+            ~named_value_lookups_known
+            opt_count
+            info
+            (specialize_string_concat opt_count block.body)
+        in
+        (* Keep the block as is when it is unchanged, to preserve sharing *)
+        if List.equal ~eq:phys_equal body block.body
+        then block
+        else { block with Code.body })
       p.blocks
   in
   { p with blocks }
@@ -583,7 +586,14 @@ let f_once_before p =
         | _ -> loop (i :: acc) r)
   in
   let blocks =
-    Addr.Map.map (fun block -> { block with Code.body = loop [] block.body }) p.blocks
+    Addr.Map.map
+      (fun block ->
+        let body = loop [] block.body in
+        (* Keep the block as is when it is unchanged, to preserve sharing *)
+        if List.equal ~eq:phys_equal body block.body
+        then block
+        else { block with Code.body })
+      p.blocks
   in
   let p = { p with blocks } in
   Code.invariant p;
@@ -627,7 +637,9 @@ let f_once_after p =
   then (
     let blocks =
       Addr.Map.map
-        (fun block -> { block with Code.body = List.map block.body ~f })
+        (fun block ->
+          let body = List.map_sharing block.body ~f in
+          if phys_equal body block.body then block else { block with Code.body })
         p.blocks
     in
     let p = Deadcode.remove_unused_blocks { p with blocks } in

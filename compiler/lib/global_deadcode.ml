@@ -485,18 +485,25 @@ let zero prog pure_funs sentinel live_table =
         | Block (start, vars, is_array, mut, desc) -> (
             match Var.Tbl.get live_table x with
             | Live fields ->
-                let vars =
+                let vars' =
                   Array.mapi
                     ~f:(fun i v -> if IntMap.mem i fields then v else sentinel)
                     vars
                   |> compact_vars
                 in
-                let e = Block (start, vars, is_array, mut, desc) in
-                Let (x, e)
+                (* Keep the instruction as is when it is unchanged, to
+                   preserve sharing *)
+                if
+                  Array.length vars' = Array.length vars
+                  && Array.for_all2 ~f:Var.equal vars' vars
+                then instr
+                else
+                  let e = Block (start, vars', is_array, mut, desc) in
+                  Let (x, e)
             | _ -> instr)
         | Apply ap ->
-            let args = List.map ~f:zero_var ap.args in
-            Let (x, Apply { ap with args })
+            let args = List.map_sharing ~f:zero_var ap.args in
+            if phys_equal args ap.args then instr else Let (x, Apply { ap with args })
         | Field (_, _, _) | Closure (_, _, _) | Constant _ | Prim (_, _) | Special _ ->
             instr)
     | Event _
@@ -507,7 +514,7 @@ let zero prog pure_funs sentinel live_table =
   in
   let zero_block block =
     (* Analyze block instructions *)
-    let body = List.map ~f:(fun instr -> zero_instr instr) block.body in
+    let body = List.map_sharing ~f:(fun instr -> zero_instr instr) block.body in
     (* Analyze branch *)
     let branch =
       (* Zero out return values in last instruction, otherwise do nothing. *)
@@ -523,7 +530,7 @@ let zero prog pure_funs sentinel live_table =
                 Code.Var.equal x x' && not (Pure_fun.pure_expr pure_funs e)
             | Some _ | None -> false
           in
-          if live_tc then Return x else Return (zero_var x)
+          if live_tc || is_live x then block.branch else Return sentinel
       | Raise (_, _)
       | Stop | Branch _
       | Cond (_, _, _)
@@ -531,7 +538,9 @@ let zero prog pure_funs sentinel live_table =
       | Pushtrap (_, _, _)
       | Poptrap _ -> block.branch
     in
-    { block with body; branch }
+    if phys_equal body block.body && phys_equal branch block.branch
+    then block
+    else { block with body; branch }
   in
   let blocks = prog.blocks |> Addr.Map.map zero_block in
   { prog with blocks }

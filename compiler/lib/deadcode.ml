@@ -518,7 +518,8 @@ let f pure_funs ({ blocks; _ } as p : Code.program) =
             st.deleted_blocks <- st.deleted_blocks + 1;
             None)
           else
-            Some
+            let deleted_params = st.deleted_params in
+            let block' =
               { params = List.filter block.params ~f:(fun x -> st.live.(Var.idx x) > 0)
               ; body =
                   List.fold_left block.body ~init:[] ~f:(fun acc i ->
@@ -534,7 +535,17 @@ let f pure_funs ({ blocks; _ } as p : Code.program) =
                             acc))
                   |> List.rev
               ; branch = filter_live_last all_blocks st block.branch
-              })
+              }
+            in
+            (* Keep the block as is when it is unchanged, to preserve
+               sharing: no parameter or instruction was removed, nor any
+               argument of a continuation. *)
+            if
+              st.deleted_params = deleted_params
+              && List.compare_lengths block'.params block.params = 0
+              && List.compare_lengths block'.body block.body = 0
+            then Some block
+            else Some block')
         blocks
     in
     { p with blocks }
