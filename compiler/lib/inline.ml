@@ -1149,7 +1149,10 @@ and inline_substituted_calls ~context p pc original_bodies =
           block.body
           ~init:([], (block.branch, p))
       in
-      { p with blocks = Addr.Map.add pc { block with body; branch } p.blocks })
+      (* Keep the block as is when no call was inlined, to preserve sharing *)
+      if List.equal ~eq:phys_equal body block.body && phys_equal branch block.branch
+      then p
+      else { p with blocks = Addr.Map.add pc { block with body; branch } p.blocks })
     original_bodies
     p
 
@@ -1205,7 +1208,10 @@ let inline_in_block ~context pc block p =
       ~init:([], (block.branch, p))
       block.body
   in
-  { p with blocks = Addr.Map.add pc { block with body; branch } p.blocks }
+  (* Keep the block as is when no call was inlined, to preserve sharing *)
+  if List.equal ~eq:phys_equal body block.body && phys_equal branch block.branch
+  then p
+  else { p with blocks = Addr.Map.add pc { block with body; branch } p.blocks }
 
 (* A single traversal, starting from the program entry point and entering
    closures where they are defined, as in [Ref_unboxing]. A reference is
