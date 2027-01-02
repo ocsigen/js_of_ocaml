@@ -1,4 +1,4 @@
-(* Wasm_of_ocaml compiler
+(* Js_of_ocaml compiler
  * http://www.ocsigen.org/js_of_ocaml/
  *
  * This program is free software; you can redistribute it and/or modify
@@ -16,6 +16,12 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  *)
 
-val f : types:Typing.t -> ranges:Int_range.t -> Code.program -> Code.program
+val f :
+     ?bigarray_type:(Code.Var.t -> Optimization_hint.Bigarray.t option)
+  -> ranges:Int_range.t
+  -> Code.program
+  -> Code.program
 (** Remove the bound checks of array, string and bigarray accesses whose index
-    the range analysis proves to be valid *)
+    the range analysis proves to be valid. Bigarray accesses are only
+    considered when [bigarray_type] is given: it returns the type of a
+    bigarray, when known, for accesses without a hint. *)

@@ -3862,7 +3862,14 @@ let f
   in
   let p =
     match int_ranges with
-    | Some ranges -> Bound_checks.f ~types ~ranges p
+    | Some ranges ->
+        Bound_checks.f
+          ~bigarray_type:(fun a ->
+            match Typing.var_type types a with
+            | Bigarray b -> Some b
+            | _ -> None)
+          ~ranges
+          p
     | None -> p
   in
   let p, types, in_cps, global_flow_info =

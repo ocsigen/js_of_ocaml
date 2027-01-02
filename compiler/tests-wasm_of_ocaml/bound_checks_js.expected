@@ -1,0 +1,4 @@
+character above 255: Invalid_argument index out of bounds
+table size: 256
+large bytes: Invalid_argument Bytes.create
+large bigarray: Invalid_argument Bigarray.create: dimension too large

@@ -1,4 +1,4 @@
-(* Wasm_of_ocaml compiler
+(* Js_of_ocaml compiler
  * http://www.ocsigen.org/js_of_ocaml/
  *
  * This program is free software; you can redistribute it and/or modify
@@ -36,6 +36,12 @@ val valid_index : t -> at:Code.Var.t -> obj:Code.Var.t -> Code.prim_arg -> bool
 (** [valid_index st ~at ~obj i] tells whether [i] is a valid index of the
     array, string or C-layout bigarray [obj] where [at] is defined *)
 
+val valid_constant_index : t -> at:Code.Var.t -> length:int -> Code.prim_arg -> bool
+(** [valid_constant_index st ~at ~length i] tells whether [i] is between [0]
+    and [length - 1] where [at] is defined. This is for an access to a
+    constant, which the JavaScript backend passes directly to the
+    primitive. *)
+
 (** The primitives which check an index, their first two arguments being the
     accessed object and the index *)
 type access =
@@ -44,6 +50,10 @@ type access =
   | Bigarray_access
       (** A bigarray with one dimension; the hint of the primitive tells
           whether the access is checked *)
+  | C_bigarray_access of string
+      (** A C-layout bigarray with one dimension (JavaScript, with the
+          bytecode hints of OCaml 5.6); the corresponding unchecked
+          primitive *)
 
 val access : string -> access option
 

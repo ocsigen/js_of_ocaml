@@ -37,6 +37,10 @@ function caml_ba_get_size(dims) {
   for (var i = 0; i < n_dims; i++) {
     if (dims[i] < 0)
       caml_invalid_argument("Bigarray.create: negative dimension");
+    // A dimension must be an OCaml integer (it may come from the length
+    // of a typed array, or from a marshaled bigarray)
+    if (dims[i] > 0x7fffffff)
+      caml_invalid_argument("Bigarray.create: dimension too large");
     size = size * dims[i];
   }
   return size;
