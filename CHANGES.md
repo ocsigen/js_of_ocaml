@@ -13,6 +13,8 @@
   `EINVAL` like native OCaml on Windows
 
 ### Compiler
+* Compiler: allocate less for the definitions of variables in the deadcode
+  pass (#2716)
 * Compiler: faster variable naming, the identifier of each renamed variable
   is built only once (#2715)
 * Compiler: allocate less when parsing bytecode, and look up each block only
