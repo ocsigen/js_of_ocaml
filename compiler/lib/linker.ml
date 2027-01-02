@@ -260,9 +260,161 @@ module Fragment = struct
   let version_match =
     List.for_all ~f:(fun (op, str) -> op Ocaml_version.(compare current (split str)) 0)
 
+  let attach_annot p toks =
+    let take_annot_before =
+      let toks_r = ref toks in
+      let rec loop start_pos acc (toks : (Js_token.t * _) list) =
+        match toks with
+        | [] -> assert false
+        | (TAnnot a, loc) :: xs ->
+            loop start_pos ((a, Parse_info.t_of_pos (Loc.p1 loc)) :: acc) xs
+        | ((TComment _ | TCommentLineDirective _), _) :: xs -> loop start_pos acc xs
+        | (_, loc) :: xs ->
+            if Loc.cnum loc = start_pos.Lexing.pos_cnum
+            then (
+              toks_r := toks;
+              List.rev acc)
+            else loop start_pos [] xs
+      in
+      fun start_pos -> loop start_pos [] !toks_r
+    in
+    let p = List.map p ~f:(fun (start_pos, s) -> take_annot_before start_pos, s) in
+    let groups =
+      List.group p ~f:(fun a _pred ->
+          match a with
+          | [], _ -> true
+          | _ :: _, _ -> false)
+    in
+    let p =
+      List.map groups ~f:(function
+        | [] -> assert false
+        | (annot, _) :: _ as l -> annot, List.map l ~f:snd)
+    in
+    p
+
+  let script_to_module ~target_env ~runtime_import p =
+    let open! Javascript in
+    (* Select the fragments like [load_fragment] does: drop those whose
+       conditions do not hold, and keep a single definition of each name. *)
+    let selected =
+      List.fold_left p ~init:[] ~f:(fun acc (annots, code) ->
+          let provides, requires, enabled, fragment_target, aliases =
+            List.fold_left
+              annots
+              ~init:(None, [], true, None, [])
+              ~f:(fun (prov, reqs, enabled, target, aliases) ((_, a), _pi) ->
+                match a with
+                | `Provides (name, _, _) -> Some name, reqs, enabled, target, aliases
+                | `Requires names -> prov, reqs @ names, enabled, target, aliases
+                | `Version l -> prov, reqs, enabled && version_match l, target, aliases
+                | `Alias name -> prov, reqs, enabled, target, name :: aliases
+                | `If name when Option.is_some (Target_env.of_string name) ->
+                    prov, reqs, enabled, Target_env.of_string name, aliases
+                | (`If v | `Ifnot v) as i -> (
+                    match StringMap.find_opt v allowed_flags with
+                    | None -> prov, reqs, enabled, target, aliases
+                    | Some flag ->
+                        let expected =
+                          match i with
+                          | `If _ -> true
+                          | `Ifnot _ -> false
+                        in
+                        ( prov
+                        , reqs
+                        , enabled && Bool.equal (flag ()) expected
+                        , target
+                        , aliases ))
+                | `Weakdef | `Always | `Deprecated _ ->
+                    prov, reqs, enabled, target, aliases)
+          in
+          let fragment_target =
+            Option.value ~default:Target_env.Isomorphic fragment_target
+          in
+          let fragment = provides, requires, fragment_target, List.rev aliases, code in
+          let target_matches =
+            match (fragment_target : Target_env.t), (target_env : Target_env.t) with
+            | Isomorphic, _ | Nodejs, Nodejs | Browser, Browser -> true
+            | (Nodejs | Browser), _ -> false
+          in
+          if not (enabled && target_matches)
+          then acc
+          else
+            match provides with
+            | None -> fragment :: acc
+            | Some name -> (
+                let same_name (provides', _, _, _, _) =
+                  match provides' with
+                  | Some name' -> String.equal name name'
+                  | None -> false
+                in
+                match List.find_opt ~f:same_name acc with
+                | None -> fragment :: acc
+                | Some (_, _, previous_target, _, _) -> (
+                    match (previous_target : Target_env.t), fragment_target with
+                    (* A definition specific to the target environment is not
+                       overridden by a generic one *)
+                    | (Nodejs | Browser), Isomorphic -> acc
+                    (* Otherwise, the last definition wins *)
+                    | _, _ -> fragment :: List.filter acc ~f:(fun f -> not (same_name f)))
+                ))
+      |> List.rev
+    in
+    (* Names defined in this file are not imported *)
+    let provided =
+      List.fold_left
+        selected
+        ~init:StringSet.empty
+        ~f:(fun acc (provides, _, _, aliases, _) ->
+          let acc =
+            match provides with
+            | Some name -> StringSet.add name acc
+            | None -> acc
+          in
+          List.fold_left aliases ~init:acc ~f:(fun acc alias -> StringSet.add alias acc))
+    in
+    (* A single import statement: importing a name twice is an error *)
+    let import_stmt =
+      let _, requires =
+        List.fold_left selected ~init:(provided, []) ~f:(fun acc (_, requires, _, _, _) ->
+            List.fold_left requires ~init:acc ~f:(fun (seen, l) name ->
+                if StringSet.mem name seen
+                then seen, l
+                else StringSet.add name seen, name :: l))
+      in
+      match List.rev requires with
+      | [] -> []
+      | requires ->
+          let named =
+            List.map requires ~f:(fun name ->
+                let utf8 = Utf8_string.of_string_exn name in
+                utf8, ident utf8)
+          in
+          let imp =
+            { from = runtime_import; kind = Named (None, named); withClause = None }
+          in
+          [ Import (imp, Parse_info.zero), N ]
+    in
+    import_stmt
+    @ List.concat_map selected ~f:(fun (provides, _, _, aliases, code) ->
+        (* Export the provided name, under its own name and its aliases *)
+        let export_stmt =
+          match provides with
+          | None -> []
+          | Some name ->
+              let id = ident (Utf8_string.of_string_exn name) in
+              let names =
+                List.map (name :: aliases) ~f:(fun name ->
+                    id, Utf8_string.of_string_exn name)
+              in
+              [ Export (ExportNames names, Parse_info.zero), N ]
+        in
+        code @ export_stmt)
+
   let parse_from_lex ~filename lex =
-    let program, _ =
-      try Parse_js.parse' `Script lex
+    let program =
+      try
+        let p, toks = Parse_js.parse' `Script lex in
+        attach_annot p toks
       with Parse_js.Parsing_error pi ->
         let name = Option.value ~default:"??" (Parse_info.file pi) in
         (* The location can be in another file than the one being loaded *)
