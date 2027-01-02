@@ -209,6 +209,9 @@
   functions without CPS version, and no longer give them one for tail calls (#2593)
 
 ### Wasm
+* Compiler/Wasm: blocks, arrays and float arrays with 10,000 fields or more
+  no longer make the program fail to start. This was also the case of any
+  program linking about 10,000 compilation units (#2704)
 * Compiler/Wasm: no stack overflow on very long functions in the tail call
   pass, e.g. when compiling the bytecode of a large library at run time
   (Dynlink in a browser, where the stack can't be enlarged) (#2642)

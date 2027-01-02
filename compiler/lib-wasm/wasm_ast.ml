@@ -190,6 +190,10 @@ and instruction =
   | Throw of var * expression
   | Rethrow of int
   | ArraySet of var * expression * expression * expression
+  | ArrayCopy of
+      var * var * expression * expression * expression * expression * expression
+      (** Destination and source types, then destination, destination
+          index, source, source index, and length *)
   | StructSet of var * int * expression * expression
   | Return_call of var * expression list
   | Return_call_ref of var * expression * expression list

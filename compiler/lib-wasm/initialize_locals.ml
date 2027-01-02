@@ -106,6 +106,7 @@ and scan_instruction ctx i =
       scan_expression ctx e;
       scan_expression ctx e';
       scan_expression ctx e''
+  | ArrayCopy (_, _, e1, e2, e3, e4, e5) -> scan_expressions ctx [ e1; e2; e3; e4; e5 ]
   | Return_call_ref (_, e', l) ->
       scan_expressions ctx l;
       scan_expression ctx e'
@@ -208,6 +209,15 @@ and rewrite_instruction uninitialized i =
         , rewrite_expression uninitialized e
         , rewrite_expression uninitialized e'
         , rewrite_expression uninitialized e'' )
+  | ArrayCopy (ty, ty', e1, e2, e3, e4, e5) ->
+      ArrayCopy
+        ( ty
+        , ty'
+        , rewrite_expression uninitialized e1
+        , rewrite_expression uninitialized e2
+        , rewrite_expression uninitialized e3
+        , rewrite_expression uninitialized e4
+        , rewrite_expression uninitialized e5 )
   | Return_call_ref (f, e', l) ->
       Return_call_ref
         (f, rewrite_expression uninitialized e', rewrite_expressions uninitialized l)

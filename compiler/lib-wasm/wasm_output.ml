@@ -800,6 +800,13 @@ end = struct
         output_byte ch 0xFB;
         output_byte ch 0x0E;
         output_uint ch (Code.Var.Hashtbl.find st.type_names typ)
+    | ArrayCopy (typ, typ', e1, e2, e3, e4, e5) ->
+        Feature.require gc;
+        List.iter ~f:(fun e -> output_expression st ch e) [ e1; e2; e3; e4; e5 ];
+        output_byte ch 0xFB;
+        output_byte ch 0x11;
+        output_uint ch (Code.Var.Hashtbl.find st.type_names typ);
+        output_uint ch (Code.Var.Hashtbl.find st.type_names typ')
     | StructSet (typ, idx, e1, e2) ->
         Feature.require gc;
         output_expression st ch e1;
@@ -997,6 +1004,11 @@ end = struct
         |> expr_function_references e1
         |> expr_function_references e2
         |> expr_function_references e3
+    | ArrayCopy (_, _, e1, e2, e3, e4, e5) ->
+        List.fold_left
+          ~f:(fun set e -> expr_function_references e set)
+          ~init:set
+          [ e1; e2; e3; e4; e5 ]
     | StructSet (_, _, e1, e2) ->
         set |> expr_function_references e1 |> expr_function_references e2
     | Return_call (_, l) ->

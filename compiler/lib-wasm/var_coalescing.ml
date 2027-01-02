@@ -242,6 +242,8 @@ let build_cfg ~candidates ~param_vars instrs =
         let after_e2 = build_expr block_stack exit_node e3 in
         let after_e1 = build_expr block_stack after_e2 e2 in
         build_expr block_stack after_e1 e1
+    | ArrayCopy (_, _, e1, e2, e3, e4, e5) ->
+        build_exprs_left_to_right block_stack exit_node [ e1; e2; e3; e4; e5 ]
     | CallInstr (_, l) -> build_exprs_left_to_right block_stack exit_node l
     | Return None -> add_node Nop []
     | Return (Some e) ->

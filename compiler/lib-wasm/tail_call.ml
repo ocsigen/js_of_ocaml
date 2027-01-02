@@ -84,6 +84,7 @@ let rec instruction ~return_exn ~no_tail_call ~tail i =
   | Nop
   | Push _
   | ArraySet _
+  | ArrayCopy _
   | StructSet _
   | Return_call _
   | Return_call_ref _

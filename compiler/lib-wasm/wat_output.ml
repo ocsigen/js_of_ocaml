@@ -570,6 +570,13 @@ let expression_or_instructions ctx st in_function =
             :: index st.type_names typ
             :: (expression e @ expression e' @ expression e''))
         ]
+    | ArrayCopy (typ, typ', e1, e2, e3, e4, e5) ->
+        [ List
+            (Atom "array.copy"
+            :: index st.type_names typ
+            :: index st.type_names typ'
+            :: List.concat_map ~f:expression [ e1; e2; e3; e4; e5 ])
+        ]
     | StructSet (typ, i, e, e') ->
         [ List
             (Atom "struct.set"

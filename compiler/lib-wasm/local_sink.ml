@@ -446,6 +446,7 @@ let try_sink_in_instr ctx instr : instr_result =
                 if not (may_cross ctx p2 && tick ctx)
                 then IBail
                 else wrap_one (fun e3' -> W.ArraySet (ty, e1, e2, e3')) e3))
+  | ArrayCopy _ -> IBail
   | CallInstr (f, args) -> (
       match wrap_list_intermediate ctx args with
       | `Found args' -> IFound (W.CallInstr (f, args'))
