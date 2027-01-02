@@ -2997,10 +2997,11 @@ and compile_conditional st queue ~fall_through loc last scope_stack : _ * _ =
                     J.N
                 in
                 let instrs, queue =
-                  if List.mem ~eq:Var.equal x (snd e1)
-                  then (
-                    assert (n = 1);
-                    Q.enqueue Q.empty const_p x wrapped_exn J.U None [])
+                  if n = 1 && List.mem ~eq:Var.equal x (snd e1)
+                  then
+                    (* The exception is only used as an argument of the
+                       handler block: no need for an intermediate variable. *)
+                    Q.enqueue Q.empty const_p x wrapped_exn J.U None []
                   else
                     [ J.variable_declaration [ J.V x, (wrapped_exn, J.U) ], J.N ], Q.empty
                 in

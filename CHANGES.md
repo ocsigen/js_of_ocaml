@@ -186,6 +186,9 @@
   connected components (#2656)
 * Compiler: fix a crash of the toplevel when debug information is enabled
   ("Assertion failed" in parse_bytecode.ml), a regression in 6.5.0 (#2652)
+* Compiler: fix a crash ("Assertion failed" in generate.ml) when a
+  tail-recursive function is inlined in an exception handler which uses the
+  exception again (#2718)
 
 ### Effects
 * Compiler: with `--effects=double-translation`, trampoline mutually recursive

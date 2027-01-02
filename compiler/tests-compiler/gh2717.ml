@@ -43,12 +43,8 @@ let () =
   | exception Wrap Not_found -> print_endline "reraised"
 |}
   in
-  (* The compiler currently fails. Only keep the error, the rest of the output
-     contains absolute paths. *)
-  (try Util.compile_and_run prog with Failure _ -> ());
-  [%expect.output]
-  |> String.split_on_char '\n'
-  |> List.filter (fun l -> String.starts_with ~prefix:"Error:" l)
-  |> List.iter print_endline;
-  [%expect
-    {| Error: File "compiler/lib/generate.ml", line 3002, characters 20-26: Assertion failed |}]
+  Util.compile_and_run prog;
+  [%expect {|
+    overflow
+    reraised
+    |}]
