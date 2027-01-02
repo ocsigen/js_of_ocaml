@@ -298,3 +298,223 @@ let%expect_test "static eval int prims" =
       (globalThis));
     //end
     |}]
+
+(* Static evaluation of calls. The functions below are recursive so that the
+   calls are not simply inlined. *)
+
+let%expect_test "static eval of calls: constant and unknown arguments" =
+  let prog =
+    {|
+    let rec fact n = if n <= 1 then 1 else n * fact (n - 1)
+    let rec pick n b y = if n = 0 then (if b then 1 else y) else pick (n - 1) b y
+
+    let test_fact () = fact 5
+    (* The value of [y] is not needed *)
+    let test_unknown y = pick 3 true y
+    (* The value of [y] is needed: not evaluated *)
+    let test_unknown_needed y = pick 3 false y
+
+    let () =
+      Printf.printf "%d %d %d\n" (test_fact ()) (test_unknown 7) (test_unknown_needed 7)
+    |}
+  in
+  compile_and_run prog;
+  [%expect {| 120 1 7 |}];
+  let program = compile_and_parse prog in
+  print_fun_decl program (Some "test_fact");
+  print_fun_decl program (Some "test_unknown");
+  print_fun_decl program (Some "test_unknown_needed");
+  [%expect
+    {|
+    function test_fact(param){return 120;}
+    //end
+    function test_unknown(y){return 1;}
+    //end
+    function test_unknown_needed(y){return pick(3, 0, y);}
+    //end
+    |}]
+
+let%expect_test "static eval of calls: allocated blocks" =
+  let prog =
+    {|
+    let rec build n acc = if n = 0 then acc else build (n - 1) (ref n :: acc)
+    let rec shared n = if n = 0 then (let r = ref 0 in (r, r)) else shared (n - 1)
+
+    (* Each call allocates new references *)
+    let test_fresh () =
+      match build 1 [], build 1 [] with
+      | [ a ], [ b ] -> incr a; !a, !b, a == b
+      | _ -> assert false
+    (* Sharing within a result is preserved *)
+    let test_shared () =
+      let a, b = shared 2 in
+      incr a; !a, !b, a == b
+    (* The result is too large to replace the call *)
+    let test_large () = build 6 []
+
+    let () =
+      let p (a, b, c) = Printf.printf "%d %d %b\n" a b c in
+      p (test_fresh ());
+      p (test_shared ());
+      Printf.printf "%d\n" (List.length (test_large ()))
+    |}
+  in
+  compile_and_run prog;
+  [%expect
+    {|
+    2 1 false
+    1 1 true
+    6
+    |}];
+  let program = compile_and_parse prog in
+  print_fun_decl program (Some "test_fresh");
+  print_fun_decl program (Some "test_shared");
+  print_fun_decl program (Some "test_large");
+  [%expect
+    {|
+    function test_fresh(_b_){
+     var a = [0, 1];
+     a[1]++;
+     _b_ = 1;
+     return [0, a[1], _b_, a === [0, _b_] ? 1 : 0];
+    }
+    //end
+    function test_shared(param){
+     var b = [0, 0];
+     b[1]++;
+     return [0, b[1], b[1], b === b ? 1 : 0];
+    }
+    //end
+    function test_large(param){return build(6, 0);}
+    //end
+    |}]
+
+let%expect_test "static eval of calls: giving up" =
+  let prog =
+    {|
+    let rec count n = if n = 0 then 0 else 1 + count (n - 1)
+    let rec check n = if n = 0 then raise Exit else if n = 1 then 7 else check (n - 1)
+    let rec loud n = if n = 0 then (print_string "loud "; 0) else loud (n - 1)
+    let r = ref 0
+    let rec get n = if n = 0 then !r else get (n - 1)
+
+    let test_small () = count 10
+    (* Exceeds the evaluation budget *)
+    let test_budget () = count 1000
+    let test_no_raise () = check 3
+    (* Raises an exception *)
+    let test_raise () = check 0 [@@inline never]
+    (* Has a side effect *)
+    let test_effect () = loud 2
+    (* Reads a mutable value *)
+    let test_mutable () = get 2
+
+    let () =
+      r := 5;
+      Printf.printf "%d %d %d " (test_small ()) (test_budget ()) (test_no_raise ());
+      Printf.printf "%s " (try string_of_int (test_raise ()) with Exit -> "Exit");
+      Printf.printf "%d " (test_effect ());
+      Printf.printf "%d\n" (test_mutable ())
+    |}
+  in
+  compile_and_run prog;
+  [%expect {| 10 1000 7 Exit loud 0 5 |}];
+  let program = compile_and_parse prog in
+  print_fun_decl program (Some "test_small");
+  print_fun_decl program (Some "test_budget");
+  print_fun_decl program (Some "test_no_raise");
+  print_fun_decl program (Some "test_effect");
+  print_fun_decl program (Some "test_mutable");
+  [%expect
+    {|
+    function test_small(param){return 10;}
+    //end
+    function test_budget(param){return count(1000);}
+    //end
+    function test_no_raise(param){return 7;}
+    //end
+    function test_effect(param){return loud(2);}
+    //end
+    function test_mutable(param){return get(2);}
+    //end
+    |}]
+
+let%expect_test "static eval of calls: functor applied to empty modules" =
+  let prog =
+    {|
+    external int_size : unit -> int = "%int_size"
+
+    module Select (A : sig end) (B : sig end) = struct
+      let v = if int_size () = 63 then 1 else 2
+      let w = v, v + 1
+    end
+    module A = struct end
+    module B = struct end
+    module M = Select (A) (B)
+
+    let test_functor () = M.v + snd M.w
+
+    let () = Printf.printf "%d\n" (test_functor ())
+    |}
+  in
+  compile_and_run prog;
+  [%expect {| 5 |}];
+  (* Without inlining, so that the functor application is not just inlined *)
+  let program = compile_and_parse ~flags:[ "--disable"; "inline" ] prog in
+  print_var_decl program "M";
+  [%expect
+    {|
+    var M = [0, 2, [0, 2, 3]];
+    //end
+    |}]
+
+let%expect_test "static eval of calls: JavaScript numbers" =
+  (* Floats and boxed integers are JavaScript numbers: they pass the [IsInt]
+     test and can be physically equal to an integer. *)
+  let prog =
+    {|
+    let rec is_int n x = if n = 0 then Obj.is_int (Obj.repr x) else is_int (n - 1) x
+    let rec phys_equal n x y =
+      if n = 0 then Obj.repr x == Obj.repr y else phys_equal (n - 1) x y
+    let rec tag n x = if n = 0 then Obj.tag (Obj.repr x) else tag (n - 1) x
+
+    let test_is_int () = is_int 2 1, is_int 2 1.5, is_int 2 3l, is_int 2 "a"
+    let test_phys_equal () =
+      phys_equal 2 1 1, phys_equal 2 1 1., phys_equal 2 1 1l, phys_equal 2 0 "a"
+    let test_tag () = tag 2 1, tag 2 "a", tag 2 (Some 1), tag 2 1.5
+
+    let () =
+      let a, b, c, d = test_is_int () in
+      Printf.printf "%b %b %b %b\n" a b c d;
+      let a, b, c, d = test_phys_equal () in
+      Printf.printf "%b %b %b %b\n" a b c d;
+      let a, b, c, d = test_tag () in
+      Printf.printf "%d %d %d %d\n" a b c d
+    |}
+  in
+  compile_and_run prog;
+  [%expect
+    {|
+    true true true false
+    true true true false
+    1000 252 0 1000
+    |}];
+  let program = compile_and_parse prog in
+  print_fun_decl program (Some "test_is_int");
+  print_fun_decl program (Some "test_phys_equal");
+  print_fun_decl program (Some "test_tag");
+  [%expect
+    {|
+    function test_is_int(_b_){
+     _b_ = is_int(2, 3);
+     return [0, 1, is_int(2, 1.5), _b_, 0];
+    }
+    //end
+    function test_phys_equal(_b_){
+     _b_ = phys_equal(2, 1, 1);
+     return [0, 1, phys_equal(2, 1, 1.), _b_, 0];
+    }
+    //end
+    function test_tag(param){return [0, 1000, 252, 0, tag(2, 1.5)];}
+    //end
+    |}]
