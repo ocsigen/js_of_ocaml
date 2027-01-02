@@ -1657,6 +1657,7 @@ module Bigarray = struct
       let wasi = Config.Flag.wasi () in
       let import_module, name = if wasi then "env", name else "js", "wasm_" ^ name in
       register_import
+        ~allow_tail_call:wasi
         ~import_module
         ~name
         (Fun
@@ -1740,6 +1741,7 @@ module Bigarray = struct
       let wasi = Config.Flag.wasi () in
       let import_module, name = if wasi then "env", name else "js", "wasm_" ^ name in
       register_import
+        ~allow_tail_call:wasi
         ~import_module
         ~name
         (Fun
@@ -1845,6 +1847,7 @@ module JavaScript = struct
   let call ?(result = `Value) ~import_module name (args : js_arg list) =
     let* f =
       register_import
+        ~allow_tail_call:false
         ~import_module
         ~name
         (Fun

@@ -90,12 +90,12 @@
 
     #[export]
     fn jsstring_compare(s: &?extern, s': &?extern) -> i32 {
-        become compare_strings(s, s');
+        return compare_strings(s, s');
     }
 
     #[export]
     fn jsstring_test(s: &?extern) -> i32 {
-        become is_string(s);
+        return is_string(s);
     }
 
     #[export]
@@ -169,7 +169,7 @@
     fn jsstring_of_subbytes_fallback(s: &bytes, pos: i32, len: i32) -> &?extern {
         if len <=u buffer_size {
             write_to_buffer(s, pos, len);
-            become read_string(len);
+            return read_string(len);
         }
         write_to_buffer(s, pos, buffer_size);
         let s' = read_string_stream(buffer_size, 1);

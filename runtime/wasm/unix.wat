@@ -887,25 +887,29 @@
 
    (func (export "unix_stat") (export "caml_unix_stat")
       (param $path (ref eq)) (result (ref eq))
-      (return_call $stat
-         (local.get $path) (i32.const 0) (i32.const 1) (global.get $stat_str)))
+      (return
+         (call $stat
+            (local.get $path) (i32.const 0) (i32.const 1) (global.get $stat_str))))
 
    (func (export "unix_stat_64") (export "caml_unix_stat_64")
       (param $path (ref eq)) (result (ref eq))
-      (return_call $stat
-         (local.get $path) (i32.const 1) (i32.const 1) (global.get $stat_str)))
+      (return
+         (call $stat
+            (local.get $path) (i32.const 1) (i32.const 1) (global.get $stat_str))))
 
    (@string $lstat_str "lstat")
 
    (func (export "unix_lstat") (export "caml_unix_lstat")
       (param $path (ref eq)) (result (ref eq))
-      (return_call $stat
-         (local.get $path) (i32.const 0) (i32.const 0) (global.get $lstat_str)))
+      (return
+         (call $stat
+            (local.get $path) (i32.const 0) (i32.const 0) (global.get $lstat_str))))
 
    (func (export "unix_lstat_64") (export "caml_unix_lstat_64")
       (param $path (ref eq)) (result (ref eq))
-      (return_call $stat
-         (local.get $path) (i32.const 1) (i32.const 0) (global.get $lstat_str)))
+      (return
+         (call $stat
+            (local.get $path) (i32.const 1) (i32.const 0) (global.get $lstat_str))))
 
    (func $fstat (param $fd (ref eq)) (param $large i32) (result (ref eq))
       (local $buffer i32) (local $res i32)
@@ -920,11 +924,13 @@
 
    (func (export "unix_fstat") (export "caml_unix_fstat")
       (param $fd (ref eq)) (result (ref eq))
-      (return_call $fstat (local.get $fd) (i32.const 0)))
+      (return
+         (call $fstat (local.get $fd) (i32.const 0))))
 
    (func (export "unix_fstat_64") (export "caml_unix_fstat_64")
       (param $fd (ref eq)) (result (ref eq))
-      (return_call $fstat (local.get $fd) (i32.const 1)))
+      (return
+         (call $fstat (local.get $fd) (i32.const 1))))
 )
 (@else
    (func (export "unix_stat") (export "caml_unix_stat")
@@ -1788,14 +1794,16 @@
 
    (func (export "unix_ftruncate") (export "caml_unix_ftruncate")
       (param $fd (ref eq)) (param $len (ref eq)) (result (ref eq))
-      (return_call $ftruncate (local.get $fd)
-         (i64.extend_i32_s
-            (i31.get_s (ref.cast (ref i31) (local.get $len))))))
+      (return
+         (call $ftruncate (local.get $fd)
+            (i64.extend_i32_s
+               (i31.get_s (ref.cast (ref i31) (local.get $len)))))))
 
    (func (export "unix_ftruncate_64") (export "caml_unix_ftruncate_64")
       (param $fd (ref eq)) (param $len (ref eq)) (result (ref eq))
-      (return_call $ftruncate (local.get $fd)
-         (call $Int64_val (local.get $len))))
+      (return
+         (call $ftruncate (local.get $fd)
+            (call $Int64_val (local.get $len)))))
 )
 (@else
    (func (export "unix_ftruncate") (export "caml_unix_ftruncate")

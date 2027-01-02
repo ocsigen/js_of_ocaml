@@ -537,7 +537,8 @@
 (@else
    (func (export "caml_sys_isatty")
       (param $ch (ref eq)) (result (ref eq))
-      (return_call $isatty (call $caml_channel_descriptor (local.get $ch))))
+      (return
+         (call $isatty (call $caml_channel_descriptor (local.get $ch)))))
 ))
 
    (func (export "caml_sys_const_runtime5")

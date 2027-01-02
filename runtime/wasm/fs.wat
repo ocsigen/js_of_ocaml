@@ -802,8 +802,9 @@
 (@else
    (func (export "caml_sys_file_exists")
       (param $name (ref eq)) (result (ref eq))
-      (return_call $file_exists
-         (call $js_of_value (call $caml_jsstring_of_string (local.get $name)))))
+      (return
+         (call $file_exists
+            (call $js_of_value (call $caml_jsstring_of_string (local.get $name))))))
 
    (func (export "caml_sys_filepath_exists")
       (param $name (ref eq)) (result (ref eq))

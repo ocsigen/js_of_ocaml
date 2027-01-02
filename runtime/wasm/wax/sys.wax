@@ -480,7 +480,7 @@ fn caml_sys_get_config(&eq) -> &eq {
 {
     #[export]
     fn caml_sys_isatty(ch: &eq) -> &eq {
-        become isatty(caml_channel_descriptor(ch));
+        return isatty(caml_channel_descriptor(ch));
     }
 }
 

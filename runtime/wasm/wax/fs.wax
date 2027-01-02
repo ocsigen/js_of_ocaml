@@ -694,7 +694,7 @@ type block = [mut &eq];
 {
     #[export]
     fn caml_sys_file_exists(name: &eq) -> &eq {
-        become file_exists(js_of_value(caml_jsstring_of_string(name)));
+        return file_exists(js_of_value(caml_jsstring_of_string(name)));
     }
 
     #[export]

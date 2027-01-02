@@ -111,10 +111,12 @@
 
    (func (export "jsstring_compare")
       (param $s externref) (param $s' externref) (result i32)
-      (return_call $compare_strings (local.get $s) (local.get $s')))
+      (return
+         (call $compare_strings (local.get $s) (local.get $s'))))
 
    (func (export "jsstring_test") (param $s externref) (result i32)
-      (return_call $is_string (local.get $s)))
+      (return
+         (call $is_string (local.get $s))))
 
    (export "jsstring_hash" (func $hash_string))
 
@@ -223,7 +225,8 @@
          (then
             (call $write_to_buffer
                (local.get $s) (local.get $pos) (local.get $len))
-            (return_call $read_string (local.get $len))))
+            (return
+               (call $read_string (local.get $len)))))
       (call $write_to_buffer
          (local.get $s) (local.get $pos) (global.get $buffer_size))
       (local.set $s'
