@@ -29,8 +29,10 @@ let debug_stats = Debug.find "stats-debug"
 
 open Code
 
+(* The definitions of a variable, besides [Let (x, e)]. A variable has
+   at most one such definition, and it is by far the most common
+   case, so its expression is stored directly in the table [exprs]. *)
 type def =
-  | Expr of expr
   | Var of Var.t
   | Field_update of Var.t
 
@@ -38,11 +40,15 @@ let add_def defs x i =
   let idx = Var.idx x in
   defs.(idx) <- i :: defs.(idx)
 
+(* Marks the variables with no definition [Let (x, e)] in [exprs] *)
+let no_expr = Constant (Int Targetint.zero)
+
 type variable_uses = int array
 
 type t =
   { blocks : block Addr.Map.t
   ; live : variable_uses
+  ; exprs : expr array
   ; defs : def list array
   ; reachable_blocks : BitSet.t
   ; pure_funs : Pure_fun.t
@@ -61,7 +67,11 @@ let pure_expr pure_funs e = Pure_fun.pure_expr pure_funs e && Config.Flag.deadco
 let rec mark_var st x =
   let x = Var.idx x in
   st.live.(x) <- st.live.(x) + 1;
-  if st.live.(x) = 1 then List.iter st.defs.(x) ~f:(fun e -> mark_def st x e)
+  if st.live.(x) = 1
+  then (
+    let e = st.exprs.(x) in
+    if (not (phys_equal e no_expr)) && pure_expr st.pure_funs e then mark_expr st e;
+    List.iter st.defs.(x) ~f:(fun e -> mark_def st x e))
 
 and mark_def st x d =
   match d with
@@ -70,7 +80,6 @@ and mark_def st x d =
       (* A [Set_field (x, _, y)] becomes live *)
       st.live.(x) <- st.live.(x) + 1;
       mark_var st y
-  | Expr e -> if pure_expr st.pure_funs e then mark_expr st e
 
 and mark_expr st e =
   match e with
@@ -108,8 +117,8 @@ and mark_reachable st pc =
         | Let (_, e) -> if not (pure_expr st.pure_funs e) then mark_expr st e
         | Event _ | Assign _ -> ()
         | Set_field (x, _, _, y) -> (
-            match st.defs.(Var.idx x) with
-            | [ Expr (Block _) ] when st.live.(Var.idx x) = 0 ->
+            match st.exprs.(Var.idx x), st.defs.(Var.idx x) with
+            | Block _, [] when st.live.(Var.idx x) = 0 ->
                 (* We will keep this instruction only if x is live *)
                 add_def st.defs x (Field_update y)
             | _ ->
@@ -465,6 +474,7 @@ let f pure_funs ({ blocks; _ } as p : Code.program) =
   Code.invariant p;
   let t = Timer.make () in
   let nv = Var.count () in
+  let exprs = Array.make nv no_expr in
   let defs = Array.make nv [] in
   let live = Array.make nv 0 in
   Addr.Map.iter
@@ -472,7 +482,8 @@ let f pure_funs ({ blocks; _ } as p : Code.program) =
       List.iter block.body ~f:(fun i ->
           match i with
           | Let (x, e) -> (
-              add_def defs x (Expr e);
+              assert (phys_equal exprs.(Var.idx x) no_expr);
+              exprs.(Var.idx x) <- e;
               match e with
               | Closure (_, cont, _) ->
                   (* The arguments of the initial continuation are used
@@ -496,6 +507,7 @@ let f pure_funs ({ blocks; _ } as p : Code.program) =
     blocks;
   let st =
     { live
+    ; exprs
     ; defs
     ; blocks
     ; reachable_blocks = BitSet.create' p.free_pc
