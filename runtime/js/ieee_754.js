@@ -250,16 +250,22 @@ function caml_float_compare(x, y) {
 }
 
 //Provides: caml_copysign_float const
+//Requires: caml_signbit_float
 function caml_copysign_float(x, y) {
-  if (y === 0) y = 1 / y;
   x = Math.abs(x);
-  return y < 0 ? -x : x;
+  return caml_signbit_float(y) ? -x : x;
 }
 
 //Provides: caml_signbit_float const
+//Requires: jsoo_dataview
 //Alias: caml_signbit
 function caml_signbit_float(x) {
   if (x === 0) x = 1 / x;
+  else if (Number.isNaN(x)) {
+    // The sign of a NaN can only be read from its bits
+    jsoo_dataview.setFloat64(0, x, true);
+    return jsoo_dataview.getUint8(7) >> 7;
+  }
   return x < 0 ? 1 : 0;
 }
 

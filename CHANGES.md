@@ -234,6 +234,8 @@
   (`caml_sys_const_big_endian`, `caml_sys_const_backend_type`, ...) (#2601)
 
 ### Runtime
+* Runtime/JS: `Float.sign_bit` and `Float.copy_sign` take into account the
+  sign of a NaN (#2709)
 * Runtime: when a path is mounted several times with `Sys_js.mount`, the
   most recent mount is used, and `Sys_js.unmount` reveals the previous one
   (#2658)
