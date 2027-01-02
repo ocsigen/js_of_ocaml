@@ -24,8 +24,8 @@ open! Util
    evaluated only once, and a function literal must not be duplicated:
    its variables would be bound twice. *)
 
-let compile ?effects code =
-  match compile_and_parse ?effects ~flags:[ "--enable=callgen" ] code with
+let compile ?effects ?(flags = []) code =
+  match compile_and_parse ?effects ~flags:("--enable=callgen" :: flags) code with
   | program -> Some program
   | exception Failure _ -> None
 
@@ -180,8 +180,10 @@ let%expect_test "continuations / double translation" =
 
 (* Tests from #2592 *)
 
-let run ?effects code =
-  match compile_and_run ?effects ~pretty:false ~flags:[ "--enable=callgen" ] code with
+let run ?effects ?(flags = []) code =
+  match
+    compile_and_run ?effects ~pretty:false ~flags:("--enable=callgen" :: flags) code
+  with
   | () -> true
   | exception Failure _ -> false
 
@@ -229,6 +231,7 @@ let%expect_test "function evaluated once" =
 
 let continuation_prog =
   {|
+    [@@@alert "-unsafe_effects"] (* OxCaml warns about [Effect.perform] *)
     type _ Effect.t += E : int Effect.t
     let h = ref (fun x -> x + 1)
     let () =
@@ -257,23 +260,28 @@ let count_trampoline_returns s =
   done;
   !n
 
+(* The program uses the legacy [Effect.perform], which OxCaml does not track
+   in its unyielding-call information: the calls to [!h] would be compiled in
+   direct style. *)
+let flags = [ "--disable"; "oxcaml-use-unyielding-debuginfo-for-effect-cps" ]
+
 let%expect_test "continuations not duplicated (CPS)" =
-  (match compile ~effects:`Cps continuation_prog with
+  (match compile ~effects:`Cps ~flags continuation_prog with
   | Some program ->
       print_program program;
       Printf.printf "%d\n" (count_trampoline_returns [%expect.output])
   | None -> print_error [%expect.output]);
   [%expect {| 7 |}];
-  if not (run ~effects:`Cps continuation_prog) then print_error [%expect.output];
+  if not (run ~effects:`Cps ~flags continuation_prog) then print_error [%expect.output];
   [%expect {| 6 |}]
 
 let%expect_test "continuations not duplicated (double translation)" =
-  (match compile ~effects:`Double_translation continuation_prog with
+  (match compile ~effects:`Double_translation ~flags continuation_prog with
   | Some program ->
       print_program program;
       Printf.printf "%d\n" (count_trampoline_returns [%expect.output])
   | None -> print_error [%expect.output]);
   [%expect {| 7 |}];
-  if not (run ~effects:`Double_translation continuation_prog)
+  if not (run ~effects:`Double_translation ~flags continuation_prog)
   then print_error [%expect.output];
   [%expect {| 6 |}]

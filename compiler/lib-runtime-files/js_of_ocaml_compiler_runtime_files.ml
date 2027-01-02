@@ -55,6 +55,7 @@ let runtime =
     ; wasm
     ; weak
     ; domain
+    ; dynamic
     ; prng
     ; sync
     ; effect_
